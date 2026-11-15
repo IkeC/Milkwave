@@ -289,6 +289,8 @@ namespace MilkwaveRemote
       cboSettingsCover = new ComboBox();
       cboTransitionMode = new ComboBox();
       label18 = new Label();
+      chkHdrActive = new CheckBox();
+      btnHdrConfig = new Button();
       label21 = new Label();
       label20 = new Label();
       btnSpace = new Button();
@@ -474,8 +476,6 @@ namespace MilkwaveRemote
       panShadertoyLocal = new Panel();
       picShaderError = new PictureBox();
       splitContainerShader = new SplitContainer();
-      chkHdrActive = new CheckBox();
-      btnHdrConfig = new Button();
       statusStrip1.SuspendLayout();
       ((System.ComponentModel.ISupportInitialize)numSize).BeginInit();
       ((System.ComponentModel.ISupportInitialize)numBPM).BeginInit();
@@ -1434,7 +1434,7 @@ namespace MilkwaveRemote
       // 
       btnSendWave.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnSendWave.FlatStyle = FlatStyle.System;
-      btnSendWave.Location = new Point(522, 6);
+      btnSendWave.Location = new Point(524, 6);
       btnSendWave.Name = "btnSendWave";
       btnSendWave.Size = new Size(83, 53);
       btnSendWave.TabIndex = 116;
@@ -1526,7 +1526,7 @@ namespace MilkwaveRemote
       chkWaveLink.Checked = true;
       chkWaveLink.CheckState = CheckState.Checked;
       chkWaveLink.FlatStyle = FlatStyle.System;
-      chkWaveLink.Location = new Point(522, 66);
+      chkWaveLink.Location = new Point(524, 66);
       chkWaveLink.Name = "chkWaveLink";
       chkWaveLink.Size = new Size(83, 23);
       chkWaveLink.TabIndex = 120;
@@ -1582,7 +1582,7 @@ namespace MilkwaveRemote
       // 
       btnWaveClear.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnWaveClear.FlatStyle = FlatStyle.System;
-      btnWaveClear.Location = new Point(522, 95);
+      btnWaveClear.Location = new Point(524, 95);
       btnWaveClear.Name = "btnWaveClear";
       btnWaveClear.Size = new Size(83, 22);
       btnWaveClear.TabIndex = 126;
@@ -1661,7 +1661,7 @@ namespace MilkwaveRemote
       // 
       btnWaveQuicksave.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnWaveQuicksave.FlatStyle = FlatStyle.System;
-      btnWaveQuicksave.Location = new Point(522, 124);
+      btnWaveQuicksave.Location = new Point(524, 124);
       btnWaveQuicksave.Name = "btnWaveQuicksave";
       btnWaveQuicksave.Size = new Size(83, 22);
       btnWaveQuicksave.TabIndex = 139;
@@ -1744,7 +1744,7 @@ namespace MilkwaveRemote
       // 
       pnlColorFont1.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       pnlColorFont1.BorderStyle = BorderStyle.FixedSingle;
-      pnlColorFont1.Location = new Point(311, 7);
+      pnlColorFont1.Location = new Point(313, 7);
       pnlColorFont1.Name = "pnlColorFont1";
       pnlColorFont1.Size = new Size(38, 23);
       pnlColorFont1.TabIndex = 119;
@@ -1754,7 +1754,7 @@ namespace MilkwaveRemote
       // numFont1
       // 
       numFont1.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      numFont1.Location = new Point(259, 7);
+      numFont1.Location = new Point(261, 7);
       numFont1.Margin = new Padding(3, 2, 3, 2);
       numFont1.Maximum = new decimal(new int[] { 99, 0, 0, 0 });
       numFont1.Name = "numFont1";
@@ -1770,7 +1770,7 @@ namespace MilkwaveRemote
       chkFontAA1.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFontAA1.Appearance = Appearance.Button;
       chkFontAA1.FlatStyle = FlatStyle.System;
-      chkFontAA1.Location = new Point(465, 7);
+      chkFontAA1.Location = new Point(467, 7);
       chkFontAA1.Margin = new Padding(3, 2, 3, 2);
       chkFontAA1.Name = "chkFontAA1";
       chkFontAA1.Size = new Size(49, 23);
@@ -1785,7 +1785,7 @@ namespace MilkwaveRemote
       // 
       btnSettingsSave.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnSettingsSave.FlatStyle = FlatStyle.System;
-      btnSettingsSave.Location = new Point(522, 6);
+      btnSettingsSave.Location = new Point(524, 6);
       btnSettingsSave.Name = "btnSettingsSave";
       btnSettingsSave.Size = new Size(83, 53);
       btnSettingsSave.TabIndex = 128;
@@ -1809,7 +1809,7 @@ namespace MilkwaveRemote
       // 
       btnSettingsLoad.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnSettingsLoad.FlatStyle = FlatStyle.System;
-      btnSettingsLoad.Location = new Point(522, 65);
+      btnSettingsLoad.Location = new Point(524, 65);
       btnSettingsLoad.Name = "btnSettingsLoad";
       btnSettingsLoad.Size = new Size(83, 23);
       btnSettingsLoad.TabIndex = 130;
@@ -1823,7 +1823,7 @@ namespace MilkwaveRemote
       chkFontAA2.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFontAA2.Appearance = Appearance.Button;
       chkFontAA2.FlatStyle = FlatStyle.System;
-      chkFontAA2.Location = new Point(465, 36);
+      chkFontAA2.Location = new Point(467, 36);
       chkFontAA2.Margin = new Padding(3, 2, 3, 2);
       chkFontAA2.Name = "chkFontAA2";
       chkFontAA2.Size = new Size(49, 23);
@@ -1848,7 +1848,7 @@ namespace MilkwaveRemote
       // numFont2
       // 
       numFont2.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      numFont2.Location = new Point(259, 36);
+      numFont2.Location = new Point(261, 36);
       numFont2.Margin = new Padding(3, 2, 3, 2);
       numFont2.Maximum = new decimal(new int[] { 99, 0, 0, 0 });
       numFont2.Name = "numFont2";
@@ -1863,7 +1863,7 @@ namespace MilkwaveRemote
       // 
       pnlColorFont2.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       pnlColorFont2.BorderStyle = BorderStyle.FixedSingle;
-      pnlColorFont2.Location = new Point(311, 36);
+      pnlColorFont2.Location = new Point(313, 36);
       pnlColorFont2.Name = "pnlColorFont2";
       pnlColorFont2.Size = new Size(38, 23);
       pnlColorFont2.TabIndex = 132;
@@ -1875,7 +1875,7 @@ namespace MilkwaveRemote
       chkFontAA3.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFontAA3.Appearance = Appearance.Button;
       chkFontAA3.FlatStyle = FlatStyle.System;
-      chkFontAA3.Location = new Point(465, 94);
+      chkFontAA3.Location = new Point(467, 94);
       chkFontAA3.Margin = new Padding(3, 2, 3, 2);
       chkFontAA3.Name = "chkFontAA3";
       chkFontAA3.Size = new Size(49, 23);
@@ -1900,7 +1900,7 @@ namespace MilkwaveRemote
       // numFont3
       // 
       numFont3.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      numFont3.Location = new Point(259, 94);
+      numFont3.Location = new Point(261, 94);
       numFont3.Margin = new Padding(3, 2, 3, 2);
       numFont3.Maximum = new decimal(new int[] { 99, 0, 0, 0 });
       numFont3.Name = "numFont3";
@@ -1915,7 +1915,7 @@ namespace MilkwaveRemote
       // 
       pnlColorFont3.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       pnlColorFont3.BorderStyle = BorderStyle.FixedSingle;
-      pnlColorFont3.Location = new Point(311, 94);
+      pnlColorFont3.Location = new Point(313, 94);
       pnlColorFont3.Name = "pnlColorFont3";
       pnlColorFont3.Size = new Size(38, 23);
       pnlColorFont3.TabIndex = 139;
@@ -1927,7 +1927,7 @@ namespace MilkwaveRemote
       chkFontAA4.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFontAA4.Appearance = Appearance.Button;
       chkFontAA4.FlatStyle = FlatStyle.System;
-      chkFontAA4.Location = new Point(465, 123);
+      chkFontAA4.Location = new Point(467, 123);
       chkFontAA4.Margin = new Padding(3, 2, 3, 2);
       chkFontAA4.Name = "chkFontAA4";
       chkFontAA4.Size = new Size(49, 23);
@@ -1952,7 +1952,7 @@ namespace MilkwaveRemote
       // numFont4
       // 
       numFont4.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      numFont4.Location = new Point(259, 123);
+      numFont4.Location = new Point(261, 123);
       numFont4.Margin = new Padding(3, 2, 3, 2);
       numFont4.Maximum = new decimal(new int[] { 99, 0, 0, 0 });
       numFont4.Name = "numFont4";
@@ -1967,7 +1967,7 @@ namespace MilkwaveRemote
       // 
       pnlColorFont4.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       pnlColorFont4.BorderStyle = BorderStyle.FixedSingle;
-      pnlColorFont4.Location = new Point(311, 123);
+      pnlColorFont4.Location = new Point(313, 123);
       pnlColorFont4.Name = "pnlColorFont4";
       pnlColorFont4.Size = new Size(38, 23);
       pnlColorFont4.TabIndex = 146;
@@ -1979,7 +1979,7 @@ namespace MilkwaveRemote
       chkFontAA5.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFontAA5.Appearance = Appearance.Button;
       chkFontAA5.FlatStyle = FlatStyle.System;
-      chkFontAA5.Location = new Point(465, 152);
+      chkFontAA5.Location = new Point(467, 152);
       chkFontAA5.Margin = new Padding(3, 2, 3, 2);
       chkFontAA5.Name = "chkFontAA5";
       chkFontAA5.Size = new Size(49, 23);
@@ -2004,7 +2004,7 @@ namespace MilkwaveRemote
       // numFont5
       // 
       numFont5.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      numFont5.Location = new Point(259, 152);
+      numFont5.Location = new Point(261, 152);
       numFont5.Margin = new Padding(3, 2, 3, 2);
       numFont5.Maximum = new decimal(new int[] { 99, 0, 0, 0 });
       numFont5.Name = "numFont5";
@@ -2019,7 +2019,7 @@ namespace MilkwaveRemote
       // 
       pnlColorFont5.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       pnlColorFont5.BorderStyle = BorderStyle.FixedSingle;
-      pnlColorFont5.Location = new Point(311, 152);
+      pnlColorFont5.Location = new Point(313, 152);
       pnlColorFont5.Name = "pnlColorFont5";
       pnlColorFont5.Size = new Size(38, 23);
       pnlColorFont5.TabIndex = 153;
@@ -2035,7 +2035,7 @@ namespace MilkwaveRemote
       cboFont1.FormattingEnabled = true;
       cboFont1.Location = new Point(71, 7);
       cboFont1.Name = "cboFont1";
-      cboFont1.Size = new Size(182, 23);
+      cboFont1.Size = new Size(184, 23);
       cboFont1.TabIndex = 118;
       toolTip1.SetToolTip(cboFont1, "Font face\r\nAlt+Mousewheel: Save and preview instantly");
       cboFont1.SelectedIndexChanged += cboFont1_SelectedIndexChanged;
@@ -2049,7 +2049,7 @@ namespace MilkwaveRemote
       cboFont5.FormattingEnabled = true;
       cboFont5.Location = new Point(71, 152);
       cboFont5.Name = "cboFont5";
-      cboFont5.Size = new Size(182, 23);
+      cboFont5.Size = new Size(184, 23);
       cboFont5.TabIndex = 152;
       toolTip1.SetToolTip(cboFont5, "Font face\r\nAlt+Mousewheel: Save and preview instantly\r\n");
       cboFont5.SelectedIndexChanged += cboFont5_SelectedIndexChanged;
@@ -2063,7 +2063,7 @@ namespace MilkwaveRemote
       cboFont4.FormattingEnabled = true;
       cboFont4.Location = new Point(71, 123);
       cboFont4.Name = "cboFont4";
-      cboFont4.Size = new Size(182, 23);
+      cboFont4.Size = new Size(184, 23);
       cboFont4.TabIndex = 145;
       toolTip1.SetToolTip(cboFont4, "Font face\r\nAlt+Mousewheel: Save and preview instantly\r\n");
       cboFont4.SelectedIndexChanged += cboFont4_SelectedIndexChanged;
@@ -2077,7 +2077,7 @@ namespace MilkwaveRemote
       cboFont3.FormattingEnabled = true;
       cboFont3.Location = new Point(71, 94);
       cboFont3.Name = "cboFont3";
-      cboFont3.Size = new Size(182, 23);
+      cboFont3.Size = new Size(184, 23);
       cboFont3.TabIndex = 138;
       toolTip1.SetToolTip(cboFont3, "Font face\r\nAlt+Mousewheel: Save and preview instantly\r\n");
       cboFont3.SelectedIndexChanged += cboFont3_SelectedIndexChanged;
@@ -2091,7 +2091,7 @@ namespace MilkwaveRemote
       cboFont2.FormattingEnabled = true;
       cboFont2.Location = new Point(71, 36);
       cboFont2.Name = "cboFont2";
-      cboFont2.Size = new Size(182, 23);
+      cboFont2.Size = new Size(184, 23);
       cboFont2.TabIndex = 131;
       toolTip1.SetToolTip(cboFont2, "Font face\r\nAlt+Mousewheel: Save and preview instantly\r\n");
       cboFont2.SelectedIndexChanged += cboFont2_SelectedIndexChanged;
@@ -2155,7 +2155,7 @@ namespace MilkwaveRemote
       // 
       btnSendShader.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
       btnSendShader.FlatStyle = FlatStyle.System;
-      btnSendShader.Location = new Point(534, 154);
+      btnSendShader.Location = new Point(536, 154);
       btnSendShader.Name = "btnSendShader";
       btnSendShader.Size = new Size(70, 23);
       btnSendShader.TabIndex = 26;
@@ -2171,7 +2171,7 @@ namespace MilkwaveRemote
       txtShaderinfo.Multiline = true;
       txtShaderinfo.Name = "txtShaderinfo";
       txtShaderinfo.ScrollBars = ScrollBars.Vertical;
-      txtShaderinfo.Size = new Size(313, 23);
+      txtShaderinfo.Size = new Size(315, 23);
       txtShaderinfo.TabIndex = 35;
       toolTip1.SetToolTip(txtShaderinfo, "Shaderinfo used for filename and embedded into generated preset file\r\nCan be multiple lines, use cursor keys to scroll");
       // 
@@ -2191,7 +2191,7 @@ namespace MilkwaveRemote
       // txtLineNumberError
       // 
       txtLineNumberError.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      txtLineNumberError.Location = new Point(496, 7);
+      txtLineNumberError.Location = new Point(498, 7);
       txtLineNumberError.Name = "txtLineNumberError";
       txtLineNumberError.ReadOnly = true;
       txtLineNumberError.Size = new Size(28, 23);
@@ -2202,7 +2202,7 @@ namespace MilkwaveRemote
       // txtShaderFind
       // 
       txtShaderFind.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      txtShaderFind.Location = new Point(396, 7);
+      txtShaderFind.Location = new Point(398, 7);
       txtShaderFind.Name = "txtShaderFind";
       txtShaderFind.Size = new Size(43, 23);
       txtShaderFind.TabIndex = 29;
@@ -2225,7 +2225,7 @@ namespace MilkwaveRemote
       // 
       btnShaderHelp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnShaderHelp.FlatStyle = FlatStyle.System;
-      btnShaderHelp.Location = new Point(583, 6);
+      btnShaderHelp.Location = new Point(585, 6);
       btnShaderHelp.Name = "btnShaderHelp";
       btnShaderHelp.Size = new Size(23, 23);
       btnShaderHelp.TabIndex = 36;
@@ -2237,7 +2237,7 @@ namespace MilkwaveRemote
       // numPSVersion
       // 
       numPSVersion.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-      numPSVersion.Location = new Point(486, 156);
+      numPSVersion.Location = new Point(488, 156);
       numPSVersion.Margin = new Padding(3, 2, 3, 2);
       numPSVersion.Maximum = new decimal(new int[] { 4, 0, 0, 0 });
       numPSVersion.Minimum = new decimal(new int[] { 2, 0, 0, 0 });
@@ -2251,7 +2251,7 @@ namespace MilkwaveRemote
       // numOffset
       // 
       numOffset.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      numOffset.Location = new Point(443, 7);
+      numOffset.Location = new Point(445, 7);
       numOffset.Margin = new Padding(3, 2, 3, 2);
       numOffset.Maximum = new decimal(new int[] { 999, 0, 0, 0 });
       numOffset.Minimum = new decimal(new int[] { 150, 0, 0, 0 });
@@ -2269,7 +2269,7 @@ namespace MilkwaveRemote
       chkShaderFile.AutoSize = true;
       chkShaderFile.Checked = true;
       chkShaderFile.CheckState = CheckState.Checked;
-      chkShaderFile.Location = new Point(436, 156);
+      chkShaderFile.Location = new Point(438, 156);
       chkShaderFile.Name = "chkShaderFile";
       chkShaderFile.Size = new Size(44, 19);
       chkShaderFile.TabIndex = 145;
@@ -2299,7 +2299,7 @@ namespace MilkwaveRemote
       // 
       btnHLSLSave.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnHLSLSave.FlatStyle = FlatStyle.System;
-      btnHLSLSave.Location = new Point(555, 6);
+      btnHLSLSave.Location = new Point(557, 6);
       btnHLSLSave.Name = "btnHLSLSave";
       btnHLSLSave.Size = new Size(23, 23);
       btnHLSLSave.TabIndex = 148;
@@ -2312,7 +2312,7 @@ namespace MilkwaveRemote
       // 
       btnHLSLLoad.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnHLSLLoad.FlatStyle = FlatStyle.System;
-      btnHLSLLoad.Location = new Point(527, 6);
+      btnHLSLLoad.Location = new Point(529, 6);
       btnHLSLLoad.Name = "btnHLSLLoad";
       btnHLSLLoad.Size = new Size(23, 23);
       btnHLSLLoad.TabIndex = 149;
@@ -2358,7 +2358,7 @@ namespace MilkwaveRemote
       // 
       btnMIDIHelp.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnMIDIHelp.FlatStyle = FlatStyle.System;
-      btnMIDIHelp.Location = new Point(583, 6);
+      btnMIDIHelp.Location = new Point(585, 6);
       btnMIDIHelp.Name = "btnMIDIHelp";
       btnMIDIHelp.Size = new Size(23, 23);
       btnMIDIHelp.TabIndex = 150;
@@ -2425,7 +2425,7 @@ namespace MilkwaveRemote
       // lblMidi1Inc
       // 
       lblMidi1Inc.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      lblMidi1Inc.Location = new Point(542, 36);
+      lblMidi1Inc.Location = new Point(544, 36);
       lblMidi1Inc.Name = "lblMidi1Inc";
       lblMidi1Inc.Size = new Size(27, 24);
       lblMidi1Inc.TabIndex = 158;
@@ -2461,7 +2461,7 @@ namespace MilkwaveRemote
       // 
       btnMIDISave.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnMIDISave.FlatStyle = FlatStyle.System;
-      btnMIDISave.Location = new Point(555, 6);
+      btnMIDISave.Location = new Point(557, 6);
       btnMIDISave.Name = "btnMIDISave";
       btnMIDISave.Size = new Size(23, 23);
       btnMIDISave.TabIndex = 176;
@@ -2474,7 +2474,7 @@ namespace MilkwaveRemote
       // 
       btnMIDILoad.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnMIDILoad.FlatStyle = FlatStyle.System;
-      btnMIDILoad.Location = new Point(527, 6);
+      btnMIDILoad.Location = new Point(529, 6);
       btnMIDILoad.Name = "btnMIDILoad";
       btnMIDILoad.Size = new Size(23, 23);
       btnMIDILoad.TabIndex = 177;
@@ -2701,7 +2701,7 @@ namespace MilkwaveRemote
       // 
       btnFontGlobalPlus.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnFontGlobalPlus.FlatStyle = FlatStyle.System;
-      btnFontGlobalPlus.Location = new Point(567, 124);
+      btnFontGlobalPlus.Location = new Point(569, 124);
       btnFontGlobalPlus.Name = "btnFontGlobalPlus";
       btnFontGlobalPlus.Size = new Size(38, 22);
       btnFontGlobalPlus.TabIndex = 161;
@@ -2714,7 +2714,7 @@ namespace MilkwaveRemote
       // 
       btnFontGlobalMinus.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnFontGlobalMinus.FlatStyle = FlatStyle.System;
-      btnFontGlobalMinus.Location = new Point(522, 124);
+      btnFontGlobalMinus.Location = new Point(524, 124);
       btnFontGlobalMinus.Name = "btnFontGlobalMinus";
       btnFontGlobalMinus.Size = new Size(38, 22);
       btnFontGlobalMinus.TabIndex = 160;
@@ -2965,7 +2965,7 @@ namespace MilkwaveRemote
       chkMenuAA.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkMenuAA.Appearance = Appearance.Button;
       chkMenuAA.FlatStyle = FlatStyle.System;
-      chkMenuAA.Location = new Point(465, 65);
+      chkMenuAA.Location = new Point(467, 65);
       chkMenuAA.Margin = new Padding(3, 2, 3, 2);
       chkMenuAA.Name = "chkMenuAA";
       chkMenuAA.Size = new Size(49, 23);
@@ -2990,7 +2990,7 @@ namespace MilkwaveRemote
       // numFontMenu
       // 
       numFontMenu.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      numFontMenu.Location = new Point(259, 65);
+      numFontMenu.Location = new Point(261, 65);
       numFontMenu.Margin = new Padding(3, 2, 3, 2);
       numFontMenu.Maximum = new decimal(new int[] { 99, 0, 0, 0 });
       numFontMenu.Name = "numFontMenu";
@@ -3010,7 +3010,7 @@ namespace MilkwaveRemote
       cboFontMenu.FormattingEnabled = true;
       cboFontMenu.Location = new Point(71, 65);
       cboFontMenu.Name = "cboFontMenu";
-      cboFontMenu.Size = new Size(182, 23);
+      cboFontMenu.Size = new Size(184, 23);
       cboFontMenu.TabIndex = 162;
       toolTip1.SetToolTip(cboFontMenu, "Font face\r\nAlt+Mousewheel: Save and preview instantly\r\n");
       cboFontMenu.SelectedIndexChanged += cboFontMenu_SelectedIndexChanged;
@@ -3019,7 +3019,7 @@ namespace MilkwaveRemote
       // 
       pnlColorMenu.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       pnlColorMenu.BorderStyle = BorderStyle.FixedSingle;
-      pnlColorMenu.Location = new Point(311, 65);
+      pnlColorMenu.Location = new Point(313, 65);
       pnlColorMenu.Name = "pnlColorMenu";
       pnlColorMenu.Size = new Size(38, 23);
       pnlColorMenu.TabIndex = 163;
@@ -3147,7 +3147,7 @@ namespace MilkwaveRemote
       chkLyricsFontAA.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkLyricsFontAA.Appearance = Appearance.Button;
       chkLyricsFontAA.FlatStyle = FlatStyle.System;
-      chkLyricsFontAA.Location = new Point(457, 93);
+      chkLyricsFontAA.Location = new Point(459, 93);
       chkLyricsFontAA.Margin = new Padding(3, 2, 3, 2);
       chkLyricsFontAA.Name = "chkLyricsFontAA";
       chkLyricsFontAA.Size = new Size(51, 23);
@@ -3163,7 +3163,7 @@ namespace MilkwaveRemote
       // 
       pnlLyricsColor.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       pnlLyricsColor.BorderStyle = BorderStyle.FixedSingle;
-      pnlLyricsColor.Location = new Point(306, 94);
+      pnlLyricsColor.Location = new Point(308, 94);
       pnlLyricsColor.Name = "pnlLyricsColor";
       pnlLyricsColor.Size = new Size(30, 22);
       pnlLyricsColor.TabIndex = 196;
@@ -3173,7 +3173,7 @@ namespace MilkwaveRemote
       // numLyricsFontSize
       // 
       numLyricsFontSize.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      numLyricsFontSize.Location = new Point(253, 94);
+      numLyricsFontSize.Location = new Point(255, 94);
       numLyricsFontSize.Margin = new Padding(3, 2, 3, 2);
       numLyricsFontSize.Maximum = new decimal(new int[] { 99, 0, 0, 0 });
       numLyricsFontSize.Name = "numLyricsFontSize";
@@ -3193,7 +3193,7 @@ namespace MilkwaveRemote
       cboLyricsFont.FormattingEnabled = true;
       cboLyricsFont.Location = new Point(71, 94);
       cboLyricsFont.Name = "cboLyricsFont";
-      cboLyricsFont.Size = new Size(176, 23);
+      cboLyricsFont.Size = new Size(178, 23);
       cboLyricsFont.TabIndex = 195;
       toolTip1.SetToolTip(cboLyricsFont, "Font face used for the lyrics overlay (settings.ini: LyricsFont)");
       cboLyricsFont.SelectedIndexChanged += cboLyricsFont_SelectedIndexChanged;
@@ -3203,7 +3203,7 @@ namespace MilkwaveRemote
       chkToggleLyrics.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkToggleLyrics.Appearance = Appearance.Button;
       chkToggleLyrics.FlatStyle = FlatStyle.System;
-      chkToggleLyrics.Location = new Point(459, 7);
+      chkToggleLyrics.Location = new Point(461, 7);
       chkToggleLyrics.Margin = new Padding(3, 2, 3, 2);
       chkToggleLyrics.Name = "chkToggleLyrics";
       chkToggleLyrics.Size = new Size(70, 23);
@@ -3221,7 +3221,7 @@ namespace MilkwaveRemote
       txtLyricsStatus.Location = new Point(71, 7);
       txtLyricsStatus.Name = "txtLyricsStatus";
       txtLyricsStatus.ReadOnly = true;
-      txtLyricsStatus.Size = new Size(382, 23);
+      txtLyricsStatus.Size = new Size(384, 23);
       txtLyricsStatus.TabIndex = 122;
       toolTip1.SetToolTip(txtLyricsStatus, "Current lyrics status reported by the visualizer (state or the active lyric line)");
       // 
@@ -3229,7 +3229,7 @@ namespace MilkwaveRemote
       // 
       btnLoadLyricsFile.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnLoadLyricsFile.FlatStyle = FlatStyle.System;
-      btnLoadLyricsFile.Location = new Point(535, 35);
+      btnLoadLyricsFile.Location = new Point(537, 35);
       btnLoadLyricsFile.Name = "btnLoadLyricsFile";
       btnLoadLyricsFile.Size = new Size(70, 23);
       btnLoadLyricsFile.TabIndex = 126;
@@ -3242,7 +3242,7 @@ namespace MilkwaveRemote
       // 
       btnEditLyricsFile.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnEditLyricsFile.FlatStyle = FlatStyle.System;
-      btnEditLyricsFile.Location = new Point(459, 35);
+      btnEditLyricsFile.Location = new Point(461, 35);
       btnEditLyricsFile.Name = "btnEditLyricsFile";
       btnEditLyricsFile.Size = new Size(70, 23);
       btnEditLyricsFile.TabIndex = 127;
@@ -3344,7 +3344,7 @@ namespace MilkwaveRemote
       chkLyricsAuto.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkLyricsAuto.Appearance = Appearance.Button;
       chkLyricsAuto.FlatStyle = FlatStyle.System;
-      chkLyricsAuto.Location = new Point(535, 7);
+      chkLyricsAuto.Location = new Point(537, 7);
       chkLyricsAuto.Margin = new Padding(3, 2, 3, 2);
       chkLyricsAuto.Name = "chkLyricsAuto";
       chkLyricsAuto.Size = new Size(70, 23);
@@ -3362,7 +3362,7 @@ namespace MilkwaveRemote
       txtLyricsCurrentLine.Location = new Point(71, 65);
       txtLyricsCurrentLine.Name = "txtLyricsCurrentLine";
       txtLyricsCurrentLine.ReadOnly = true;
-      txtLyricsCurrentLine.Size = new Size(382, 23);
+      txtLyricsCurrentLine.Size = new Size(384, 23);
       txtLyricsCurrentLine.TabIndex = 203;
       toolTip1.SetToolTip(txtLyricsCurrentLine, "The lyric line currently being shown by the visualizer");
       // 
@@ -3371,7 +3371,7 @@ namespace MilkwaveRemote
       chkLyricsFontItalic.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkLyricsFontItalic.Appearance = Appearance.Button;
       chkLyricsFontItalic.FlatStyle = FlatStyle.System;
-      chkLyricsFontItalic.Location = new Point(400, 93);
+      chkLyricsFontItalic.Location = new Point(402, 93);
       chkLyricsFontItalic.Margin = new Padding(3, 2, 3, 2);
       chkLyricsFontItalic.Name = "chkLyricsFontItalic";
       chkLyricsFontItalic.Size = new Size(51, 23);
@@ -3388,7 +3388,7 @@ namespace MilkwaveRemote
       chkLyricsFontBold.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkLyricsFontBold.Appearance = Appearance.Button;
       chkLyricsFontBold.FlatStyle = FlatStyle.System;
-      chkLyricsFontBold.Location = new Point(343, 93);
+      chkLyricsFontBold.Location = new Point(345, 93);
       chkLyricsFontBold.Margin = new Padding(3, 2, 3, 2);
       chkLyricsFontBold.Name = "chkLyricsFontBold";
       chkLyricsFontBold.Size = new Size(51, 23);
@@ -3404,7 +3404,7 @@ namespace MilkwaveRemote
       // 
       btnLyricsRestart.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnLyricsRestart.FlatStyle = FlatStyle.System;
-      btnLyricsRestart.Location = new Point(534, 64);
+      btnLyricsRestart.Location = new Point(536, 64);
       btnLyricsRestart.Name = "btnLyricsRestart";
       btnLyricsRestart.Size = new Size(70, 23);
       btnLyricsRestart.TabIndex = 194;
@@ -3449,7 +3449,7 @@ namespace MilkwaveRemote
       txtLyricsFile.Location = new Point(71, 36);
       txtLyricsFile.Name = "txtLyricsFile";
       txtLyricsFile.ReadOnly = true;
-      txtLyricsFile.Size = new Size(382, 23);
+      txtLyricsFile.Size = new Size(384, 23);
       txtLyricsFile.TabIndex = 125;
       toolTip1.SetToolTip(txtLyricsFile, "Filename of the lyrics file in use (full path shown on hover); Edit opens it in the associated editor");
       // 
@@ -3475,7 +3475,7 @@ namespace MilkwaveRemote
       chkLyricsAutoScale.Checked = true;
       chkLyricsAutoScale.CheckState = CheckState.Checked;
       chkLyricsAutoScale.FlatStyle = FlatStyle.System;
-      chkLyricsAutoScale.Location = new Point(514, 93);
+      chkLyricsAutoScale.Location = new Point(516, 93);
       chkLyricsAutoScale.Margin = new Padding(3, 2, 3, 2);
       chkLyricsAutoScale.Name = "chkLyricsAutoScale";
       chkLyricsAutoScale.Size = new Size(90, 23);
@@ -3506,7 +3506,7 @@ namespace MilkwaveRemote
       // 
       btnLyricsLineClear.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnLyricsLineClear.FlatStyle = FlatStyle.System;
-      btnLyricsLineClear.Location = new Point(459, 64);
+      btnLyricsLineClear.Location = new Point(461, 64);
       btnLyricsLineClear.Name = "btnLyricsLineClear";
       btnLyricsLineClear.Size = new Size(70, 23);
       btnLyricsLineClear.TabIndex = 222;
@@ -3535,9 +3535,9 @@ namespace MilkwaveRemote
       chkPresetDisplayCover.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkPresetDisplayCover.Appearance = Appearance.Button;
       chkPresetDisplayCover.FlatStyle = FlatStyle.System;
-      chkPresetDisplayCover.Location = new Point(549, 152);
+      chkPresetDisplayCover.Location = new Point(551, 152);
       chkPresetDisplayCover.Name = "chkPresetDisplayCover";
-      chkPresetDisplayCover.Size = new Size(58, 23);
+      chkPresetDisplayCover.Size = new Size(57, 23);
       chkPresetDisplayCover.TabIndex = 182;
       chkPresetDisplayCover.Text = "Cover";
       chkPresetDisplayCover.TextAlign = ContentAlignment.MiddleCenter;
@@ -3551,9 +3551,9 @@ namespace MilkwaveRemote
       chkPresetDisplayTrack.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkPresetDisplayTrack.Appearance = Appearance.Button;
       chkPresetDisplayTrack.FlatStyle = FlatStyle.System;
-      chkPresetDisplayTrack.Location = new Point(485, 152);
+      chkPresetDisplayTrack.Location = new Point(488, 152);
       chkPresetDisplayTrack.Name = "chkPresetDisplayTrack";
-      chkPresetDisplayTrack.Size = new Size(58, 23);
+      chkPresetDisplayTrack.Size = new Size(57, 23);
       chkPresetDisplayTrack.TabIndex = 183;
       chkPresetDisplayTrack.Text = "Song";
       chkPresetDisplayTrack.TextAlign = ContentAlignment.MiddleCenter;
@@ -3592,9 +3592,9 @@ namespace MilkwaveRemote
       chkPresetDisplayPreset.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkPresetDisplayPreset.Appearance = Appearance.Button;
       chkPresetDisplayPreset.FlatStyle = FlatStyle.System;
-      chkPresetDisplayPreset.Location = new Point(421, 152);
+      chkPresetDisplayPreset.Location = new Point(424, 152);
       chkPresetDisplayPreset.Name = "chkPresetDisplayPreset";
-      chkPresetDisplayPreset.Size = new Size(58, 23);
+      chkPresetDisplayPreset.Size = new Size(57, 23);
       chkPresetDisplayPreset.TabIndex = 184;
       chkPresetDisplayPreset.Text = "Preset";
       chkPresetDisplayPreset.TextAlign = ContentAlignment.MiddleCenter;
@@ -3624,7 +3624,7 @@ namespace MilkwaveRemote
       cboLyricsOutline.Items.AddRange(new object[] { "No Outline/BG", "Text Outline", "Background (25%)", "Background (50%)", "Background (75%)", "Background (solid)" });
       cboLyricsOutline.Location = new Point(402, 123);
       cboLyricsOutline.Name = "cboLyricsOutline";
-      cboLyricsOutline.Size = new Size(118, 23);
+      cboLyricsOutline.Size = new Size(120, 23);
       cboLyricsOutline.TabIndex = 223;
       toolTip1.SetToolTip(cboLyricsOutline, "Lyrics decoration: text outline (default), 25/50/75% opaque backgrounds, solid background, or none");
       cboLyricsOutline.SelectedIndexChanged += cboLyricsOutline_SelectedIndexChanged;
@@ -3634,7 +3634,7 @@ namespace MilkwaveRemote
       pnlLyricsOutlineColor.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       pnlLyricsOutlineColor.BackColor = Color.Black;
       pnlLyricsOutlineColor.BorderStyle = BorderStyle.FixedSingle;
-      pnlLyricsOutlineColor.Location = new Point(574, 123);
+      pnlLyricsOutlineColor.Location = new Point(576, 123);
       pnlLyricsOutlineColor.Name = "pnlLyricsOutlineColor";
       pnlLyricsOutlineColor.Size = new Size(30, 22);
       pnlLyricsOutlineColor.TabIndex = 224;
@@ -3644,7 +3644,7 @@ namespace MilkwaveRemote
       // numLyricsOutlineAmount
       // 
       numLyricsOutlineAmount.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      numLyricsOutlineAmount.Location = new Point(526, 123);
+      numLyricsOutlineAmount.Location = new Point(528, 123);
       numLyricsOutlineAmount.Margin = new Padding(3, 2, 3, 2);
       numLyricsOutlineAmount.Maximum = new decimal(new int[] { 99, 0, 0, 0 });
       numLyricsOutlineAmount.Name = "numLyricsOutlineAmount";
@@ -3707,22 +3707,47 @@ namespace MilkwaveRemote
       cboTransitionMode.AutoCompleteSource = AutoCompleteSource.ListItems;
       cboTransitionMode.DropDownStyle = ComboBoxStyle.DropDownList;
       cboTransitionMode.FormattingEnabled = true;
-      cboTransitionMode.Location = new Point(420, 123);
+      cboTransitionMode.Location = new Point(424, 123);
       cboTransitionMode.Name = "cboTransitionMode";
-      cboTransitionMode.Size = new Size(112, 23);
+      cboTransitionMode.Size = new Size(108, 23);
       cboTransitionMode.TabIndex = 185;
       toolTip1.SetToolTip(cboTransitionMode, "Random transition, or a fixed blend pattern. T in the Visualizer cycles through them.");
       cboTransitionMode.SelectedIndexChanged += cboTransitionMode_SelectedIndexChanged;
       // 
       // label18
       // 
-      label18.Location = new Point(353, 123);
+      label18.Location = new Point(355, 123);
       label18.Name = "label18";
       label18.Size = new Size(61, 23);
       label18.TabIndex = 186;
       label18.Text = "Transition";
       label18.TextAlign = ContentAlignment.MiddleRight;
       toolTip1.SetToolTip(label18, "Soft-Cut Transition used by the Visualizer");
+      // 
+      // chkHdrActive
+      // 
+      chkHdrActive.Appearance = Appearance.Button;
+      chkHdrActive.FlatStyle = FlatStyle.System;
+      chkHdrActive.Location = new Point(498, 96);
+      chkHdrActive.Margin = new Padding(3, 2, 3, 2);
+      chkHdrActive.Name = "chkHdrActive";
+      chkHdrActive.Size = new Size(50, 23);
+      chkHdrActive.TabIndex = 169;
+      chkHdrActive.Text = "Active";
+      chkHdrActive.TextAlign = ContentAlignment.MiddleCenter;
+      chkHdrActive.TextImageRelation = TextImageRelation.ImageAboveText;
+      toolTip1.SetToolTip(chkHdrActive, "Activate HDR output");
+      chkHdrActive.UseVisualStyleBackColor = true;
+      // 
+      // btnHdrConfig
+      // 
+      btnHdrConfig.Location = new Point(556, 96);
+      btnHdrConfig.Name = "btnHdrConfig";
+      btnHdrConfig.Size = new Size(53, 23);
+      btnHdrConfig.TabIndex = 170;
+      btnHdrConfig.Text = "Config";
+      toolTip1.SetToolTip(btnHdrConfig, "Open HDR settings dialog");
+      btnHdrConfig.UseVisualStyleBackColor = true;
       // 
       // label21
       // 
@@ -3793,9 +3818,9 @@ namespace MilkwaveRemote
       // lblPresetInfo
       // 
       lblPresetInfo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      lblPresetInfo.Location = new Point(370, 152);
+      lblPresetInfo.Location = new Point(363, 152);
       lblPresetInfo.Name = "lblPresetInfo";
-      lblPresetInfo.Size = new Size(46, 23);
+      lblPresetInfo.Size = new Size(55, 23);
       lblPresetInfo.TabIndex = 181;
       lblPresetInfo.Text = "Display";
       lblPresetInfo.TextAlign = ContentAlignment.MiddleRight;
@@ -3934,7 +3959,7 @@ namespace MilkwaveRemote
       txtShaderHLSL.Multiline = true;
       txtShaderHLSL.Name = "txtShaderHLSL";
       txtShaderHLSL.ScrollBars = ScrollBars.Both;
-      txtShaderHLSL.Size = new Size(311, 114);
+      txtShaderHLSL.Size = new Size(313, 114);
       txtShaderHLSL.TabIndex = 27;
       txtShaderHLSL.Text = "/*\r\nRight pane: Converted HLSL code\r\n*/";
       txtShaderHLSL.Click += txtShaderSetLineNumber;
@@ -3955,7 +3980,7 @@ namespace MilkwaveRemote
       // lblMidi2Inc
       // 
       lblMidi2Inc.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      lblMidi2Inc.Location = new Point(542, 65);
+      lblMidi2Inc.Location = new Point(544, 65);
       lblMidi2Inc.Name = "lblMidi2Inc";
       lblMidi2Inc.Size = new Size(27, 24);
       lblMidi2Inc.TabIndex = 175;
@@ -4646,12 +4671,10 @@ namespace MilkwaveRemote
       tabPreset.BackColor = SystemColors.ControlLight;
       tabPreset.BorderStyle = BorderStyle.FixedSingle;
       tabPreset.Controls.Add(btnTag6);
-      tabPreset.Controls.Add(label18);
       tabPreset.Controls.Add(cboTransitionMode);
       tabPreset.Controls.Add(chkPresetDisplayPreset);
       tabPreset.Controls.Add(chkPresetDisplayTrack);
       tabPreset.Controls.Add(chkPresetDisplayCover);
-      tabPreset.Controls.Add(lblPresetInfo);
       tabPreset.Controls.Add(chkPresetChangeWithSong);
       tabPreset.Controls.Add(lblMostUsed);
       tabPreset.Controls.Add(lblTags);
@@ -4682,6 +4705,8 @@ namespace MilkwaveRemote
       tabPreset.Controls.Add(chkPresetLocked);
       tabPreset.Controls.Add(numPresetChange);
       tabPreset.Controls.Add(lblChangePreset);
+      tabPreset.Controls.Add(label18);
+      tabPreset.Controls.Add(lblPresetInfo);
       tabPreset.Location = new Point(4, 24);
       tabPreset.Margin = new Padding(0);
       tabPreset.Name = "tabPreset";
@@ -5249,7 +5274,7 @@ namespace MilkwaveRemote
       tabLyrics.Margin = new Padding(0);
       tabLyrics.Name = "tabLyrics";
       tabLyrics.Padding = new Padding(3);
-      tabLyrics.Size = new Size(615, 183);
+      tabLyrics.Size = new Size(617, 183);
       tabLyrics.TabIndex = 8;
       tabLyrics.Text = "Lyrics";
       tabLyrics.Click += tabLyrics_Click;
@@ -5397,7 +5422,7 @@ namespace MilkwaveRemote
       tabFonts.Location = new Point(4, 24);
       tabFonts.Margin = new Padding(0);
       tabFonts.Name = "tabFonts";
-      tabFonts.Size = new Size(615, 183);
+      tabFonts.Size = new Size(617, 183);
       tabFonts.TabIndex = 3;
       tabFonts.Text = "Fonts";
       // 
@@ -5406,7 +5431,7 @@ namespace MilkwaveRemote
       chkMenuItalic.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkMenuItalic.Appearance = Appearance.Button;
       chkMenuItalic.FlatStyle = FlatStyle.System;
-      chkMenuItalic.Location = new Point(410, 65);
+      chkMenuItalic.Location = new Point(412, 65);
       chkMenuItalic.Margin = new Padding(3, 2, 3, 2);
       chkMenuItalic.Name = "chkMenuItalic";
       chkMenuItalic.Size = new Size(49, 23);
@@ -5421,7 +5446,7 @@ namespace MilkwaveRemote
       chkMenuBold.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkMenuBold.Appearance = Appearance.Button;
       chkMenuBold.FlatStyle = FlatStyle.System;
-      chkMenuBold.Location = new Point(355, 65);
+      chkMenuBold.Location = new Point(357, 65);
       chkMenuBold.Margin = new Padding(3, 2, 3, 2);
       chkMenuBold.Name = "chkMenuBold";
       chkMenuBold.Size = new Size(49, 23);
@@ -5435,7 +5460,7 @@ namespace MilkwaveRemote
       // 
       btnTestFonts.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnTestFonts.FlatStyle = FlatStyle.System;
-      btnTestFonts.Location = new Point(520, 95);
+      btnTestFonts.Location = new Point(522, 95);
       btnTestFonts.Name = "btnTestFonts";
       btnTestFonts.Size = new Size(85, 22);
       btnTestFonts.TabIndex = 159;
@@ -5448,7 +5473,7 @@ namespace MilkwaveRemote
       chkFontItalic5.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFontItalic5.Appearance = Appearance.Button;
       chkFontItalic5.FlatStyle = FlatStyle.System;
-      chkFontItalic5.Location = new Point(410, 152);
+      chkFontItalic5.Location = new Point(412, 152);
       chkFontItalic5.Margin = new Padding(3, 2, 3, 2);
       chkFontItalic5.Name = "chkFontItalic5";
       chkFontItalic5.Size = new Size(49, 23);
@@ -5463,7 +5488,7 @@ namespace MilkwaveRemote
       chkFontBold5.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFontBold5.Appearance = Appearance.Button;
       chkFontBold5.FlatStyle = FlatStyle.System;
-      chkFontBold5.Location = new Point(355, 152);
+      chkFontBold5.Location = new Point(357, 152);
       chkFontBold5.Margin = new Padding(3, 2, 3, 2);
       chkFontBold5.Name = "chkFontBold5";
       chkFontBold5.Size = new Size(49, 23);
@@ -5478,7 +5503,7 @@ namespace MilkwaveRemote
       chkFontItalic4.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFontItalic4.Appearance = Appearance.Button;
       chkFontItalic4.FlatStyle = FlatStyle.System;
-      chkFontItalic4.Location = new Point(410, 123);
+      chkFontItalic4.Location = new Point(412, 123);
       chkFontItalic4.Margin = new Padding(3, 2, 3, 2);
       chkFontItalic4.Name = "chkFontItalic4";
       chkFontItalic4.Size = new Size(49, 23);
@@ -5493,7 +5518,7 @@ namespace MilkwaveRemote
       chkFontBold4.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFontBold4.Appearance = Appearance.Button;
       chkFontBold4.FlatStyle = FlatStyle.System;
-      chkFontBold4.Location = new Point(355, 123);
+      chkFontBold4.Location = new Point(357, 123);
       chkFontBold4.Margin = new Padding(3, 2, 3, 2);
       chkFontBold4.Name = "chkFontBold4";
       chkFontBold4.Size = new Size(49, 23);
@@ -5508,7 +5533,7 @@ namespace MilkwaveRemote
       chkFontItalic3.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFontItalic3.Appearance = Appearance.Button;
       chkFontItalic3.FlatStyle = FlatStyle.System;
-      chkFontItalic3.Location = new Point(410, 94);
+      chkFontItalic3.Location = new Point(412, 94);
       chkFontItalic3.Margin = new Padding(3, 2, 3, 2);
       chkFontItalic3.Name = "chkFontItalic3";
       chkFontItalic3.Size = new Size(49, 23);
@@ -5523,7 +5548,7 @@ namespace MilkwaveRemote
       chkFontBold3.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFontBold3.Appearance = Appearance.Button;
       chkFontBold3.FlatStyle = FlatStyle.System;
-      chkFontBold3.Location = new Point(355, 94);
+      chkFontBold3.Location = new Point(357, 94);
       chkFontBold3.Margin = new Padding(3, 2, 3, 2);
       chkFontBold3.Name = "chkFontBold3";
       chkFontBold3.Size = new Size(49, 23);
@@ -5538,7 +5563,7 @@ namespace MilkwaveRemote
       chkFontItalic2.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFontItalic2.Appearance = Appearance.Button;
       chkFontItalic2.FlatStyle = FlatStyle.System;
-      chkFontItalic2.Location = new Point(410, 36);
+      chkFontItalic2.Location = new Point(412, 36);
       chkFontItalic2.Margin = new Padding(3, 2, 3, 2);
       chkFontItalic2.Name = "chkFontItalic2";
       chkFontItalic2.Size = new Size(49, 23);
@@ -5553,7 +5578,7 @@ namespace MilkwaveRemote
       chkFontBold2.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFontBold2.Appearance = Appearance.Button;
       chkFontBold2.FlatStyle = FlatStyle.System;
-      chkFontBold2.Location = new Point(355, 36);
+      chkFontBold2.Location = new Point(357, 36);
       chkFontBold2.Margin = new Padding(3, 2, 3, 2);
       chkFontBold2.Name = "chkFontBold2";
       chkFontBold2.Size = new Size(49, 23);
@@ -5568,7 +5593,7 @@ namespace MilkwaveRemote
       chkFontItalic1.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFontItalic1.Appearance = Appearance.Button;
       chkFontItalic1.FlatStyle = FlatStyle.System;
-      chkFontItalic1.Location = new Point(410, 7);
+      chkFontItalic1.Location = new Point(412, 7);
       chkFontItalic1.Margin = new Padding(3, 2, 3, 2);
       chkFontItalic1.Name = "chkFontItalic1";
       chkFontItalic1.Size = new Size(49, 23);
@@ -5583,7 +5608,7 @@ namespace MilkwaveRemote
       chkFontBold1.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFontBold1.Appearance = Appearance.Button;
       chkFontBold1.FlatStyle = FlatStyle.System;
-      chkFontBold1.Location = new Point(355, 7);
+      chkFontBold1.Location = new Point(357, 7);
       chkFontBold1.Margin = new Padding(3, 2, 3, 2);
       chkFontBold1.Name = "chkFontBold1";
       chkFontBold1.Size = new Size(49, 23);
@@ -5663,14 +5688,14 @@ namespace MilkwaveRemote
       tabMidi.Location = new Point(4, 24);
       tabMidi.Margin = new Padding(0);
       tabMidi.Name = "tabMidi";
-      tabMidi.Size = new Size(615, 183);
+      tabMidi.Size = new Size(617, 183);
       tabMidi.TabIndex = 6;
       tabMidi.Text = "MIDI";
       // 
       // label6
       // 
       label6.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      label6.Location = new Point(542, 152);
+      label6.Location = new Point(544, 152);
       label6.Name = "label6";
       label6.Size = new Size(27, 24);
       label6.TabIndex = 204;
@@ -5692,7 +5717,7 @@ namespace MilkwaveRemote
       cboMidi5Action.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
       cboMidi5Action.Location = new Point(395, 154);
       cboMidi5Action.Name = "cboMidi5Action";
-      cboMidi5Action.Size = new Size(147, 23);
+      cboMidi5Action.Size = new Size(149, 23);
       cboMidi5Action.TabIndex = 42;
       cboMidi5Action.TextUpdate += cboMidiAction_SelectedValueChanged;
       cboMidi5Action.SelectedValueChanged += cboMidiAction_SelectedValueChanged;
@@ -5715,7 +5740,7 @@ namespace MilkwaveRemote
       // txtMidi5Inc
       // 
       txtMidi5Inc.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      txtMidi5Inc.Location = new Point(575, 154);
+      txtMidi5Inc.Location = new Point(577, 154);
       txtMidi5Inc.Name = "txtMidi5Inc";
       txtMidi5Inc.Size = new Size(30, 23);
       txtMidi5Inc.TabIndex = 43;
@@ -5767,7 +5792,7 @@ namespace MilkwaveRemote
       // label4
       // 
       label4.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      label4.Location = new Point(542, 123);
+      label4.Location = new Point(544, 123);
       label4.Name = "label4";
       label4.Size = new Size(27, 24);
       label4.TabIndex = 195;
@@ -5789,7 +5814,7 @@ namespace MilkwaveRemote
       cboMidi4Action.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
       cboMidi4Action.Location = new Point(395, 125);
       cboMidi4Action.Name = "cboMidi4Action";
-      cboMidi4Action.Size = new Size(147, 23);
+      cboMidi4Action.Size = new Size(149, 23);
       cboMidi4Action.TabIndex = 34;
       cboMidi4Action.TextUpdate += cboMidiAction_SelectedValueChanged;
       cboMidi4Action.SelectedValueChanged += cboMidiAction_SelectedValueChanged;
@@ -5812,7 +5837,7 @@ namespace MilkwaveRemote
       // txtMidi4Inc
       // 
       txtMidi4Inc.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      txtMidi4Inc.Location = new Point(575, 125);
+      txtMidi4Inc.Location = new Point(577, 125);
       txtMidi4Inc.Name = "txtMidi4Inc";
       txtMidi4Inc.Size = new Size(30, 23);
       txtMidi4Inc.TabIndex = 35;
@@ -5864,7 +5889,7 @@ namespace MilkwaveRemote
       // label1
       // 
       label1.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      label1.Location = new Point(542, 94);
+      label1.Location = new Point(544, 94);
       label1.Name = "label1";
       label1.Size = new Size(27, 24);
       label1.TabIndex = 186;
@@ -5886,7 +5911,7 @@ namespace MilkwaveRemote
       cboMidi3Action.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
       cboMidi3Action.Location = new Point(395, 96);
       cboMidi3Action.Name = "cboMidi3Action";
-      cboMidi3Action.Size = new Size(147, 23);
+      cboMidi3Action.Size = new Size(149, 23);
       cboMidi3Action.TabIndex = 26;
       cboMidi3Action.TextUpdate += cboMidiAction_SelectedValueChanged;
       cboMidi3Action.SelectedValueChanged += cboMidiAction_SelectedValueChanged;
@@ -5909,7 +5934,7 @@ namespace MilkwaveRemote
       // txtMidi3Inc
       // 
       txtMidi3Inc.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      txtMidi3Inc.Location = new Point(575, 96);
+      txtMidi3Inc.Location = new Point(577, 96);
       txtMidi3Inc.Name = "txtMidi3Inc";
       txtMidi3Inc.Size = new Size(30, 23);
       txtMidi3Inc.TabIndex = 27;
@@ -5973,7 +5998,7 @@ namespace MilkwaveRemote
       cboMidi2Action.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
       cboMidi2Action.Location = new Point(395, 67);
       cboMidi2Action.Name = "cboMidi2Action";
-      cboMidi2Action.Size = new Size(147, 23);
+      cboMidi2Action.Size = new Size(149, 23);
       cboMidi2Action.TabIndex = 18;
       cboMidi2Action.TextUpdate += cboMidiAction_SelectedValueChanged;
       cboMidi2Action.SelectedValueChanged += cboMidiAction_SelectedValueChanged;
@@ -5981,7 +6006,7 @@ namespace MilkwaveRemote
       // txtMidi2Inc
       // 
       txtMidi2Inc.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      txtMidi2Inc.Location = new Point(575, 67);
+      txtMidi2Inc.Location = new Point(577, 67);
       txtMidi2Inc.Name = "txtMidi2Inc";
       txtMidi2Inc.Size = new Size(30, 23);
       txtMidi2Inc.TabIndex = 19;
@@ -6057,7 +6082,7 @@ namespace MilkwaveRemote
       cboMidi1Action.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
       cboMidi1Action.Location = new Point(395, 38);
       cboMidi1Action.Name = "cboMidi1Action";
-      cboMidi1Action.Size = new Size(147, 23);
+      cboMidi1Action.Size = new Size(149, 23);
       cboMidi1Action.TabIndex = 10;
       cboMidi1Action.TextUpdate += cboMidiAction_SelectedValueChanged;
       cboMidi1Action.SelectedValueChanged += cboMidiAction_SelectedValueChanged;
@@ -6065,7 +6090,7 @@ namespace MilkwaveRemote
       // txtMidi1Inc
       // 
       txtMidi1Inc.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      txtMidi1Inc.Location = new Point(575, 38);
+      txtMidi1Inc.Location = new Point(577, 38);
       txtMidi1Inc.Name = "txtMidi1Inc";
       txtMidi1Inc.Size = new Size(30, 23);
       txtMidi1Inc.TabIndex = 11;
@@ -6115,7 +6140,7 @@ namespace MilkwaveRemote
       tabWave.Location = new Point(4, 24);
       tabWave.Margin = new Padding(0);
       tabWave.Name = "tabWave";
-      tabWave.Size = new Size(615, 183);
+      tabWave.Size = new Size(617, 183);
       tabWave.TabIndex = 2;
       tabWave.Text = "Wave";
       // 
@@ -6242,7 +6267,7 @@ namespace MilkwaveRemote
       tabShader.Location = new Point(4, 24);
       tabShader.Margin = new Padding(0);
       tabShader.Name = "tabShader";
-      tabShader.Size = new Size(615, 183);
+      tabShader.Size = new Size(617, 183);
       tabShader.TabIndex = 5;
       tabShader.Text = "Shader";
       // 
@@ -6266,7 +6291,7 @@ namespace MilkwaveRemote
       pnlTabShader.Dock = DockStyle.Fill;
       pnlTabShader.Location = new Point(0, 0);
       pnlTabShader.Name = "pnlTabShader";
-      pnlTabShader.Size = new Size(613, 181);
+      pnlTabShader.Size = new Size(615, 181);
       pnlTabShader.TabIndex = 140;
       // 
       // panShadertoyLocal
@@ -6285,7 +6310,7 @@ namespace MilkwaveRemote
       // picShaderError
       // 
       picShaderError.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      picShaderError.Location = new Point(369, 7);
+      picShaderError.Location = new Point(371, 7);
       picShaderError.Margin = new Padding(0);
       picShaderError.Name = "picShaderError";
       picShaderError.Size = new Size(20, 20);
@@ -6307,34 +6332,9 @@ namespace MilkwaveRemote
       // splitContainerShader.Panel2
       // 
       splitContainerShader.Panel2.Controls.Add(txtShaderHLSL);
-      splitContainerShader.Size = new Size(600, 114);
+      splitContainerShader.Size = new Size(602, 114);
       splitContainerShader.SplitterDistance = 285;
       splitContainerShader.TabIndex = 31;
-      // 
-      // chkHdrActive
-      // 
-      chkHdrActive.Appearance = Appearance.Button;
-      chkHdrActive.FlatStyle = FlatStyle.System;
-      chkHdrActive.Location = new Point(498, 96);
-      chkHdrActive.Margin = new Padding(3, 2, 3, 2);
-      chkHdrActive.Name = "chkHdrActive";
-      chkHdrActive.Size = new Size(50, 23);
-      chkHdrActive.TabIndex = 169;
-      chkHdrActive.Text = "Active";
-      chkHdrActive.TextAlign = ContentAlignment.MiddleCenter;
-      chkHdrActive.TextImageRelation = TextImageRelation.ImageAboveText;
-      toolTip1.SetToolTip(chkHdrActive, "Activate HDR output");
-      chkHdrActive.UseVisualStyleBackColor = true;
-      // 
-      // btnHdrConfig
-      // 
-      btnHdrConfig.Location = new Point(556, 96);
-      btnHdrConfig.Name = "btnHdrConfig";
-      btnHdrConfig.Size = new Size(53, 23);
-      btnHdrConfig.TabIndex = 170;
-      btnHdrConfig.Text = "Config";
-      toolTip1.SetToolTip(btnHdrConfig, "Open HDR settings dialog");
-      btnHdrConfig.UseVisualStyleBackColor = true;
       // 
       // MilkwaveRemoteForm
       // 
@@ -6350,7 +6350,6 @@ namespace MilkwaveRemote
       Name = "MilkwaveRemoteForm";
       Text = "Milkwave Remote";
       FormClosing += MainForm_FormClosing;
-      Load += MilkwaveRemoteForm_Load;
       Shown += MainForm_Shown;
       KeyDown += MainForm_KeyDown;
       statusStrip1.ResumeLayout(false);

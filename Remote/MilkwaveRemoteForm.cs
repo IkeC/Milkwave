@@ -112,6 +112,7 @@ namespace MilkwaveRemote {
     private string windowNotFound = "Not connected to a visualizer";
     private string firstRunWindowHint = "Middle/Right Mouse Button here to toggle window states";
     private bool hasSavedWindowLocation = true;  // false on a first start (no window coordinates stored yet)
+    private bool deferredInitializationStarted;  // true once StartDeferredInitialization ran
     private string defaultFontName = "Segoe UI";
     private string lastSpoutSenderName = "";
 
@@ -1153,13 +1154,13 @@ namespace MilkwaveRemote {
 
       tabControl.SelectedIndex = Settings.SelectedTabIndex;
 
-      // Create the window handle BEFORE connecting. The visualizer replies to our STATE
-      // request immediately (SETTINGS, SIGNAL|COVER_CHANGED, ...) and Control.InvokeRequired
-      // returns FALSE while a control has no handle - so OnPipeMessageReceived would run on
-      // the pipe thread and race with the rest of this constructor (that is how
-      // buttonImageCache got corrupted -> InvalidOperationException in DisposeButtonImage).
-      // With the handle in place such messages are marshalled and queued until the message
-      // loop starts, i.e. until after this constructor has finished.
+      // Create the window handle BEFORE the visualizer connection is made (see
+      // StartDeferredInitialization). The visualizer replies to our STATE request immediately
+      // (SETTINGS, SIGNAL|COVER_CHANGED, ...) and Control.InvokeRequired returns FALSE while a
+      // control has no handle - so OnPipeMessageReceived would run on the pipe thread and race
+      // with the rest of the startup (that is how buttonImageCache got corrupted ->
+      // InvalidOperationException in DisposeButtonImage). With the handle in place such
+      // messages are marshalled to this thread instead.
       _ = Handle;
 
       // Default the cover selector to "Corner (medium)" BEFORE anything connects: once the pipe is
@@ -1168,34 +1169,19 @@ namespace MilkwaveRemote {
       // from the SETTINGS| state message (COVERSTYLE=...) instead.
       cboSettingsCover.SelectedIndex = 1;
 
-#if !DEBUG
-      ConnectToVisualizer();
-#else
-      ScanAndPopulateVisualizers(); // DEBUG: scan only, no auto-launch
-#endif
       cboSettingsOpenFile.SelectedIndex = 0;
 
       InitializeSpriteButtonSupport();
       InitializePresetDeckButtons();
       LoadPresetDeck();
-      ApplyPanelMode();
-    }
 
-    private void MilkwaveRemoteForm_Load(object sender, EventArgs e) {
+      // Everything up to ApplyTheme prepares the visual state - layout, tab set, fonts, button
+      // captions, theme - and it all happens in the constructor, i.e. before the window is
+      // created for display. Doing it later (Load) made the window show up at the designer size
+      // first, unstyled and in light mode, and then flip to the real thing.
       LoadAndSetSettings();
-      if (!hasSavedWindowLocation) {
-        SetStatusText(firstRunWindowHint);
-      }
-      RefreshSpriteButtonImages();
-      ApplyPanelMode(); // This will call UpdateModeToggleButton
-      SetPanelsVisibility();
 
-#if DEBUG
-      ConnectToVisualizerIfRunning();
-#else
-      StartVisualizerIfNotFound(true);
-#endif
-      EnsureAutoScanTimerState();
+      SetPanelsVisibility();
 
       ofd = new OpenFileDialog();
       ofd.Filter = "MilkDrop Presets|*.milk;*.milk2|All files (*.*)|*.*";
@@ -1208,6 +1194,63 @@ namespace MilkwaveRemote {
       string visualizerSettingsPath = Path.Combine(GetVisualizerDir(IsSelectedVisualizerDX12()), visualizerSettingsFile);
       RemoteHelper = new RemoteHelper(visualizerSettingsPath);
       commandButtonSettingsPath = visualizerSettingsPath;
+
+      RefreshSpriteButtonImages();
+      LoadButtonConfiguration(visualizerSettingsPath);
+      ApplyPanelMode(); // applies the configured command button captions and the panel mode
+
+      dm.ApplyTheme(Settings.DarkMode);
+
+      RunAfterFirstPaint(StartDeferredInitialization);
+
+      // Connecting to (or launching) the visualizer is I/O and deliberately NOT done here:
+      // everything that reads files, enumerates devices or talks to the visualizer runs in
+      // StartDeferredInitialization() after the first frame has been painted.
+    }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> once the window has painted for the first time.
+    /// Application.Idle fires when the message queue is empty, i.e. after the queued paint
+    /// messages have been processed.
+    /// </summary>
+    private void RunAfterFirstPaint(Action action) {
+      void OnFirstIdle(object? sender, EventArgs e) {
+        Application.Idle -= OnFirstIdle;
+        if (IsDisposed || Disposing) {
+          return;
+        }
+        action();
+      }
+      Application.Idle += OnFirstIdle;
+    }
+
+    /// <summary>
+    /// Startup work that does not belong in front of the first frame: file and ini reads,
+    /// device enumeration, MIDI setup and the visualizer handshake. Runs on the UI thread,
+    /// but only after the fully rendered window is on screen.
+    /// </summary>
+    private void StartDeferredInitialization() {
+      if (deferredInitializationStarted || IsDisposed || Disposing) {
+        return;
+      }
+      deferredInitializationStarted = true;
+
+      try {
+        StartDeferredInitializationCore();
+      } catch (Exception ex) {
+        // The window is already visible: a failing read or device enumeration must not take it
+        // down, so log it and leave the (usable) UI in place.
+        Program.SaveErrorToFile(ex, "Milkwave Remote startup", false);
+        SetStatusText($"Startup error: {ex.Message}");
+      }
+    }
+
+    private void StartDeferredInitializationCore() {
+#if DEBUG
+      ScanAndPopulateVisualizers(); // DEBUG: scan only, no auto-launch
+#else
+      ConnectToVisualizer();
+#endif
 
       string fTimeBetweenPresets = RemoteHelper.GetIniValue("Settings", "fTimeBetweenPresets", "60");
       if (!decimal.TryParse(fTimeBetweenPresets, NumberStyles.Float, CultureInfo.InvariantCulture, out var timeBetweenPresets)) {
@@ -1222,8 +1265,84 @@ namespace MilkwaveRemote {
         updatingSettingsParams = false;
       }
 
-      LoadButtonConfiguration(visualizerSettingsPath);
-      ApplyPanelMode(); // apply the configured command button captions
+#if DEBUG
+      ConnectToVisualizerIfRunning();
+#else
+      StartVisualizerIfNotFound(true);
+#endif
+      EnsureAutoScanTimerState();
+
+      ofd = new OpenFileDialog();
+      if (Directory.Exists(VisualizerPresetsFolder)) {
+        ofd.InitialDirectory = VisualizerPresetsFolder;
+      } else {
+        ofd.InitialDirectory = BaseDir;
+      }
+
+      ofdShader = new OpenFileDialog();
+      ofdShader.Filter = "GLSL files|*.glsl|Shadertoy files|*.json|All files (*.*)|*.*";
+      ofdShader.InitialDirectory = Path.Combine(BaseDir, ShaderFilesFolder);
+
+      ofdShaderHLSL = new OpenFileDialog();
+      ofdShaderHLSL.Filter = "Presets or HLSL files|*.milk;*.milk2;*.hlsl|All files (*.*)|*.*";
+
+      string MilkwavePresetsFolder = Path.Combine(VisualizerPresetsFolder, "Milkwave");
+      if (Directory.Exists(MilkwavePresetsFolder)) {
+        LoadPresetsFromDirectory(MilkwavePresetsFolder, true);
+      }
+
+      if (Settings.LoadFilters?.Count > 0) {
+        ReloadLoadFiltersList(false);
+        cboTagsFilter.SelectedIndex = 0;
+      }
+
+      picShaderError.Image = SystemIcons.GetStockIcon(StockIconId.Warning, 64).ToBitmap();
+      picShaderError.Visible = false;
+      LoadVisualizerSettings();
+
+      SendToMilkwaveVisualizer("", MessageType.GetState);
+
+      if (Settings.MidiEnabled) {
+        MidiHelper = new MidiHelper();
+        LoadMIDISettings();
+        PopulateMidiDevicesList();
+        MidiHelper.MidiMessageReceived += MidiMessageReceived();
+      } else {
+        SetTabVisible(tabMidi, false);
+        toolStripMenuItemShowTabMidi.Enabled = false;
+      }
+
+      // count the lines in data\include.fx
+      int lines = 0;
+      string includeFile = Path.Combine(BaseDir, "resources\\data\\include.fx");
+      try {
+        using (StreamReader sr = new StreamReader(includeFile)) {
+          while (sr.ReadLine() != null) {
+            lines++;
+          }
+        }
+        numOffset.Value = lines + 8;
+      } catch (Exception) {
+        // ignore
+      }
+
+      if (!string.IsNullOrEmpty(Settings.ShadertoyFilesDirectory)) {
+        setShadertoyFilesFromDir(Settings.ShadertoyFilesDirectory);
+        numShadertoyFileIndex.Value = Math.Clamp(Settings.ShadertoyFileIndex, 1, shadertoyFilesList.Count);
+        setShadertoyFileText();
+      }
+
+      // Initialize devices using OBS-style enumeration pattern
+      InitializeDeviceLists();
+
+      // Wire up game controller events
+      if (btnControllerInputScan != null) btnControllerInputScan.Click += btnControllerInputScan_Click;
+      if (cboInputController != null) cboInputController.SelectedIndexChanged += cboInputController_SelectedIndexChanged;
+      if (chkControllerActive != null) chkControllerActive.CheckedChanged += chkControllerActive_CheckedChanged;
+
+      if (Settings.ControllerActive && cboInputController.Enabled && cboInputController.Items.Count > 0) {
+        chkControllerActive.Checked = true;
+      }
     }
 
     private void StartVisualizerIfNotFound(bool onlyIfNotFound) {
@@ -2269,6 +2388,10 @@ namespace MilkwaveRemote {
     private void MainForm_Shown(object sender, EventArgs e) {
       btnSend.Focus();
 
+      if (!hasSavedWindowLocation) {
+        SetStatusText(firstRunWindowHint);
+      }
+
       // The swatch is set here last, so the color saved for the last message wins over the default.
       pnlColorMessage.BackColor = GetSavedMessageColor() ?? Color.FromArgb(200, 0, 200); // purple
       colorDialogMessage.Color = pnlColorMessage.BackColor;
@@ -2280,78 +2403,6 @@ namespace MilkwaveRemote {
         cboParameters.SelectedIndex = 0;
       }
       SetFormattedMessage();
-
-      ofd = new OpenFileDialog();
-      if (Directory.Exists(VisualizerPresetsFolder)) {
-        ofd.InitialDirectory = VisualizerPresetsFolder;
-      } else {
-        ofd.InitialDirectory = BaseDir;
-      }
-
-      ofdShader = new OpenFileDialog();
-      ofdShader.Filter = "GLSL files|*.glsl|Shadertoy files|*.json|All files (*.*)|*.*";
-      ofdShader.InitialDirectory = Path.Combine(BaseDir, ShaderFilesFolder);
-
-      ofdShaderHLSL = new OpenFileDialog();
-      ofdShaderHLSL.Filter = "Presets or HLSL files|*.milk;*.milk2;*.hlsl|All files (*.*)|*.*";
-
-      string MilkwavePresetsFolder = Path.Combine(VisualizerPresetsFolder, "Milkwave");
-      if (Directory.Exists(MilkwavePresetsFolder)) {
-        LoadPresetsFromDirectory(MilkwavePresetsFolder, true);
-      }
-
-      if (Settings.LoadFilters?.Count > 0) {
-        ReloadLoadFiltersList(false);
-        cboTagsFilter.SelectedIndex = 0;
-      }
-
-      picShaderError.Image = SystemIcons.GetStockIcon(StockIconId.Warning, 64).ToBitmap();
-      picShaderError.Visible = false;
-      LoadVisualizerSettings();
-
-      SendToMilkwaveVisualizer("", MessageType.GetState);
-
-      if (Settings.MidiEnabled) {
-        MidiHelper = new MidiHelper();
-        LoadMIDISettings();
-        PopulateMidiDevicesList();
-        MidiHelper.MidiMessageReceived += MidiMessageReceived();
-      } else {
-        SetTabVisible(tabMidi, false);
-        toolStripMenuItemShowTabMidi.Enabled = false;
-      }
-
-      // count the lines in data\include.fx
-      int lines = 0;
-      string includeFile = Path.Combine(BaseDir, "resources\\data\\include.fx");
-      try {
-        using (StreamReader sr = new StreamReader(includeFile)) {
-          while (sr.ReadLine() != null) {
-            lines++;
-          }
-        }
-        numOffset.Value = lines + 8;
-      } catch (Exception) {
-        // ignore
-      }
-
-      if (!string.IsNullOrEmpty(Settings.ShadertoyFilesDirectory)) {
-        setShadertoyFilesFromDir(Settings.ShadertoyFilesDirectory);
-        numShadertoyFileIndex.Value = Math.Clamp(Settings.ShadertoyFileIndex, 1, shadertoyFilesList.Count);
-        setShadertoyFileText();
-      }
-
-      // Initialize devices using OBS-style enumeration pattern
-      InitializeDeviceLists();
-
-      // Wire up game controller events
-      if (btnControllerInputScan != null) btnControllerInputScan.Click += btnControllerInputScan_Click;
-      if (cboInputController != null) cboInputController.SelectedIndexChanged += cboInputController_SelectedIndexChanged;
-      if (chkControllerActive != null) chkControllerActive.CheckedChanged += chkControllerActive_CheckedChanged;
-
-      if (Settings.ControllerActive && cboInputController.Enabled && cboInputController.Items.Count > 0) {
-        chkControllerActive.Checked = true;
-      }
     }
 
     private void PopulateMidiDevicesList() {

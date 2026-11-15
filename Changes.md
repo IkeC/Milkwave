@@ -3,6 +3,9 @@
   - Fixed "preset not found" error when changing presets very fast
   - Fixed messages and song titles not showing when the render quality is below 100%
 
+* Remote
+  - Startup UI Optimization
+
 * TODO
   - Responsive start
   - No Remote icon

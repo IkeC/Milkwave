@@ -446,7 +446,16 @@ namespace MilkwaveRemote.Helper {
       FlatStyle FStyle = IsDarkMode ? FlatStyle.Flat : FlatStyle.Standard;
 
       if (controlHandleCreated == null) controlHandleCreated = (sender, e) => {
-        ApplySystemDarkTheme((Control)sender, IsDarkMode);
+        // Applying the native theme from inside HandleCreated re-enters a control that is still
+        // being created - for a TabControl that ended in an AccessViolation in the message loop.
+        // Post it instead: the posted message is handled before the (lowest priority) WM_PAINT,
+        // so the control is still themed before it is drawn for the first time.
+        Control created = (Control)sender;
+        created.BeginInvoke(new Action(() => {
+          if (!created.IsDisposed && created.IsHandleCreated) {
+            ApplyNativeTheme(created);
+          }
+        }));
       };
       control.HandleCreated -= controlHandleCreated; //prevent uncontrolled multiple addition
       control.HandleCreated += controlHandleCreated;
@@ -457,8 +466,7 @@ namespace MilkwaveRemote.Helper {
       control.ControlAdded -= controlControlAdded; //prevent uncontrolled multiple addition
       control.ControlAdded += controlControlAdded;
 
-      string Mode = IsDarkMode ? "DarkMode_Explorer" : "ClearMode_Explorer";
-      SetWindowTheme(control.Handle, Mode, null); //<- Attempts to apply Dark Mode using Win32 API if available.
+      SetNativeTheme(control); //<- Attempts to apply Dark Mode using Win32 API if available.
 
       control.GetType().GetProperty("BackColor")?.SetValue(control, OScolors.Control);
       control.GetType().GetProperty("ForeColor")?.SetValue(control, OScolors.TextActive);
@@ -494,8 +502,7 @@ namespace MilkwaveRemote.Helper {
       }
       if (control is NumericUpDown) {
         //Mode = IsDarkMode ? "DarkMode_CFD" : "ClearMode_CFD";
-        Mode = IsDarkMode ? "DarkMode_ItemsView" : "ClearMode_ItemsView";
-        SetWindowTheme(control.Handle, Mode, null);
+        SetWindowThemeIfCreated(control, IsDarkMode ? "DarkMode_ItemsView" : "ClearMode_ItemsView");
       }
       if (control is Button) {
         var button = control as Button;
@@ -507,14 +514,16 @@ namespace MilkwaveRemote.Helper {
       }
       if (control is ComboBox comboBox) {
         // Fixing a glitch that makes all instances of the ComboBox showing as having a Selected value, even when they dont
-        if (comboBox.DropDownStyle != ComboBoxStyle.DropDownList) {
-          comboBox.SelectionStart = comboBox.Text.Length;
+        if (comboBox.IsHandleCreated) {
+          if (comboBox.DropDownStyle != ComboBoxStyle.DropDownList) {
+            comboBox.SelectionStart = comboBox.Text.Length;
+          }
+          //control.BeginInvoke(() => (control as ComboBox).SelectionLength = 0);
+          control.BeginInvoke(new Action(() => {
+            if (!((ComboBox)control).DropDownStyle.Equals(ComboBoxStyle.DropDownList))
+              ((ComboBox)control).SelectionLength = 0;
+          }));
         }
-        //control.BeginInvoke(() => (control as ComboBox).SelectionLength = 0);
-        control.BeginInvoke(new Action(() => {
-          if (!((ComboBox)control).DropDownStyle.Equals(ComboBoxStyle.DropDownList))
-            ((ComboBox)control).SelectionLength = 0;
-        }));
 
         // Fixes a glitch showing the Combo Backgroud white when the control is Disabled:
         if (!control.Enabled && IsDarkMode) {
@@ -522,8 +531,7 @@ namespace MilkwaveRemote.Helper {
         }
 
         // Apply Windows Color Mode:
-        Mode = IsDarkMode ? "DarkMode_CFD" : "ClearMode_CFD";
-        SetWindowTheme(control.Handle, Mode, null);
+        SetWindowThemeIfCreated(control, IsDarkMode ? "DarkMode_CFD" : "ClearMode_CFD");
       }
       if (control is Panel) {
         var panel = control as Panel;
@@ -675,8 +683,7 @@ namespace MilkwaveRemote.Helper {
       if (control is ListView) {
         var lView = control as ListView;
         //Mode = IsDarkMode ? "DarkMode_ItemsView" : "ClearMode_ItemsView";
-        Mode = IsDarkMode ? "DarkMode_Explorer" : "ClearMode_Explorer";
-        SetWindowTheme(control.Handle, Mode, null);
+        SetWindowThemeIfCreated(control, IsDarkMode ? "DarkMode_Explorer" : "ClearMode_Explorer");
 
 
         if (lView.View == View.Details) {
@@ -722,8 +729,7 @@ namespace MilkwaveRemote.Helper {
 
           };
 
-          Mode = IsDarkMode ? "DarkMode_Explorer" : "ClearMode_Explorer";
-          SetWindowTheme(control.Handle, Mode, null);
+          SetWindowThemeIfCreated(control, IsDarkMode ? "DarkMode_Explorer" : "ClearMode_Explorer");
         }
 
       }
@@ -1038,6 +1044,48 @@ namespace MilkwaveRemote.Helper {
 
       //once processed, remove itself to prevent multiple executions (when user leaves and reenters the sub-menu)
       tsmi.DropDownOpening -= Tsmi_DropDownOpening;
+    }
+
+    /// <summary>
+    /// Applies the native (visual styles) part of the theme to a control whose handle exists.
+    /// The bulk theming pass must not create handles: doing so for every control of every tab
+    /// page cost about a second of startup time. Controls that have no handle yet get their
+    /// native theme from the HandleCreated hook, i.e. before they paint for the first time.
+    /// </summary>
+    private static void SetWindowThemeIfCreated(Control control, string mode) {
+      if (control.IsHandleCreated) {
+        SetWindowTheme(control.Handle, mode, null);
+      }
+    }
+
+    /// <summary>
+    /// Applies the generic native theme at bulk theming time (no-op while the control has no
+    /// handle yet - see <see cref="SetWindowThemeIfCreated"/>).
+    /// </summary>
+    private void SetNativeTheme(Control control) {
+      SetWindowThemeIfCreated(control, IsDarkMode ? "DarkMode_Explorer" : "ClearMode_Explorer");
+    }
+
+    /// <summary>
+    /// Applies the full native theme to a control whose handle has just been created. Keeps the
+    /// look that the bulk pass produces for controls that already had a handle.
+    /// </summary>
+    private void ApplyNativeTheme(Control control) {
+      ApplySystemDarkTheme(control, IsDarkMode);
+
+      // The ComboBox gets its own visual style, matching ThemeControl's bulk pass.
+      if (control is ComboBox) {
+        SetWindowTheme(control.Handle, IsDarkMode ? "DarkMode_CFD" : "ClearMode_CFD", null);
+
+        // Same selection fix that the bulk pass applies to ComboBoxes that already had a handle.
+        ComboBox comboBox = (ComboBox)control;
+        if (comboBox.DropDownStyle != ComboBoxStyle.DropDownList) {
+          comboBox.BeginInvoke(new Action(() => comboBox.SelectionLength = 0));
+        }
+      }
+      if (control is NumericUpDown) {
+        SetWindowTheme(control.Handle, IsDarkMode ? "DarkMode_ItemsView" : "ClearMode_ItemsView", null);
+      }
     }
 
     /// <summary>Attemps to apply Window's Dark Style to the Control and all its childs.</summary>
