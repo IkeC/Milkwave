@@ -2,20 +2,21 @@
 * Visualizer
   - Fixed "preset not found" error when changing presets very fast
   - Fixed messages and song titles not showing when the render quality is below 100%
+  - Fixed the album cover being pixelated when the render quality is below 100%
+  - Taskbar thumbnail opacity buttons halve/double the window opacity instead of stepping by 5%
+  - Desktop Mode (Ctrl+F9) can cover a specific monitor; Shift+F9 cycles all monitors, the primary monitor and each connected monitor
 
 * Remote
   - Startup UI Optimization
+  - Preset filter (Ctrl+F) only applies with 3 or more characters
+  - Tabs hidden by the visualizer's ShowTab* settings no longer flash up briefly when the Remote starts
+  - Fixed the "Control txtMidi1Label missing" status bar error when the MIDI tab (or any other tab hidden by ShowTab*) is hidden at startup
+  - Desktop Mode list shows "All Monitors" and every connected monitor, refreshed when a monitor is added or removed (falling back to the primary monitor)
 
 * TODO
-  - Responsive start
   - No Remote icon
+  - HDR from BMV
   - Precompile?
-  - Pixellated Cover
-  - Opacity +/-: Half/Double
-  - List Desktop Mode Monitors explicitly
-  - Remote: Right-align Preset/Song/Cover
-  - Hidden Tabs startup error (MIDI)
-  - Ctrl+F: 3+ Chars
   
 ## v4.2 (2026-11-01)
 

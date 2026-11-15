@@ -10,26 +10,34 @@
 #include "shell_defines.h"
 #include "wasabi.h"
 
-// Desktop Mode area: "all" (virtual desktop), "primary" or "current" (monitor of the window).
-int ParseDesktopModeMonitor(const wchar_t* text) {
+// Desktop Mode area: "all" (virtual desktop), "primary" or the GDI device name of a specific
+// monitor (e.g. "\\.\DISPLAY2"). "current" was a v4.2 option and now reads as "primary", so
+// that users of the removed option keep a stable area.
+int ParseDesktopModeMonitor(const wchar_t* text, std::wstring* device) {
+  if (device != nullptr) {
+    device->clear();
+  }
   if (text == nullptr) {
     return DESKTOP_MODE_MONITOR_ALL;
   }
-  if (_wcsicmp(text, L"primary") == 0) {
+  if (_wcsicmp(text, L"primary") == 0 || _wcsicmp(text, L"current") == 0) {
     return DESKTOP_MODE_MONITOR_PRIMARY;
   }
-  if (_wcsicmp(text, L"current") == 0) {
-    return DESKTOP_MODE_MONITOR_CURRENT;
+  if (_wcsnicmp(text, L"\\\\.\\", 4) == 0) {
+    if (device != nullptr) {
+      *device = text;
+    }
+    return DESKTOP_MODE_MONITOR_SPECIFIC;
   }
   return DESKTOP_MODE_MONITOR_ALL;
 }
 
-const wchar_t* GetDesktopModeMonitorName(int mode) {
+std::wstring GetDesktopModeMonitorSettingName(int mode, const std::wstring& device) {
   switch (mode) {
     case DESKTOP_MODE_MONITOR_PRIMARY:
       return L"primary";
-    case DESKTOP_MODE_MONITOR_CURRENT:
-      return L"current";
+    case DESKTOP_MODE_MONITOR_SPECIFIC:
+      return device.empty() ? std::wstring(L"all") : device;
     default:
       return L"all";
   }
@@ -614,9 +622,15 @@ void CPlugin::MyReadConfig() {
   m_WindowBorderless = GetPrivateProfileBoolW(L"Milkwave", L"WindowBorderless", m_WindowBorderless, pIni);
   m_WindowDesktopMode = GetPrivateProfileBoolW(L"Milkwave", L"WindowDesktopMode", m_WindowDesktopMode, pIni);
   {
-    wchar_t monitorMode[32] = L"";
+    wchar_t monitorMode[64] = L"";
     GetPrivateProfileStringW(L"Milkwave", L"DesktopModeMonitors", L"all", monitorMode, _countof(monitorMode), pIni);
-    m_DesktopModeMonitor = ParseDesktopModeMonitor(monitorMode);
+    m_DesktopModeMonitor = ParseDesktopModeMonitor(monitorMode, &m_DesktopModeMonitorDevice);
+    // A monitor that is not connected anymore falls back to the primary monitor.
+    if (m_DesktopModeMonitor == DESKTOP_MODE_MONITOR_SPECIFIC &&
+        FindDesktopModeMonitor(m_DesktopModeMonitorDevice) == nullptr) {
+      m_DesktopModeMonitor = DESKTOP_MODE_MONITOR_PRIMARY;
+      m_DesktopModeMonitorDevice.clear();
+    }
   }
   m_bAlwaysOnTop = GetPrivateProfileBoolW(L"Milkwave", L"WindowAlwaysOnTop", m_bAlwaysOnTop, pIni);
 
@@ -819,7 +833,8 @@ void CPlugin::MyWriteConfig() {
 
   WritePrivateProfileIntW(m_WindowBorderless, L"WindowBorderless", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_WindowDesktopMode, L"WindowDesktopMode", pIni, L"Milkwave");
-  WritePrivateProfileStringW(L"Milkwave", L"DesktopModeMonitors", GetDesktopModeMonitorName(m_DesktopModeMonitor), pIni);
+  WritePrivateProfileStringW(L"Milkwave", L"DesktopModeMonitors",
+                             GetDesktopModeMonitorSettingName(m_DesktopModeMonitor, m_DesktopModeMonitorDevice).c_str(), pIni);
   WritePrivateProfileIntW(m_bAlwaysOnTop, L"WindowAlwaysOnTop", pIni, L"Milkwave");
 
   WritePrivateProfileFloatW(m_WindowWatermarkModeOpacity, L"WindowWatermarkModeOpacity", pIni, L"Milkwave");

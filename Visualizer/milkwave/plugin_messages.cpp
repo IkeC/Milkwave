@@ -1246,9 +1246,11 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
   } else if (wcsncmp(sMessage, L"STRETCH_MONITORS", 16) == 0) {
     ToggleStretch(GetPluginWindow());  // Alt+S
   } else if (wcsncmp(sMessage, L"DESKTOP_MODE_MONITORS=", 22) == 0) {
-    // Area covered by Desktop Mode: "all" (whole virtual desktop), "primary" or "current"
-    // (monitor of the window). Same path as Shift+F9 in the visualizer.
-    ApplyDesktopModeMonitor(GetPluginWindow(), ParseDesktopModeMonitor(sMessage + 22));
+    // Area covered by Desktop Mode: "all" (whole virtual desktop), "primary" or the GDI device
+    // name of a specific monitor (e.g. "\\.\DISPLAY2"). Same path as Shift+F9 in the visualizer.
+    std::wstring monitorDevice;
+    const int monitorMode = ParseDesktopModeMonitor(sMessage + 22, &monitorDevice);
+    ApplyDesktopModeMonitor(GetPluginWindow(), monitorMode, monitorDevice);
   } else if (wcsncmp(sMessage, L"DESKTOP_MODE_MONITORS_CYCLE", 27) == 0) {
     CycleDesktopModeMonitor(GetPluginWindow());  // Shift+F9
   } else if (wcsncmp(sMessage, L"WINDOW_RESET", 12) == 0) {

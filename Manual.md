@@ -130,7 +130,7 @@ With "Hue", "Saturation" and "Brightness", you can change the overall color tone
 
 With the "Quality" setting, you can reduce the size of the backbuffer used for rendering, eg. a quality factor of 0.5 will render to an internal buffer with half the width and height of your Visualizer window. This will improve performance on slower systems, but will also reduce visual quality. A low quality may also yield in a pixellated look, giving a nice retro effect. Note that the quality setting will be ignored if "Fixed" Spout resolution is used.
 
-At reduced quality, messages, notifications, menus, song titles and lyrics are still drawn at the full window resolution in a separate screen overlay, so they stay sharp while the preset itself keeps the lower internal resolution. Spout output and screenshots contain the lower-resolution copy with the same text. Text and lyrics burn-in effects remain part of the preset and are not affected by the overlay.
+At reduced quality, messages, notifications, menus, song titles, lyrics and the album cover are still drawn at the full window resolution in a separate screen overlay, so they stay sharp while the preset itself keeps the lower internal resolution. Spout output and screenshots contain the lower-resolution copy with the same text and cover. Text and lyrics burn-in effects remain part of the preset and are not affected by the overlay.
 
 If you select "Auto", Milkwave tries to make the "perceived" Visualizer quality similar on different window sizes by adjusting the backbuffer size accordingly.
 

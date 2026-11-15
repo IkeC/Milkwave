@@ -2617,7 +2617,7 @@ namespace MilkwaveRemote
       txtFilterPresets.Name = "txtFilterPresets";
       txtFilterPresets.Size = new Size(70, 23);
       txtFilterPresets.TabIndex = 139;
-      toolTip1.SetToolTip(txtFilterPresets, "Only show presets containing this text (Ctrl+F)\r\n");
+      toolTip1.SetToolTip(txtFilterPresets, "Only show presets containing this text (min. 3 characters, Ctrl+F)\r\n");
       txtFilterPresets.TextChanged += txtPreset_TextChanged;
       txtFilterPresets.KeyDown += txtFilterPresets_KeyDown;
       // 
@@ -3551,7 +3551,7 @@ namespace MilkwaveRemote
       chkPresetDisplayTrack.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkPresetDisplayTrack.Appearance = Appearance.Button;
       chkPresetDisplayTrack.FlatStyle = FlatStyle.System;
-      chkPresetDisplayTrack.Location = new Point(488, 152);
+      chkPresetDisplayTrack.Location = new Point(487, 152);
       chkPresetDisplayTrack.Name = "chkPresetDisplayTrack";
       chkPresetDisplayTrack.Size = new Size(57, 23);
       chkPresetDisplayTrack.TabIndex = 183;
@@ -4894,11 +4894,12 @@ namespace MilkwaveRemote
       // 
       // cboDesktopMode
       // 
+      cboDesktopMode.DropDownWidth = 340;
       cboDesktopMode.DropDownStyle = ComboBoxStyle.DropDownList;
       cboDesktopMode.FormattingEnabled = true;
       cboDesktopMode.Location = new Point(420, 67);
       cboDesktopMode.Name = "cboDesktopMode";
-      cboDesktopMode.Size = new Size(129, 23);
+      cboDesktopMode.Size = new Size(190, 23);
       cboDesktopMode.TabIndex = 167;
       // 
       // btnControllerInputScan

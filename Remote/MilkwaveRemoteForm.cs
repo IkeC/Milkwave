@@ -35,9 +35,10 @@ namespace MilkwaveRemote {
 
     private bool updatingWaveParams = false;
     private bool updatingSettingsParams = false;
-    // Desktop Mode scope last reported by the visualizer (-1 = not reported yet),
-    // so the Desktop Mode button only has to send the combo value when it changed.
-    private int visualizerDesktopModeMonitor = -1;
+    // Desktop Mode scope last reported by the visualizer ("all", "primary" or a monitor's GDI
+    // device name; empty = not reported yet), so the Desktop Mode button only has to send the
+    // combo value when it changed.
+    private string visualizerDesktopModeMonitor = "";
     // Control whose (otherwise invisible) disabled-state tooltip is currently shown by
     // tabPreset_MouseMove, or null when none is shown.
     private Control? disabledToolTipTarget;
@@ -169,6 +170,7 @@ namespace MilkwaveRemote {
     private readonly Dictionary<int, CancellationTokenSource> KnobActionDelays = new();
 
     private CancellationTokenSource CancellationTokenFilterPresetList;
+    private const int PresetFilterMinLength = 3;
 
     private const int VK_F1 = 0x70;
     private const int VK_F2 = 0x71;
@@ -192,6 +194,8 @@ namespace MilkwaveRemote {
     private const int VK_DELETE = 0x2E;
 
     private const int VK_BACKSPACE = 0x08;
+
+    private const int WM_DISPLAYCHANGE = 0x007E;
 
     private const int VK_CURSOR_UP = 0x26;
     private const int VK_CURSOR_DOWN = 0x28;
@@ -303,14 +307,18 @@ namespace MilkwaveRemote {
       "Horizontal Wipe",
     };
 
-    // Desktop Mode scope (cboDesktopMode); the tokens match the visualizer's
-    // DESKTOP_MODE_MONITORS / DesktopModeMonitors values.
-    private static readonly string[] DesktopModeMonitorNames = {
-      "All Monitors",
-      "Primary Monitor",
-      "Current Monitor",
-    };
-    private static readonly string[] DesktopModeMonitorTokens = { "all", "primary", "current" };
+    // Desktop Mode scope (cboDesktopMode): "All Monitors" plus one entry per connected monitor,
+    // whose token is the monitor's GDI device name the visualizer stores in
+    // [Milkwave] DesktopModeMonitors. "primary" is still accepted (older versions, and the
+    // fallback when a monitor is unplugged) and shows up as the monitor that is primary.
+    private const string DesktopModeAllToken = "all";
+    private const string DesktopModePrimaryToken = "primary";
+
+    private sealed class DesktopModeEntry {
+      public string Label = "";
+      public string Token = "";
+      public override string ToString() => Label;
+    }
 
     private class PendingThumbnail {
       public Preset Preset { get; set; } = new Preset();
@@ -1033,15 +1041,16 @@ namespace MilkwaveRemote {
       updatingSettingsParams = true;
       cboTransitionMode.Items.AddRange(TransitionModeNames);
       cboTransitionMode.SelectedIndex = 0;
-      cboDesktopMode.Items.AddRange(DesktopModeMonitorNames);
-      cboDesktopMode.SelectedIndex = 0;
+      RefreshDesktopModeMonitors();
       updatingSettingsParams = false;
       cboDesktopMode.SelectedIndexChanged += cboDesktopMode_SelectedIndexChanged;
-      toolTip1.SetToolTip(cboDesktopMode, "Area covered by Desktop Mode: all monitors, primary or current monitor");
+      // Connected monitors can change while the Remote is running; refresh right before showing.
+      cboDesktopMode.DropDown += (s, e) => RefreshDesktopModeMonitors();
+      toolTip1.SetToolTip(cboDesktopMode, "Area covered by Desktop Mode: all monitors or one specific monitor");
 
-      // Seed the configured tab set with the pages the Designer created. The
-      // visualizer's ShowTab* settings update it later; the "Show/Hide Tabs"
-      // submenu toggles single tabs of it.
+      // Seed the configured tab set with the pages the Designer created. The visualizer's
+      // saved ShowTab* settings reduce it before the first paint (ApplySavedTabVisibility) and
+      // update it later; the "Show/Hide Tabs" submenu toggles single tabs of it.
       foreach (TabPage page in tabControl.TabPages) {
         configuredVisibleTabs.Add(page.Name);
       }
@@ -1152,8 +1161,6 @@ namespace MilkwaveRemote {
       autoScanTimer.Interval = 2000;
       autoScanTimer.Tick += AutoScanTimer_Tick;
 
-      tabControl.SelectedIndex = Settings.SelectedTabIndex;
-
       // Create the window handle BEFORE the visualizer connection is made (see
       // StartDeferredInitialization). The visualizer replies to our STATE request immediately
       // (SETTINGS, SIGNAL|COVER_CHANGED, ...) and Control.InvokeRequired returns FALSE while a
@@ -1200,6 +1207,15 @@ namespace MilkwaveRemote {
       ApplyPanelMode(); // applies the configured command button captions and the panel mode
 
       dm.ApplyTheme(Settings.DarkMode);
+
+      // The visualizer's ShowTab* settings decide which tabs the Remote shows. The same values
+      // arrive with its STATE reply, but only after the window is on screen - applying the saved
+      // ones here keeps the tabs it hides from flashing up on startup.
+      ApplySavedTabVisibility();
+      // Restore the last selected tab on the (possibly reduced) tab set.
+      if (tabControl.TabPages.Count > 0) {
+        tabControl.SelectedIndex = Math.Clamp(Settings.SelectedTabIndex, 0, tabControl.TabPages.Count - 1);
+      }
 
       RunAfterFirstPaint(StartDeferredInitialization);
 
@@ -2231,13 +2247,18 @@ namespace MilkwaveRemote {
                   textBorderColorB = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int borderB) ? Math.Clamp(borderB, 0, 255) : 0;
                   ApplyTextBorderColor();
                 } else if (key.Equals("DESKTOMMONITORS", StringComparison.OrdinalIgnoreCase)) {
-                  int monitorIndex = Array.FindIndex(DesktopModeMonitorTokens,
-                    token => token.Equals(value, StringComparison.OrdinalIgnoreCase));
-                  if (monitorIndex >= 0) {
-                    visualizerDesktopModeMonitor = monitorIndex;
-                    if (cboDesktopMode.SelectedIndex != monitorIndex) {
-                      cboDesktopMode.SelectedIndex = monitorIndex;
-                    }
+                  visualizerDesktopModeMonitor = value;
+                  int monitorIndex = FindDesktopModeMonitorIndex(ResolveDesktopModeToken(value));
+                  if (monitorIndex < 0) {
+                    // Not one of the monitors of this machine anymore (unplugged, or a networked
+                    // visualizer's monitor): show the primary monitor instead.
+                    monitorIndex = FindDesktopModeMonitorIndex(DesktopMonitorHelper.GetPrimaryDeviceName());
+                  }
+                  if (monitorIndex < 0) {
+                    monitorIndex = 0;
+                  }
+                  if (cboDesktopMode.SelectedIndex != monitorIndex) {
+                    cboDesktopMode.SelectedIndex = monitorIndex;
                   }
                 } else if (key.StartsWith("SHOWTAB", StringComparison.OrdinalIgnoreCase)) {
                   ApplyTabVisibility(key, value);
@@ -2280,6 +2301,22 @@ namespace MilkwaveRemote {
       "tabShader" => tabShader,
       _ => null,
     };
+
+    // Applies the visualizer's tab visibility saved in settings.ini ([Milkwave] ShowTab*).
+    private void ApplySavedTabVisibility() {
+      string[] suffixes = { "PRESET", "MESSAGE", "INOUT", "SETTINGS", "LYRICS", "FONTS", "MIDI", "WAVE", "SHADER" };
+      foreach (string suffix in suffixes) {
+        string value = RemoteHelper.GetIniValue("Milkwave", "ShowTab" + suffix, string.Empty);
+        // A visualizer that does not write the setting (older version, DX12) keeps the Designer's tab.
+        if (value.Length > 0) {
+          ApplyTabVisibility("SHOWTAB" + suffix, value);
+        }
+      }
+      // The MIDI tab stays hidden without the Remote's own MIDI support, but the setting stays checked.
+      if (!Settings.MidiEnabled) {
+        toolStripMenuItemShowTabMidi.Enabled = false;
+      }
+    }
 
     // Applies a visualizer "SHOWTAB*=" setting to the matching tab page.
     private void ApplyTabVisibility(string key, string value) {
@@ -2423,6 +2460,11 @@ namespace MilkwaveRemote {
 
     protected override void WndProc(ref Message m) {
       try {
+        // A monitor was added, removed or changed resolution: refresh the Desktop Mode list.
+        if (m.Msg == WM_DISPLAYCHANGE && cboDesktopMode != null && !cboDesktopMode.IsDisposed
+            && !cboDesktopMode.DroppedDown) {
+          RefreshDesktopModeMonitors();
+        }
         // All IPC now handled via named pipe (see OnPipeMessageReceived)
         base.WndProc(ref m);
       } catch (Exception ex) {
@@ -3353,7 +3395,8 @@ namespace MilkwaveRemote {
       string currentCommand = forRightClick ? config.RightClickCommand : config.Command;
 
       List<string> categories = new List<string>();
-      foreach (CommandFunctionOption option in CommandFunctionCatalog) {
+      List<CommandFunctionOption> options = BuildCommandFunctionOptions();
+      foreach (CommandFunctionOption option in options) {
         if (!categories.Contains(option.Category)) categories.Add(option.Category);
       }
 
@@ -3375,7 +3418,7 @@ namespace MilkwaveRemote {
         // Escape '&': ToolStripMenuItem treats it as an access-key marker.
         ToolStripMenuItem categoryItem = new ToolStripMenuItem(category.Replace("&", "&&"));
         bool categoryChecked = false;
-        foreach (CommandFunctionOption option in CommandFunctionCatalog) {
+        foreach (CommandFunctionOption option in options) {
           if (option.Category != category) continue;
           string itemText = option.Shortcut.Length > 0 ? $"{option.Name} ({option.Shortcut})" : option.Name;
           ToolStripMenuItem item = new ToolStripMenuItem(itemText.Replace("&", "&&"));
@@ -3460,9 +3503,11 @@ namespace MilkwaveRemote {
         string signal = command.Substring(7);
         // The Desktop Mode button always uses the scope picked in cboDesktopMode.
         if (string.Equals(signal, "DESKTOP_MODE", StringComparison.OrdinalIgnoreCase)
-            && cboDesktopMode.SelectedIndex >= 0
-            && visualizerDesktopModeMonitor != cboDesktopMode.SelectedIndex) {
-          SendDesktopModeMonitor(cboDesktopMode.SelectedIndex);
+            && cboDesktopMode.SelectedIndex >= 0) {
+          string desktopModeToken = GetSelectedDesktopModeToken();
+          if (!IsSameDesktopModeToken(visualizerDesktopModeMonitor, desktopModeToken)) {
+            SendDesktopModeMonitor(desktopModeToken);
+          }
         }
         PipeSendSignal(signal);
       } else {
@@ -3475,15 +3520,83 @@ namespace MilkwaveRemote {
       if (cboDesktopMode.SelectedIndex < 0) return;
       if (updatingSettingsParams) return;  // mirror of the visualizer state, not a user change
       if (!CanSendPipeMessage) return;
-      if (SendDesktopModeMonitor(cboDesktopMode.SelectedIndex)) {
+      string token = GetSelectedDesktopModeToken();
+      if (SendDesktopModeMonitor(token)) {
         SetStatusText($"Desktop Mode: {cboDesktopMode.Text}");
       }
     }
 
-    private bool SendDesktopModeMonitor(int monitor) {
-      int index = Math.Clamp(monitor, 0, DesktopModeMonitorTokens.Length - 1);
-      if (!PipeSend("DESKTOP_MODE_MONITORS=" + DesktopModeMonitorTokens[index])) return false;
-      visualizerDesktopModeMonitor = index;
+    // Rebuilds the Desktop Mode list: "All Monitors" plus one entry per connected monitor. When
+    // the selected monitor is not connected anymore, the selection falls back to the primary
+    // monitor and the visualizer is told so.
+    private void RefreshDesktopModeMonitors() {
+      string selectedToken = GetSelectedDesktopModeToken();
+      bool wasUpdating = updatingSettingsParams;
+      updatingSettingsParams = true;
+      try {
+        cboDesktopMode.BeginUpdate();
+        try {
+          cboDesktopMode.Items.Clear();
+          cboDesktopMode.Items.Add(new DesktopModeEntry { Label = "All Monitors", Token = DesktopModeAllToken });
+          foreach (DesktopMonitorInfo monitor in DesktopMonitorHelper.GetMonitors()) {
+            cboDesktopMode.Items.Add(new DesktopModeEntry { Label = monitor.Label, Token = monitor.DeviceName });
+          }
+        } finally {
+          cboDesktopMode.EndUpdate();
+        }
+
+        int index = FindDesktopModeMonitorIndex(ResolveDesktopModeToken(selectedToken));
+        bool monitorLost = index < 0 && selectedToken.Length > 0;
+        if (index < 0 && selectedToken.Length > 0) {
+          index = FindDesktopModeMonitorIndex(DesktopMonitorHelper.GetPrimaryDeviceName());
+        }
+        if (index < 0) {
+          // Before the visualizer reported its setting ("") the list starts at "All Monitors".
+          index = 0;
+        }
+        cboDesktopMode.SelectedIndex = index;
+        if (monitorLost && CanSendPipeMessage) {
+          SendDesktopModeMonitor(DesktopModePrimaryToken);
+        }
+      } finally {
+        updatingSettingsParams = wasUpdating;
+      }
+    }
+
+    // "primary" (and the v4.2 "current") means the monitor that is primary, which is one of the
+    // listed monitors; every other token is a GDI device name.
+    private static string ResolveDesktopModeToken(string token) {
+      if (token.Equals(DesktopModePrimaryToken, StringComparison.OrdinalIgnoreCase)
+          || token.Equals("current", StringComparison.OrdinalIgnoreCase)) {
+        return DesktopMonitorHelper.GetPrimaryDeviceName();
+      }
+      return token;
+    }
+
+    private static bool IsSameDesktopModeToken(string first, string second) {
+      return string.Equals(ResolveDesktopModeToken(first), ResolveDesktopModeToken(second),
+        StringComparison.OrdinalIgnoreCase);
+    }
+
+    private string GetSelectedDesktopModeToken() {
+      return (cboDesktopMode.SelectedItem as DesktopModeEntry)?.Token ?? "";
+    }
+
+    private int FindDesktopModeMonitorIndex(string token) {
+      if (string.IsNullOrEmpty(token)) return -1;
+      for (int i = 0; i < cboDesktopMode.Items.Count; i++) {
+        if (cboDesktopMode.Items[i] is DesktopModeEntry entry
+            && string.Equals(entry.Token, token, StringComparison.OrdinalIgnoreCase)) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    private bool SendDesktopModeMonitor(string token) {
+      if (string.IsNullOrEmpty(token)) return false;
+      if (!PipeSend("DESKTOP_MODE_MONITORS=" + token)) return false;
+      visualizerDesktopModeMonitor = token;
       return true;
     }
 
@@ -3520,6 +3633,19 @@ namespace MilkwaveRemote {
       public string Command = "";
     }
 
+    // The catalog plus one entry per connected monitor, so a button can target a specific monitor.
+    private static List<CommandFunctionOption> BuildCommandFunctionOptions() {
+      List<CommandFunctionOption> options = new List<CommandFunctionOption>(CommandFunctionCatalog);
+      foreach (DesktopMonitorInfo monitor in DesktopMonitorHelper.GetMonitors()) {
+        options.Add(new CommandFunctionOption {
+          Category = "Window",
+          Name = "Desktop Mode: " + monitor.Label,
+          Command = "DESKTOP_MODE_MONITORS=" + monitor.DeviceName,
+        });
+      }
+      return options;
+    }
+
     // Functions offered when assigning a command to a button (middle-click or Ctrl+left-click).
     private static readonly CommandFunctionOption[] CommandFunctionCatalog = {
       // Window
@@ -3529,7 +3655,6 @@ namespace MilkwaveRemote {
       new CommandFunctionOption { Category = "Window", Name = "Desktop Mode", Shortcut = "Ctrl+F9", Command = "SIGNAL|DESKTOP_MODE" },
       new CommandFunctionOption { Category = "Window", Name = "Desktop Mode: All Monitors", Command = "DESKTOP_MODE_MONITORS=all" },
       new CommandFunctionOption { Category = "Window", Name = "Desktop Mode: Primary Monitor", Command = "DESKTOP_MODE_MONITORS=primary" },
-      new CommandFunctionOption { Category = "Window", Name = "Desktop Mode: Current Monitor", Command = "DESKTOP_MODE_MONITORS=current" },
       new CommandFunctionOption { Category = "Window", Name = "Desktop Mode: Cycle Area", Shortcut = "Shift+F9", Command = "DESKTOP_MODE_MONITORS_CYCLE" },
       new CommandFunctionOption { Category = "Window", Name = "Watermark Mode", Shortcut = "Ctrl+Shift+F9", Command = "SIGNAL|WATERMARK" },
       new CommandFunctionOption { Category = "Window", Name = "Always On Top", Shortcut = "F7", Command = "SEND=0x76" },
@@ -6698,18 +6823,33 @@ namespace MilkwaveRemote {
       return int.Parse(ctrl.Name.Substring(ctrl.Name.IndexOf("Midi") + 4, 1));
     }
 
+    // Looks a control up by name. A tab page that is hidden via ShowTab* is removed from
+    // the tab control, so its controls are no longer part of this form's control tree.
+    // Those detached pages are searched explicitly so hidden tabs stay fully usable.
+    private Control? FindControlByName(string name) {
+      Control? control = this.Controls.Find(name, true).FirstOrDefault();
+      if (control != null) return control;
+      foreach (string tabName in TabOrder) {
+        TabPage? page = GetTabPageByName(tabName);
+        if (page == null || page.IsDisposed) continue;
+        control = page.Controls.Find(name, true).FirstOrDefault();
+        if (control != null) return control;
+      }
+      return null;
+    }
+
     private TextBox FindTextbox(string name) {
-      return this.Controls.Find(name, true).FirstOrDefault() as TextBox
+      return FindControlByName(name) as TextBox
         ?? throw new InvalidOperationException($"Control {name} missing");
     }
 
     private ComboBox FindCombobox(string name) {
-      return this.Controls.Find(name, true).FirstOrDefault() as ComboBox
+      return FindControlByName(name) as ComboBox
         ?? throw new InvalidOperationException($"Control {name} missing");
     }
 
     private CheckBox FindCheckbox(string name) {
-      return this.Controls.Find(name, true).FirstOrDefault() as CheckBox
+      return FindControlByName(name) as CheckBox
         ?? throw new InvalidOperationException($"Control {name} missing");
     }
 
@@ -7016,6 +7156,14 @@ namespace MilkwaveRemote {
       CancellationTokenFilterPresetList?.Cancel();
       var cts = (CancellationTokenFilterPresetList = new CancellationTokenSource());
 
+      // Below the minimum length nothing is filtered, so restore the full list without delay
+      if (txtFilterPresets.Text.Trim().Length < PresetFilterMinLength) {
+        if (cboPresets.Items.Count != PresetsMasterList.Count) {
+          FillAndFilterPresetList();
+        }
+        return;
+      }
+
       try {
         // Wait delay or until cancelled
         await Task.Delay(150, cts.Token);
@@ -7027,6 +7175,9 @@ namespace MilkwaveRemote {
 
     private void FillAndFilterPresetList() {
       string filter = txtFilterPresets.Text.Trim().ToLowerInvariant();
+      if (filter.Length < PresetFilterMinLength) {
+        filter = string.Empty;
+      }
       cboPresets.BeginUpdate();
       cboPresets.Items.Clear();
       foreach (var preset in PresetsMasterList) {

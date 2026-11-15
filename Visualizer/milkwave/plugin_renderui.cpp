@@ -228,6 +228,9 @@ void CPlugin::RenderFullResOverlayExtras(int width, int height) {
     lpDevice->SetTransform(D3DTS_WORLD, &identity);
   }
 
+  // Drawn before the texts so the cover stays under the titles/lyrics, like it
+  // does in the preset pass (a reduced render quality defers the cover here).
+  DrawDeferredCoverSprites(SPRITE_PASS_COVER_OVERLAY);
   DrawActiveSongTitles(width, height);
   RenderLyricsOverlay(false, width, height);
 

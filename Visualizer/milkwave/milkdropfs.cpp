@@ -829,6 +829,9 @@ void CPlugin::RenderFrame(int bRedraw) {
   // Get the Direct3D device
   LPDIRECT3DDEVICE9 lpDevice = GetDevice();
 
+  // The preset pass re-registers the cover sprites it defers to the overlay.
+  m_nDeferredCoverSpriteCount = 0;
+
   // Check if black mode is enabled
   if (m_blackmode) {
     if (lpDevice) {
@@ -1235,6 +1238,8 @@ void CPlugin::RenderFrame(int bRedraw) {
   // screen copies are rendered separately into the overlay in DrawAndDisplay.
   DrawActiveSongTitles(GetBackBufferWidth(), GetBackBufferHeight());
   RenderLyricsOverlay(false, GetBackBufferWidth(), GetBackBufferHeight());
+  // The cover was deferred to the overlay for the same reason.
+  DrawDeferredCoverSprites(SPRITE_PASS_COVER_BACKBUFFER);
 
   // flip buffers
   IDirect3DTexture9* pTemp = m_lpVS[0];
@@ -4334,11 +4339,15 @@ bool CPlugin::SetMilkdropRenderTarget(LPDIRECTDRAWSURFACE7 lpSurf, int w, int h,
 }
 */
 
-void CPlugin::DrawUserSprites()  // from system memory, to back buffer.
+void CPlugin::DrawUserSprites(eSpritePass nPass)  // from system memory, to back buffer.
 {
   LPDIRECT3DDEVICE9 lpDevice = GetDevice();
   if (!lpDevice)
     return;
+
+  // The cover passes replay just the sprites the preset pass deferred (see
+  // DrawDeferredCoverSprites); they must not advance the sprite code again.
+  const bool bCoverPass = (nPass != SPRITE_PASS_PRESET);
 
   lpDevice->SetTexture(0, NULL);
   lpDevice->SetVertexShader(NULL);
@@ -4376,6 +4385,17 @@ lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTFP_LINEAR );
   for (int iSlot = 0; iSlot < NUM_TEX; iSlot++) {
     if (m_texmgr.m_tex[iSlot].pSurface) {
       int k;
+      const bool bCoverSprite = IsCoverSpriteSlot(iSlot);
+
+      // A cover pass replays just the sprites the preset pass deferred.
+      if (bCoverPass) {
+        bool bDeferred = false;
+        for (int d = 0; d < m_nDeferredCoverSpriteCount; d++)
+          if (m_nDeferredCoverSprites[d] == iSlot)
+            bDeferred = true;
+        if (!bDeferred)
+          continue;
+      }
 
       // set values of input variables:
       *(m_texmgr.m_tex[iSlot].var_time) = (double)(GetTime() - m_texmgr.m_tex[iSlot].fStartTime);
@@ -4401,15 +4421,26 @@ lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTFP_LINEAR );
       *(m_texmgr.m_tex[iSlot].var_mid_att) = (double)mysound.avg_rel[1];
       *(m_texmgr.m_tex[iSlot].var_treb_att) = (double)mysound.avg_rel[2];
 
-      // evaluate expressions
+      // evaluate expressions (a replay pass must not advance the sprite state again)
+      if (!bCoverPass) {
 #ifndef _NO_EXPR_
-      if (m_texmgr.m_tex[iSlot].m_codehandle) {
-        NSEEL_code_execute(m_texmgr.m_tex[iSlot].m_codehandle);
-      }
+        if (m_texmgr.m_tex[iSlot].m_codehandle) {
+          NSEEL_code_execute(m_texmgr.m_tex[iSlot].m_codehandle);
+        }
 #endif
+      }
 
       bool bKillSprite = (*m_texmgr.m_tex[iSlot].var_done != 0.0);
       bool bBurnIn = (*m_texmgr.m_tex[iSlot].var_burn != 0.0);
+
+      // A reduced render quality renders the frame small and stretches it to the
+      // screen, which pixelates the cover with the rest of the preset. Defer it so
+      // DrawDeferredCoverSprites() can draw it at full resolution on the overlay.
+      if (!bCoverPass && bCoverSprite && !bBurnIn && IsFullResTextOverlayActive() &&
+          m_nDeferredCoverSpriteCount < NUM_TEX) {
+        m_nDeferredCoverSprites[m_nDeferredCoverSpriteCount++] = iSlot;
+        continue;
+      }
 
       // Remember the original backbuffer and zbuffer
       LPDIRECT3DSURFACE9 pBackBuffer = NULL;  //, pZBuffer=NULL;
@@ -4672,7 +4703,9 @@ lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTFP_LINEAR );
       // SafeRelease(pZBuffer);
 
       if (bKillSprite) {
-        KillSprite(iSlot);
+        // The backbuffer copy still needs the sprite for the overlay pass.
+        if (nPass != SPRITE_PASS_COVER_BACKBUFFER)
+          KillSprite(iSlot);
       }
 
       lpDevice->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
@@ -4691,6 +4724,88 @@ lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTFP_LINEAR );
   lpDevice->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
   lpDevice->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
   lpDevice->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+}
+
+// True for the texmgr slot holding the album cover (sprites\cover.png).
+bool CPlugin::IsCoverSpriteSlot(int iSlot) const {
+  if (iSlot < 0 || iSlot >= NUM_TEX)
+    return false;
+
+  const wchar_t* szName = m_texmgr.m_tex[iSlot].szFileName;
+  if (!szName[0])
+    return false;
+
+  const wchar_t* szBase = szName;
+  for (const wchar_t* p = szName; *p; p++)
+    if (*p == L'\\' || *p == L'/')
+      szBase = p + 1;
+
+  return _wcsicmp(szBase, L"cover.png") == 0;
+}
+
+// Replays the cover sprites the preset pass deferred (see DrawUserSprites), so the
+// crisp copy lands on the full-resolution overlay and the low-res copy on the
+// backbuffer that Spout and captures are taken from. The caller's device state is
+// left untouched, since both callers keep drawing afterwards.
+void CPlugin::DrawDeferredCoverSprites(eSpritePass nPass) {
+  if (m_nDeferredCoverSpriteCount <= 0)
+    return;
+
+  LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+  if (!lpDevice)
+    return;
+
+  DWORD oldAlphaEnable = 0, oldSrcBlend = 0, oldDestBlend = 0, oldFVF = 0;
+  DWORD oldMagFilter = 0, oldMinFilter = 0, oldMipFilter = 0;
+  IDirect3DBaseTexture9* oldTexture0 = NULL;
+  IDirect3DVertexShader9* oldVertexShader = NULL;
+  IDirect3DPixelShader9* oldPixelShader = NULL;
+  D3DXMATRIX oldProj, oldView, oldWorld;
+  lpDevice->GetRenderState(D3DRS_ALPHABLENDENABLE, &oldAlphaEnable);
+  lpDevice->GetRenderState(D3DRS_SRCBLEND, &oldSrcBlend);
+  lpDevice->GetRenderState(D3DRS_DESTBLEND, &oldDestBlend);
+  lpDevice->GetFVF(&oldFVF);
+  lpDevice->GetSamplerState(0, D3DSAMP_MAGFILTER, &oldMagFilter);
+  lpDevice->GetSamplerState(0, D3DSAMP_MINFILTER, &oldMinFilter);
+  lpDevice->GetSamplerState(0, D3DSAMP_MIPFILTER, &oldMipFilter);
+  lpDevice->GetTexture(0, &oldTexture0);
+  lpDevice->GetVertexShader(&oldVertexShader);
+  lpDevice->GetPixelShader(&oldPixelShader);
+  lpDevice->GetTransform(D3DTS_PROJECTION, &oldProj);
+  lpDevice->GetTransform(D3DTS_VIEW, &oldView);
+  lpDevice->GetTransform(D3DTS_WORLD, &oldWorld);
+
+  // The surrounding passes may leave fixed-function point filtering, the preset's
+  // shaders and a pixel-based projection behind, which the cover must not inherit.
+  D3DXMATRIX ortho, identity;
+  D3DXMatrixOrthoLH(&ortho, 2.0f, -2.0f, 0.0f, 1.0f);  // sprite space: x/y in -1..1
+  D3DXMatrixIdentity(&identity);
+  lpDevice->SetTransform(D3DTS_PROJECTION, &ortho);
+  lpDevice->SetTransform(D3DTS_VIEW, &identity);
+  lpDevice->SetTransform(D3DTS_WORLD, &identity);
+  lpDevice->SetVertexShader(NULL);
+  lpDevice->SetPixelShader(NULL);
+  lpDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+  lpDevice->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+  lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
+
+  DrawUserSprites(nPass);
+
+  lpDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, oldAlphaEnable);
+  lpDevice->SetRenderState(D3DRS_SRCBLEND, oldSrcBlend);
+  lpDevice->SetRenderState(D3DRS_DESTBLEND, oldDestBlend);
+  lpDevice->SetFVF(oldFVF);
+  lpDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, oldMagFilter);
+  lpDevice->SetSamplerState(0, D3DSAMP_MINFILTER, oldMinFilter);
+  lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, oldMipFilter);
+  lpDevice->SetTexture(0, oldTexture0);
+  lpDevice->SetVertexShader(oldVertexShader);
+  lpDevice->SetPixelShader(oldPixelShader);
+  lpDevice->SetTransform(D3DTS_PROJECTION, &oldProj);
+  lpDevice->SetTransform(D3DTS_VIEW, &oldView);
+  lpDevice->SetTransform(D3DTS_WORLD, &oldWorld);
+  if (oldTexture0)
+    oldTexture0->Release();
 }
 
 void CPlugin::UvToMathSpace(float u, float v, float* rad, float* ang) {

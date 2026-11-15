@@ -140,9 +140,9 @@ enum {
 
 // Area covered by Desktop Mode ([Milkwave] DesktopModeMonitors / DESKTOP_MODE_MONITORS=...)
 enum {
-  DESKTOP_MODE_MONITOR_ALL = 0,      // the whole virtual desktop (default)
-  DESKTOP_MODE_MONITOR_PRIMARY = 1,  // the primary monitor only
-  DESKTOP_MODE_MONITOR_CURRENT = 2,  // the monitor the window is on
+  DESKTOP_MODE_MONITOR_ALL = 0,       // the whole virtual desktop (default)
+  DESKTOP_MODE_MONITOR_PRIMARY = 1,   // the primary monitor only
+  DESKTOP_MODE_MONITOR_SPECIFIC = 2,  // the monitor named by m_DesktopModeMonitorDevice
 };
 
 typedef struct {
@@ -438,8 +438,10 @@ class CPlugin : public CPluginShell {
   // Desktop Mode (window re-parented behind the desktop icons)
   bool m_bDesktopMode = false;
   // Which area Desktop Mode covers ([Milkwave] DesktopModeMonitors): all monitors (virtual
-  // desktop), the primary monitor only, or the monitor the window is on.
+  // desktop), the primary monitor only, or a specific monitor.
   int m_DesktopModeMonitor = DESKTOP_MODE_MONITOR_ALL;
+  // GDI device name of the specific monitor (e.g. "\\.\DISPLAY2"), empty otherwise.
+  std::wstring m_DesktopModeMonitorDevice;
   RECT m_desktop_lastRect = {0};
   LONG_PTR m_desktop_lastStyle = 0;
   LONG_PTR m_desktop_lastStyleEx = 0;
@@ -846,6 +848,10 @@ class CPlugin : public CPluginShell {
 
   texmgr m_texmgr;  // for user sprites
 
+  // Cover sprites the preset pass deferred to the full-resolution overlay.
+  int m_nDeferredCoverSprites[NUM_TEX] = {};
+  int m_nDeferredCoverSpriteCount = 0;
+
   bool m_blackmode = false;
   int m_AMDDetectionMode = 0;  // 0 = Auto detect, 1 = Force AMD, 2 = Force non-AMD
 
@@ -1043,6 +1049,19 @@ class CPlugin : public CPluginShell {
   void DrawCustomWaves();
   void DrawCustomShapes();
   void DrawSprites();
+
+  // DrawUserSprites() passes. When a reduced render quality would pixelate the
+  // album cover, the preset pass defers it and DrawDeferredCoverSprites() replays
+  // it at full resolution on the overlay (and at backbuffer resolution for
+  // Spout/captures).
+  enum eSpritePass {
+    SPRITE_PASS_PRESET = 0,        // normal preset pass (also runs the sprite code)
+    SPRITE_PASS_COVER_BACKBUFFER,  // low-res cover copy for Spout/captures
+    SPRITE_PASS_COVER_OVERLAY      // crisp cover on the full-resolution overlay
+  };
+  void DrawUserSprites(eSpritePass nPass = SPRITE_PASS_PRESET);
+  void DrawDeferredCoverSprites(eSpritePass nPass);
+  bool IsCoverSpriteSlot(int iSlot) const;
   void ComputeGridAlphaValues();
 
   // Input mixing methods
@@ -1064,7 +1083,6 @@ class CPlugin : public CPluginShell {
   void BlurPasses();
   void GetSafeBlurMinMax(CState* pState, float* blur_min, float* blur_max);
   void RunPerFrameEquations(int code);
-  void DrawUserSprites();
   void MergeSortPresets(int left, int right);
   void BuildMenus();
   void SetMenusForPresetVersion(int WarpPSVersion, int CompPSVersion);

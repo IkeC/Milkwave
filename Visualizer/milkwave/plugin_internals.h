@@ -60,17 +60,25 @@ void ShowAudioDeviceName();
 // Locates MilkwaveRemote.exe next to the visualizer (see plugin.cpp)
 bool MilkwaveRemoteFindExecutable(std::wstring& exePath);
 
-// Desktop Mode area ([Milkwave] DesktopModeMonitors): "all" | "primary" | "current"
-int ParseDesktopModeMonitor(const wchar_t* text);       // tolerant, falls back to "all"
-const wchar_t* GetDesktopModeMonitorName(int mode);     // "all" | "primary" | "current"
+// Desktop Mode area ([Milkwave] DesktopModeMonitors): "all" | "primary" | a monitor's GDI
+// device name (e.g. "\\.\DISPLAY2"). "current" from older versions reads as "primary".
+int ParseDesktopModeMonitor(const wchar_t* text, std::wstring* device);  // tolerant, falls back to "all"
+std::wstring GetDesktopModeMonitorSettingName(int mode, const std::wstring& device);
+
+// Monitor helpers for the Desktop Mode area. A device name is the GDI name of a monitor
+// ("\\.\DISPLAY2"); Find returns nullptr when that monitor is not connected anymore.
+HMONITOR FindDesktopModeMonitor(const std::wstring& deviceName);
+std::vector<std::wstring> GetDesktopModeMonitorDevices();
+std::wstring GetDesktopModeMonitorDisplayName(const std::wstring& deviceName);
 
 // Re-applies the Desktop Mode geometry after the monitor setting changed (no-op when Desktop
 // Mode is not active). Defined in MilkwaveVisualizer.cpp.
 void RefreshDesktopMode(HWND hwnd);
 
 // Stores, persists and announces a Desktop Mode area, then re-applies it when Desktop Mode is
-// active. Shift+F9 cycles the three areas (all -> primary -> current).
-void ApplyDesktopModeMonitor(HWND hwnd, int mode);
+// active. A device that is not connected falls back to the primary monitor. Shift+F9 cycles
+// all monitors -> primary -> each connected monitor.
+void ApplyDesktopModeMonitor(HWND hwnd, int mode, const std::wstring& device = std::wstring());
 void CycleDesktopModeMonitor(HWND hwnd);
 
 // Starts Milkwave Remote or brings the running instance to the front; usable before the plugin

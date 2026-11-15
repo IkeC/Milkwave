@@ -65,6 +65,7 @@
 
 #include <mutex>
 #include <atomic>
+#include <algorithm>
 
 // #include <core/sdk/constants.h>
 // #include <core/sdk/IPcmVisualizer.h>
@@ -970,7 +971,7 @@ static int CurrentOpacityPercent() {
 
 static void FillTaskbarOpacityButton(THUMBBUTTON& button, UINT id, HICON icon, bool increase) {
   wchar_t tooltip[64];
-  swprintf_s(tooltip, increase ? L"Opacity: %d%% - click to increase by 5%%" : L"Opacity: %d%% - click to decrease by 5%%",
+  swprintf_s(tooltip, increase ? L"Opacity: %d%% (click to double)" : L"Opacity: %d%% (click to halve)",
              CurrentOpacityPercent());
 
   ZeroMemory(&button, sizeof(button));
@@ -1105,8 +1106,8 @@ static void UpdateTaskbarOpacityButtons() {
   }
 }
 
-// Unlike the Shift+mouse wheel shortcut, which uses finer steps near full
-// transparency, the buttons always step by 5%, down to 5%.
+// Used by the Remote's "Opacity +/-" functions; the taskbar opacity buttons
+// half/double the value instead.
 void ChangeWindowOpacityByStep(bool increase) {
   if (renderWindow == nullptr || !IsWindow(renderWindow)) {
     return;
@@ -1116,6 +1117,30 @@ void ChangeWindowOpacityByStep(bool increase) {
   float updated = increase ? previous + 0.05f : previous - 0.05f;
   if (updated < 0.05f) {
     updated = 0.05f;
+  } else if (updated > 1.0f) {
+    updated = 1.0f;
+  }
+  if (updated == previous) {
+    return;
+  }
+
+  g_plugin.fOpacity = updated;
+  g_plugin.SetOpacity(renderWindow);  // notifies the Remote and shows the percentage
+}
+
+// The taskbar opacity buttons work like the Remote's Half/Double quality
+// buttons: they scale the value instead of stepping by a fixed amount.
+static void ScaleWindowOpacity(bool doubleOpacity) {
+  static constexpr float kMinOpacity = 0.01f;  // same floor as the Shift+mouse wheel shortcut
+
+  if (renderWindow == nullptr || !IsWindow(renderWindow)) {
+    return;
+  }
+
+  const float previous = g_plugin.fOpacity;
+  float updated = doubleOpacity ? previous * 2.0f : previous * 0.5f;
+  if (updated < kMinOpacity) {
+    updated = kMinOpacity;
   } else if (updated > 1.0f) {
     updated = 1.0f;
   }
@@ -1163,11 +1188,11 @@ static bool HandleTaskbarThumbnailButton(UINT buttonId) {
       UpdateTaskbarPresetLockButton();
       return true;
     case kThumbButtonOpacityDown:
-      ChangeWindowOpacityByStep(false);
+      ScaleWindowOpacity(false);
       UpdateTaskbarOpacityButtons();
       return true;
     case kThumbButtonOpacityUp:
-      ChangeWindowOpacityByStep(true);
+      ScaleWindowOpacity(true);
       UpdateTaskbarOpacityButtons();
       return true;
     default:
@@ -1204,6 +1229,13 @@ static LRESULT CALLBACK DesktopControllerWndProc(HWND hWnd, UINT uMsg, WPARAM wP
       // into its own WM_CHAR, so passing the character message on top of it made every character
       // key fire twice (pressing R toggled the preset order twice and only re-displayed the
       // unchanged value).
+      return 0;
+    case WM_DISPLAYCHANGE:
+      // Desktop Mode makes the render window a child of the desktop, so the broadcast no longer
+      // reaches it. Forward it, e.g. to fall back to the primary monitor when one is unplugged.
+      if (desktopControllerOwner != nullptr && IsWindow(desktopControllerOwner)) {
+        PostMessageW(desktopControllerOwner, uMsg, wParam, lParam);
+      }
       return 0;
     case WM_CLOSE: {
       // The taskbar's "Close window" must close the visualizer, not just the
@@ -1395,15 +1427,76 @@ static void ActivateVisualizerWindow(HWND hWnd) {
 }
 
 // Area covered by Desktop Mode: the whole virtual desktop (all monitors), the primary monitor or
-// the monitor the window is on - see [Milkwave] DesktopModeMonitors.
-static void GetDesktopModeRect(HWND hWnd, RECT* rect) {
-  if (g_plugin.m_DesktopModeMonitor != DESKTOP_MODE_MONITOR_ALL) {
-    const HMONITOR monitor =
-        (g_plugin.m_DesktopModeMonitor == DESKTOP_MODE_MONITOR_PRIMARY)
-            ? MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY)
-            : MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+// a specific monitor - see [Milkwave] DesktopModeMonitors.
+struct DesktopModeMonitorSearch {
+  const wchar_t* deviceName;
+  HMONITOR monitor;
+};
+
+static BOOL CALLBACK FindDesktopModeMonitorProc(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
+  auto* search = reinterpret_cast<DesktopModeMonitorSearch*>(data);
+  MONITORINFOEXW info = {sizeof(MONITORINFOEXW)};
+  if (GetMonitorInfoW(monitor, &info) && _wcsicmp(info.szDevice, search->deviceName) == 0) {
+    search->monitor = monitor;
+    return FALSE;
+  }
+  return TRUE;
+}
+
+HMONITOR FindDesktopModeMonitor(const std::wstring& deviceName) {
+  if (deviceName.empty()) {
+    return nullptr;
+  }
+  DesktopModeMonitorSearch search = {deviceName.c_str(), nullptr};
+  EnumDisplayMonitors(nullptr, nullptr, FindDesktopModeMonitorProc, reinterpret_cast<LPARAM>(&search));
+  return search.monitor;
+}
+
+static BOOL CALLBACK CollectDesktopModeMonitorProc(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
+  auto* devices = reinterpret_cast<std::vector<std::wstring>*>(data);
+  MONITORINFOEXW info = {sizeof(MONITORINFOEXW)};
+  if (GetMonitorInfoW(monitor, &info)) {
+    devices->emplace_back(info.szDevice);
+  }
+  return TRUE;
+}
+
+std::vector<std::wstring> GetDesktopModeMonitorDevices() {
+  std::vector<std::wstring> devices;
+  EnumDisplayMonitors(nullptr, nullptr, CollectDesktopModeMonitorProc, reinterpret_cast<LPARAM>(&devices));
+  return devices;
+}
+
+// Human readable monitor name for notifications, e.g. "DELL U2412M".
+std::wstring GetDesktopModeMonitorDisplayName(const std::wstring& deviceName) {
+  DISPLAY_DEVICEW displayDevice = {sizeof(DISPLAY_DEVICEW)};
+  if (!deviceName.empty() && EnumDisplayDevicesW(deviceName.c_str(), 0, &displayDevice, 0) &&
+      displayDevice.DeviceString[0] != L'\0') {
+    return displayDevice.DeviceString;
+  }
+  return deviceName;
+}
+
+static void GetDesktopModeRect(RECT* rect) {
+  HMONITOR monitor = nullptr;
+  switch (g_plugin.m_DesktopModeMonitor) {
+    case DESKTOP_MODE_MONITOR_PRIMARY:
+      monitor = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+      break;
+    case DESKTOP_MODE_MONITOR_SPECIFIC:
+      // A monitor that is not connected anymore falls back to the primary monitor.
+      monitor = FindDesktopModeMonitor(g_plugin.m_DesktopModeMonitorDevice);
+      if (monitor == nullptr) {
+        monitor = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+      }
+      break;
+    default:
+      break;
+  }
+
+  if (monitor != nullptr) {
     MONITORINFO info = {sizeof(MONITORINFO)};
-    if (monitor != nullptr && GetMonitorInfoW(monitor, &info)) {
+    if (GetMonitorInfoW(monitor, &info)) {
       *rect = info.rcMonitor;
       return;
     }
@@ -1424,7 +1517,7 @@ void RefreshDesktopMode(HWND hWnd) {
 
   try {
     RECT rect = {0};
-    GetDesktopModeRect(hWnd, &rect);
+    GetDesktopModeRect(&rect);
     const int width = rect.right - rect.left;
     const int height = rect.bottom - rect.top;
     if (width <= 0 || height <= 0) {
@@ -1448,20 +1541,33 @@ void RefreshDesktopMode(HWND hWnd) {
 
 // Stores a new Desktop Mode area, persists it, announces it and applies it right away when
 // Desktop Mode is active. The Remote's "Desktop Mode" combo shows the same notification.
-void ApplyDesktopModeMonitor(HWND hwnd, int mode) {
-  if (mode != DESKTOP_MODE_MONITOR_PRIMARY && mode != DESKTOP_MODE_MONITOR_CURRENT) {
+void ApplyDesktopModeMonitor(HWND hwnd, int mode, const std::wstring& device) {
+  std::wstring monitorDevice = device;
+  if (mode == DESKTOP_MODE_MONITOR_SPECIFIC && FindDesktopModeMonitor(monitorDevice) == nullptr) {
+    // The monitor was disconnected (or never was there): fall back to the primary monitor.
+    mode = DESKTOP_MODE_MONITOR_PRIMARY;
+  }
+  if (mode != DESKTOP_MODE_MONITOR_PRIMARY && mode != DESKTOP_MODE_MONITOR_SPECIFIC) {
     mode = DESKTOP_MODE_MONITOR_ALL;
   }
+  if (mode != DESKTOP_MODE_MONITOR_SPECIFIC) {
+    monitorDevice.clear();
+  }
+
   g_plugin.m_DesktopModeMonitor = mode;
-  WritePrivateProfileStringW(L"Milkwave", L"DesktopModeMonitors", GetDesktopModeMonitorName(mode),
+  g_plugin.m_DesktopModeMonitorDevice = monitorDevice;
+  WritePrivateProfileStringW(L"Milkwave", L"DesktopModeMonitors",
+                             GetDesktopModeMonitorSettingName(mode, monitorDevice).c_str(),
                              g_plugin.GetConfigIniFile());
   switch (mode) {
     case DESKTOP_MODE_MONITOR_PRIMARY:
       g_plugin.AddNotification(L"Desktop Mode covers the primary monitor");
       break;
-    case DESKTOP_MODE_MONITOR_CURRENT:
-      g_plugin.AddNotification(L"Desktop Mode covers the current monitor");
+    case DESKTOP_MODE_MONITOR_SPECIFIC: {
+      std::wstring notification = L"Desktop Mode covers " + GetDesktopModeMonitorDisplayName(monitorDevice);
+      g_plugin.AddNotification(notification.data());
       break;
+    }
     default:
       g_plugin.AddNotification(L"Desktop Mode covers all monitors");
       break;
@@ -1470,21 +1576,34 @@ void ApplyDesktopModeMonitor(HWND hwnd, int mode) {
   g_plugin.SendSettingsInfoToMilkwaveRemote();
 }
 
-// Shift+F9: all monitors -> primary monitor -> current monitor -> all monitors.
+// Shift+F9: all monitors -> primary monitor -> each connected monitor -> all monitors.
 void CycleDesktopModeMonitor(HWND hwnd) {
-  int next = DESKTOP_MODE_MONITOR_ALL;
+  const std::vector<std::wstring> devices = GetDesktopModeMonitorDevices();
   switch (g_plugin.m_DesktopModeMonitor) {
     case DESKTOP_MODE_MONITOR_ALL:
-      next = DESKTOP_MODE_MONITOR_PRIMARY;
-      break;
+      ApplyDesktopModeMonitor(hwnd, DESKTOP_MODE_MONITOR_PRIMARY);
+      return;
     case DESKTOP_MODE_MONITOR_PRIMARY:
-      next = DESKTOP_MODE_MONITOR_CURRENT;
-      break;
+      if (!devices.empty()) {
+        ApplyDesktopModeMonitor(hwnd, DESKTOP_MODE_MONITOR_SPECIFIC, devices.front());
+      } else {
+        ApplyDesktopModeMonitor(hwnd, DESKTOP_MODE_MONITOR_ALL);
+      }
+      return;
+    case DESKTOP_MODE_MONITOR_SPECIFIC: {
+      const auto current = std::find(devices.begin(), devices.end(), g_plugin.m_DesktopModeMonitorDevice);
+      const auto next = (current != devices.end()) ? current + 1 : devices.end();
+      if (next != devices.end()) {
+        ApplyDesktopModeMonitor(hwnd, DESKTOP_MODE_MONITOR_SPECIFIC, *next);
+      } else {
+        ApplyDesktopModeMonitor(hwnd, DESKTOP_MODE_MONITOR_ALL);
+      }
+      return;
+    }
     default:
-      next = DESKTOP_MODE_MONITOR_ALL;
-      break;
+      ApplyDesktopModeMonitor(hwnd, DESKTOP_MODE_MONITOR_ALL);
+      return;
   }
-  ApplyDesktopModeMonitor(hwnd, next);
 }
 
 static void ToggleDesktopMode(HWND hWnd, bool updatePersistedState = true) {
@@ -1544,10 +1663,10 @@ static void ToggleDesktopMode(HWND hWnd, bool updatePersistedState = true) {
       // child of the WorkerW.
       EnsureDesktopControllerWindow(hWnd);
 
-      // Area covered by Desktop Mode ([Milkwave] DesktopModeMonitors). Evaluated before the
-      // window is re-parented, so "current" still refers to the monitor the window is on.
+      // Area covered by Desktop Mode ([Milkwave] DesktopModeMonitors), evaluated before the
+      // window is re-parented into the desktop.
       RECT desktopRect = {0};
-      GetDesktopModeRect(hWnd, &desktopRect);
+      GetDesktopModeRect(&desktopRect);
       const int width = desktopRect.right - desktopRect.left;
       const int height = desktopRect.bottom - desktopRect.top;
       POINT origin = {desktopRect.left, desktopRect.top};
@@ -1833,6 +1952,18 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
       break;
     }
 
+    case WM_DISPLAYCHANGE: {
+      // A monitor was added, removed or changed resolution: re-apply the Desktop Mode geometry,
+      // and fall back to the primary monitor when the configured one is not connected anymore.
+      if (g_plugin.m_DesktopModeMonitor == DESKTOP_MODE_MONITOR_SPECIFIC &&
+          FindDesktopModeMonitor(g_plugin.m_DesktopModeMonitorDevice) == nullptr) {
+        ApplyDesktopModeMonitor(hWnd, DESKTOP_MODE_MONITOR_PRIMARY);
+      } else {
+        RefreshDesktopMode(hWnd);
+      }
+      break;
+    }
+
     case WM_MOVE: {
       // Get the current window rectangle
       RECT windowRect;
@@ -1900,7 +2031,7 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
             ToggleDesktopMode(hWnd);
           }
         } else if (isShiftPressed) {
-          CycleDesktopModeMonitor(hWnd);  // all monitors -> primary -> current monitor
+          CycleDesktopModeMonitor(hWnd);  // all monitors -> primary -> each monitor
         } else {
           ToggleClickThrough(hWnd);
           if (clickthrough) {
