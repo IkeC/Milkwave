@@ -76,8 +76,8 @@ IDR_TEXT1_PAGE3         TEXT                    "text1_page3.bin"
 //
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 4, 2, 0, 0
-PRODUCTVERSION 4, 2, 0, 0
+FILEVERSION 4, 3, 0, 0
+PRODUCTVERSION 4, 3, 0, 0
 FILEFLAGSMASK 0x17L
 #ifdef _DEBUG
 FILEFLAGS 0x1L
@@ -94,12 +94,12 @@ BLOCK "040904b0"
 BEGIN
 VALUE "CompanyName", "IkeC"
 VALUE "FileDescription", "Milkwave Visualizer"
-VALUE "FileVersion", "4.2.0.0"
+VALUE "FileVersion", "4.3.0.0"
 VALUE "InternalName", "Milkwave"
 VALUE "LegalCopyright", ""
 VALUE "OriginalFilename", "MilkwaveVisualizer.exe"
 VALUE "ProductName", "Milkwave Visualizer"
-VALUE "ProductVersion", "4.2.0.0"
+VALUE "ProductVersion", "4.3.0.0"
 END
 END
 BLOCK "VarFileInfo"

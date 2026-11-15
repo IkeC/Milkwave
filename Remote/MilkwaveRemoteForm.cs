@@ -18,6 +18,8 @@ namespace MilkwaveRemote {
 
     private DarkModeCS dm;
 
+    private readonly TaskbarIcon taskbarIcon;
+
     private System.Windows.Forms.Timer autoplayTimer;
     private System.Windows.Forms.Timer monitorTimer;
     private System.Windows.Forms.Timer spoutRefreshTimer;
@@ -1037,6 +1039,10 @@ namespace MilkwaveRemote {
       Program.LogToFile("### Milkwave Remote Starting ###");
       Program.LogToFile($"Application version: {version ?? "unknown"}");
       InitializeComponent();
+
+      // Keeps the taskbar button from falling back to the generic application icon when the button
+      // is created after the window (see TaskbarIcon).
+      taskbarIcon = new TaskbarIcon(this);
 
       updatingSettingsParams = true;
       cboTransitionMode.Items.AddRange(TransitionModeNames);
@@ -2467,6 +2473,7 @@ namespace MilkwaveRemote {
         }
         // All IPC now handled via named pipe (see OnPipeMessageReceived)
         base.WndProc(ref m);
+        taskbarIcon?.ProcessMessage(ref m);
       } catch (Exception ex) {
         Program.LogToFile($"WndProc: {ex.Message}");
       }

@@ -11,6 +11,7 @@
   - Preset filter (Ctrl+F) only applies with 3 or more characters
   - Tabs hidden by the visualizer's ShowTab* settings no longer flash up briefly when the Remote starts
   - Fixed the "Control txtMidi1Label missing" status bar error when the MIDI tab (or any other tab hidden by ShowTab*) is hidden at startup
+  - The taskbar icon no longer falls back to the generic application icon when Windows creates the taskbar button after the window (start with Windows, explorer.exe restart, changed display scaling)
   - Desktop Mode list shows "All Monitors" and every connected monitor, refreshed when a monitor is added or removed (falling back to the primary monitor)
 
 * TODO
