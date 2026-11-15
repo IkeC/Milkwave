@@ -1,9 +1,9 @@
 ## v4.3 (unreleased)
 * Visualizer
   - Fixed "preset not found" error when changing presets very fast
+  - Fixed messages and song titles not showing when the render quality is below 100%
 
 * TODO
-  - Message sending broken when Quality < 100%
   - Responsive start
   - No Remote icon
   - Precompile?

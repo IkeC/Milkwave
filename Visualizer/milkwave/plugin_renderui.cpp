@@ -206,8 +206,36 @@ void CPlugin::DrawActiveSongTitles(int width, int height) {
 }
 
 void CPlugin::RenderFullResOverlayExtras(int width, int height) {
+  // Supertexts (song titles and custom messages) draw in -1..1 screen space in
+  // ShowSongTitleAnim and therefore rely on the caller's projection. RenderFrame
+  // calls this with the preset's projection, but the overlay pass runs after
+  // PrepareFor2DDrawing_B(), whose pixel-based ortho matrix collapsed every
+  // supertext into a couple of pixels at the screen center (messages and titles
+  // vanished at reduced render quality). Use the screen-space projection here and
+  // hand the caller's one back for the pixel-based UI texts drawn afterwards.
+  LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+  D3DXMATRIX savedProj, savedView, savedWorld;
+  if (lpDevice) {
+    lpDevice->GetTransform(D3DTS_PROJECTION, &savedProj);
+    lpDevice->GetTransform(D3DTS_VIEW, &savedView);
+    lpDevice->GetTransform(D3DTS_WORLD, &savedWorld);
+
+    D3DXMATRIX ortho, identity;
+    D3DXMatrixOrthoLH(&ortho, 2.0f, -2.0f, 0.0f, 1.0f);  // x/y in -1..1, y=-1 is top
+    D3DXMatrixIdentity(&identity);
+    lpDevice->SetTransform(D3DTS_PROJECTION, &ortho);
+    lpDevice->SetTransform(D3DTS_VIEW, &identity);
+    lpDevice->SetTransform(D3DTS_WORLD, &identity);
+  }
+
   DrawActiveSongTitles(width, height);
   RenderLyricsOverlay(false, width, height);
+
+  if (lpDevice) {
+    lpDevice->SetTransform(D3DTS_PROJECTION, &savedProj);
+    lpDevice->SetTransform(D3DTS_VIEW, &savedView);
+    lpDevice->SetTransform(D3DTS_WORLD, &savedWorld);
+  }
 }
 
 void CPlugin::RenderLyricsOverlay(bool burnIn, int targetWidth, int targetHeight) {

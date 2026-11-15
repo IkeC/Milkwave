@@ -289,6 +289,7 @@ namespace MilkwaveRemote
       cboSettingsCover = new ComboBox();
       cboTransitionMode = new ComboBox();
       label18 = new Label();
+      label21 = new Label();
       label20 = new Label();
       btnSpace = new Button();
       btnBackspace = new Button();
@@ -473,6 +474,8 @@ namespace MilkwaveRemote
       panShadertoyLocal = new Panel();
       picShaderError = new PictureBox();
       splitContainerShader = new SplitContainer();
+      chkHdrActive = new CheckBox();
+      btnHdrConfig = new Button();
       statusStrip1.SuspendLayout();
       ((System.ComponentModel.ISupportInitialize)numSize).BeginInit();
       ((System.ComponentModel.ISupportInitialize)numBPM).BeginInit();
@@ -567,7 +570,7 @@ namespace MilkwaveRemote
       statusStrip1.Name = "statusStrip1";
       statusStrip1.Padding = new Padding(1, 0, 12, 0);
       statusStrip1.ShowItemToolTips = true;
-      statusStrip1.Size = new Size(623, 26);
+      statusStrip1.Size = new Size(625, 26);
       statusStrip1.TabIndex = 5;
       statusStrip1.Text = "statusStrip1";
       // 
@@ -576,7 +579,7 @@ namespace MilkwaveRemote
       statusBar.AutoToolTip = true;
       statusBar.Margin = new Padding(7, 4, 0, 2);
       statusBar.Name = "statusBar";
-      statusBar.Size = new Size(498, 20);
+      statusBar.Size = new Size(500, 20);
       statusBar.Spring = true;
       statusBar.TextAlign = ContentAlignment.TopLeft;
       statusBar.MouseDown += statusBar_MouseDown;
@@ -821,7 +824,7 @@ namespace MilkwaveRemote
       chkPreview.Checked = true;
       chkPreview.CheckState = CheckState.Checked;
       chkPreview.FlatStyle = FlatStyle.System;
-      chkPreview.Location = new Point(522, 66);
+      chkPreview.Location = new Point(524, 66);
       chkPreview.Margin = new Padding(3, 2, 3, 2);
       chkPreview.Name = "chkPreview";
       chkPreview.Size = new Size(83, 23);
@@ -836,7 +839,7 @@ namespace MilkwaveRemote
       // btnAppendSize
       // 
       btnAppendSize.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      btnAppendSize.Location = new Point(334, 124);
+      btnAppendSize.Location = new Point(336, 124);
       btnAppendSize.Margin = new Padding(0);
       btnAppendSize.Name = "btnAppendSize";
       btnAppendSize.Size = new Size(46, 22);
@@ -849,7 +852,7 @@ namespace MilkwaveRemote
       // numSize
       // 
       numSize.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      numSize.Location = new Point(281, 124);
+      numSize.Location = new Point(283, 124);
       numSize.Margin = new Padding(3, 2, 3, 2);
       numSize.Maximum = new decimal(new int[] { 999, 0, 0, 0 });
       numSize.Name = "numSize";
@@ -864,7 +867,7 @@ namespace MilkwaveRemote
       // lblSize
       // 
       lblSize.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      lblSize.Location = new Point(248, 123);
+      lblSize.Location = new Point(250, 123);
       lblSize.Name = "lblSize";
       lblSize.Size = new Size(33, 23);
       lblSize.TabIndex = 98;
@@ -876,7 +879,7 @@ namespace MilkwaveRemote
       // lblStyle
       // 
       lblStyle.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      lblStyle.Location = new Point(382, 94);
+      lblStyle.Location = new Point(384, 94);
       lblStyle.Name = "lblStyle";
       lblStyle.Size = new Size(41, 23);
       lblStyle.TabIndex = 75;
@@ -891,7 +894,7 @@ namespace MilkwaveRemote
       numBPM.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       numBPM.DecimalPlaces = 1;
       numBPM.Increment = new decimal(new int[] { 1, 0, 0, 65536 });
-      numBPM.Location = new Point(322, 153);
+      numBPM.Location = new Point(324, 153);
       numBPM.Margin = new Padding(3, 2, 3, 2);
       numBPM.Maximum = new decimal(new int[] { 999, 0, 0, 0 });
       numBPM.Name = "numBPM";
@@ -905,7 +908,7 @@ namespace MilkwaveRemote
       // lblBPM
       // 
       lblBPM.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      lblBPM.Location = new Point(282, 153);
+      lblBPM.Location = new Point(284, 153);
       lblBPM.Name = "lblBPM";
       lblBPM.Size = new Size(38, 23);
       lblBPM.TabIndex = 97;
@@ -919,7 +922,7 @@ namespace MilkwaveRemote
       chkFileRandom.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkFileRandom.Appearance = Appearance.Button;
       chkFileRandom.FlatStyle = FlatStyle.System;
-      chkFileRandom.Location = new Point(469, 152);
+      chkFileRandom.Location = new Point(471, 152);
       chkFileRandom.Margin = new Padding(3, 2, 3, 2);
       chkFileRandom.Name = "chkFileRandom";
       chkFileRandom.Size = new Size(47, 23);
@@ -934,7 +937,7 @@ namespace MilkwaveRemote
       // 
       pnlColorMessage.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       pnlColorMessage.BorderStyle = BorderStyle.FixedSingle;
-      pnlColorMessage.Location = new Point(425, 124);
+      pnlColorMessage.Location = new Point(427, 124);
       pnlColorMessage.Name = "pnlColorMessage";
       pnlColorMessage.Size = new Size(38, 23);
       pnlColorMessage.TabIndex = 14;
@@ -944,7 +947,7 @@ namespace MilkwaveRemote
       // btnAppendColor
       // 
       btnAppendColor.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      btnAppendColor.Location = new Point(469, 124);
+      btnAppendColor.Location = new Point(471, 124);
       btnAppendColor.Margin = new Padding(0);
       btnAppendColor.Name = "btnAppendColor";
       btnAppendColor.Size = new Size(47, 22);
@@ -957,7 +960,7 @@ namespace MilkwaveRemote
       // lblColor
       // 
       lblColor.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      lblColor.Location = new Point(384, 124);
+      lblColor.Location = new Point(386, 124);
       lblColor.Name = "lblColor";
       lblColor.Size = new Size(39, 23);
       lblColor.TabIndex = 96;
@@ -969,7 +972,7 @@ namespace MilkwaveRemote
       // btnFontAppend
       // 
       btnFontAppend.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      btnFontAppend.Location = new Point(196, 124);
+      btnFontAppend.Location = new Point(198, 124);
       btnFontAppend.Margin = new Padding(0);
       btnFontAppend.Name = "btnFontAppend";
       btnFontAppend.Size = new Size(49, 22);
@@ -999,7 +1002,7 @@ namespace MilkwaveRemote
       cboFonts.FormattingEnabled = true;
       cboFonts.Location = new Point(74, 124);
       cboFonts.Name = "cboFonts";
-      cboFonts.Size = new Size(119, 23);
+      cboFonts.Size = new Size(121, 23);
       cboFonts.TabIndex = 10;
       toolTip1.SetToolTip(cboFonts, "Only used if no font parameter supplied");
       cboFonts.SelectedIndexChanged += cboFonts_SelectedIndexChanged;
@@ -1008,7 +1011,7 @@ namespace MilkwaveRemote
       // numBeats
       // 
       numBeats.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      numBeats.Location = new Point(425, 153);
+      numBeats.Location = new Point(427, 153);
       numBeats.Margin = new Padding(3, 2, 3, 2);
       numBeats.Maximum = new decimal(new int[] { 99, 0, 0, 0 });
       numBeats.Name = "numBeats";
@@ -1021,7 +1024,7 @@ namespace MilkwaveRemote
       // label7
       // 
       label7.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      label7.Location = new Point(384, 153);
+      label7.Location = new Point(386, 153);
       label7.Name = "label7";
       label7.Size = new Size(39, 23);
       label7.TabIndex = 94;
@@ -1046,7 +1049,7 @@ namespace MilkwaveRemote
       chkAutoplay.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkAutoplay.Appearance = Appearance.Button;
       chkAutoplay.FlatStyle = FlatStyle.System;
-      chkAutoplay.Location = new Point(522, 124);
+      chkAutoplay.Location = new Point(524, 124);
       chkAutoplay.Name = "chkAutoplay";
       chkAutoplay.Size = new Size(83, 23);
       chkAutoplay.TabIndex = 16;
@@ -1061,7 +1064,7 @@ namespace MilkwaveRemote
       // 
       btnSaveParam.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnSaveParam.FlatStyle = FlatStyle.System;
-      btnSaveParam.Location = new Point(522, 95);
+      btnSaveParam.Location = new Point(524, 95);
       btnSaveParam.Name = "btnSaveParam";
       btnSaveParam.Size = new Size(83, 22);
       btnSaveParam.TabIndex = 9;
@@ -1096,7 +1099,7 @@ namespace MilkwaveRemote
       // btnSend
       // 
       btnSend.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      btnSend.Location = new Point(522, 6);
+      btnSend.Location = new Point(524, 6);
       btnSend.Name = "btnSend";
       btnSend.Size = new Size(83, 53);
       btnSend.TabIndex = 1;
@@ -1111,7 +1114,7 @@ namespace MilkwaveRemote
       txtMessage.Location = new Point(74, 7);
       txtMessage.Multiline = true;
       txtMessage.Name = "txtMessage";
-      txtMessage.Size = new Size(442, 54);
+      txtMessage.Size = new Size(444, 54);
       txtMessage.TabIndex = 0;
       txtMessage.Text = "Hi from Milkwave Remote!";
       toolTip1.SetToolTip(txtMessage, "Ctrl+A: Select all text\r\nEnter: Send to Visualizer\r\nShift+Enter: line break (or use // in message text)");
@@ -1133,7 +1136,7 @@ namespace MilkwaveRemote
       // 
       btnPresetLoadFile.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnPresetLoadFile.FlatStyle = FlatStyle.System;
-      btnPresetLoadFile.Location = new Point(460, 65);
+      btnPresetLoadFile.Location = new Point(462, 65);
       btnPresetLoadFile.Name = "btnPresetLoadFile";
       btnPresetLoadFile.Size = new Size(70, 23);
       btnPresetLoadFile.TabIndex = 23;
@@ -1146,7 +1149,7 @@ namespace MilkwaveRemote
       // 
       btnPresetSend.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnPresetSend.FlatStyle = FlatStyle.System;
-      btnPresetSend.Location = new Point(536, 7);
+      btnPresetSend.Location = new Point(538, 7);
       btnPresetSend.Name = "btnPresetSend";
       btnPresetSend.Size = new Size(70, 52);
       btnPresetSend.TabIndex = 25;
@@ -1160,7 +1163,7 @@ namespace MilkwaveRemote
       // 
       btnPresetLoadDirectory.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnPresetLoadDirectory.FlatStyle = FlatStyle.System;
-      btnPresetLoadDirectory.Location = new Point(536, 65);
+      btnPresetLoadDirectory.Location = new Point(538, 65);
       btnPresetLoadDirectory.Name = "btnPresetLoadDirectory";
       btnPresetLoadDirectory.Size = new Size(70, 23);
       btnPresetLoadDirectory.TabIndex = 24;
@@ -1175,7 +1178,7 @@ namespace MilkwaveRemote
       txtVisRunning.Location = new Point(71, 36);
       txtVisRunning.Name = "txtVisRunning";
       txtVisRunning.ReadOnly = true;
-      txtVisRunning.Size = new Size(383, 23);
+      txtVisRunning.Size = new Size(385, 23);
       txtVisRunning.TabIndex = 96;
       toolTip1.SetToolTip(txtVisRunning, "Currently running Visualizer preset");
       // 
@@ -1188,7 +1191,7 @@ namespace MilkwaveRemote
       cboPresets.FormattingEnabled = true;
       cboPresets.Location = new Point(71, 7);
       cboPresets.Name = "cboPresets";
-      cboPresets.Size = new Size(307, 23);
+      cboPresets.Size = new Size(309, 23);
       cboPresets.TabIndex = 22;
       toolTip1.SetToolTip(cboPresets, "Alt+Mousewheel: Send to Visualizer");
       cboPresets.SelectedIndexChanged += cboPresets_SelectedIndexChanged;
@@ -1198,7 +1201,7 @@ namespace MilkwaveRemote
       // 
       numAmpLeft.DecimalPlaces = 2;
       numAmpLeft.Increment = new decimal(new int[] { 1, 0, 0, 65536 });
-      numAmpLeft.Location = new Point(446, 123);
+      numAmpLeft.Location = new Point(446, 125);
       numAmpLeft.Maximum = new decimal(new int[] { 9999, 0, 0, 131072 });
       numAmpLeft.Name = "numAmpLeft";
       numAmpLeft.Size = new Size(47, 23);
@@ -1212,7 +1215,7 @@ namespace MilkwaveRemote
       // 
       numAmpRight.DecimalPlaces = 2;
       numAmpRight.Increment = new decimal(new int[] { 1, 0, 0, 65536 });
-      numAmpRight.Location = new Point(501, 123);
+      numAmpRight.Location = new Point(501, 125);
       numAmpRight.Margin = new Padding(3, 2, 3, 2);
       numAmpRight.Maximum = new decimal(new int[] { 9999, 0, 0, 131072 });
       numAmpRight.Name = "numAmpRight";
@@ -1240,10 +1243,10 @@ namespace MilkwaveRemote
       chkAmpLinked.Checked = true;
       chkAmpLinked.CheckState = CheckState.Checked;
       chkAmpLinked.FlatStyle = FlatStyle.System;
-      chkAmpLinked.Location = new Point(557, 122);
+      chkAmpLinked.Location = new Point(556, 123);
       chkAmpLinked.Margin = new Padding(3, 2, 3, 2);
       chkAmpLinked.Name = "chkAmpLinked";
-      chkAmpLinked.Size = new Size(46, 23);
+      chkAmpLinked.Size = new Size(53, 23);
       chkAmpLinked.TabIndex = 29;
       chkAmpLinked.Text = "Link";
       chkAmpLinked.TextAlign = ContentAlignment.MiddleCenter;
@@ -1258,7 +1261,7 @@ namespace MilkwaveRemote
       chkWrap.Checked = true;
       chkWrap.CheckState = CheckState.Checked;
       chkWrap.FlatStyle = FlatStyle.System;
-      chkWrap.Location = new Point(469, 66);
+      chkWrap.Location = new Point(471, 66);
       chkWrap.Margin = new Padding(3, 2, 3, 2);
       chkWrap.Name = "chkWrap";
       chkWrap.Size = new Size(46, 23);
@@ -1272,7 +1275,7 @@ namespace MilkwaveRemote
       // numWrap
       // 
       numWrap.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      numWrap.Location = new Point(425, 66);
+      numWrap.Location = new Point(427, 66);
       numWrap.Margin = new Padding(3, 2, 3, 2);
       numWrap.Maximum = new decimal(new int[] { 99, 0, 0, 0 });
       numWrap.Minimum = new decimal(new int[] { 10, 0, 0, 0 });
@@ -1308,9 +1311,9 @@ namespace MilkwaveRemote
       // numOpacity
       // 
       numOpacity.Increment = new decimal(new int[] { 2, 0, 0, 0 });
-      numOpacity.Location = new Point(557, 152);
+      numOpacity.Location = new Point(557, 153);
       numOpacity.Name = "numOpacity";
-      numOpacity.Size = new Size(46, 23);
+      numOpacity.Size = new Size(52, 23);
       numOpacity.TabIndex = 3;
       numOpacity.TextAlign = HorizontalAlignment.Center;
       toolTip1.SetToolTip(numOpacity, "Opacity");
@@ -1332,7 +1335,7 @@ namespace MilkwaveRemote
       // btnSendFile
       // 
       btnSendFile.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      btnSendFile.Location = new Point(522, 153);
+      btnSendFile.Location = new Point(524, 153);
       btnSendFile.Name = "btnSendFile";
       btnSendFile.Size = new Size(83, 22);
       btnSendFile.TabIndex = 21;
@@ -1348,7 +1351,7 @@ namespace MilkwaveRemote
       cboAutoplay.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
       cboAutoplay.Location = new Point(74, 153);
       cboAutoplay.Name = "cboAutoplay";
-      cboAutoplay.Size = new Size(207, 23);
+      cboAutoplay.Size = new Size(209, 23);
       cboAutoplay.TabIndex = 107;
       toolTip1.SetToolTip(cboAutoplay, "From file");
       cboAutoplay.SelectedIndexChanged += cboAutoplay_SelectedIndexChanged;
@@ -1358,7 +1361,7 @@ namespace MilkwaveRemote
       chkPresetLink.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkPresetLink.Appearance = Appearance.Button;
       chkPresetLink.FlatStyle = FlatStyle.System;
-      chkPresetLink.Location = new Point(460, 6);
+      chkPresetLink.Location = new Point(462, 6);
       chkPresetLink.Margin = new Padding(3, 2, 3, 2);
       chkPresetLink.Name = "chkPresetLink";
       chkPresetLink.Size = new Size(70, 23);
@@ -1374,7 +1377,7 @@ namespace MilkwaveRemote
       // 
       btnPresetLoadTags.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnPresetLoadTags.FlatStyle = FlatStyle.System;
-      btnPresetLoadTags.Location = new Point(384, 65);
+      btnPresetLoadTags.Location = new Point(386, 65);
       btnPresetLoadTags.Name = "btnPresetLoadTags";
       btnPresetLoadTags.Size = new Size(70, 23);
       btnPresetLoadTags.TabIndex = 121;
@@ -1388,7 +1391,7 @@ namespace MilkwaveRemote
       txtTags.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
       txtTags.Location = new Point(71, 95);
       txtTags.Name = "txtTags";
-      txtTags.Size = new Size(383, 23);
+      txtTags.Size = new Size(385, 23);
       txtTags.TabIndex = 123;
       toolTip1.SetToolTip(txtTags, "Enter: Save\r\nCtrl+Enter: Save and select next preset");
       txtTags.Enter += txtTags_Enter;
@@ -1399,7 +1402,7 @@ namespace MilkwaveRemote
       // 
       btnTagsSave.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnTagsSave.FlatStyle = FlatStyle.System;
-      btnTagsSave.Location = new Point(536, 95);
+      btnTagsSave.Location = new Point(538, 95);
       btnTagsSave.Name = "btnTagsSave";
       btnTagsSave.Size = new Size(70, 51);
       btnTagsSave.TabIndex = 124;
@@ -1415,7 +1418,7 @@ namespace MilkwaveRemote
       chkTagsFromRunning.Checked = true;
       chkTagsFromRunning.CheckState = CheckState.Checked;
       chkTagsFromRunning.FlatStyle = FlatStyle.System;
-      chkTagsFromRunning.Location = new Point(460, 94);
+      chkTagsFromRunning.Location = new Point(462, 94);
       chkTagsFromRunning.Margin = new Padding(3, 2, 3, 2);
       chkTagsFromRunning.Name = "chkTagsFromRunning";
       chkTagsFromRunning.Size = new Size(70, 23);
@@ -1481,7 +1484,7 @@ namespace MilkwaveRemote
       chkPresetRandom.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkPresetRandom.Appearance = Appearance.Button;
       chkPresetRandom.FlatStyle = FlatStyle.System;
-      chkPresetRandom.Location = new Point(460, 35);
+      chkPresetRandom.Location = new Point(462, 35);
       chkPresetRandom.Margin = new Padding(3, 2, 3, 2);
       chkPresetRandom.Name = "chkPresetRandom";
       chkPresetRandom.Size = new Size(70, 23);
@@ -1721,7 +1724,7 @@ namespace MilkwaveRemote
       cboTagsFilter.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
       cboTagsFilter.Location = new Point(71, 65);
       cboTagsFilter.Name = "cboTagsFilter";
-      cboTagsFilter.Size = new Size(231, 23);
+      cboTagsFilter.Size = new Size(233, 23);
       cboTagsFilter.TabIndex = 137;
       toolTip1.SetToolTip(cboTagsFilter, "Tags filter");
       cboTagsFilter.KeyDown += cboDirOrTagsFilter_KeyDown;
@@ -2129,7 +2132,7 @@ namespace MilkwaveRemote
       // btnSettingsOpenFile
       // 
       btnSettingsOpenFile.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      btnSettingsOpenFile.Location = new Point(233, 66);
+      btnSettingsOpenFile.Location = new Point(235, 66);
       btnSettingsOpenFile.Name = "btnSettingsOpenFile";
       btnSettingsOpenFile.Size = new Size(48, 23);
       btnSettingsOpenFile.TabIndex = 143;
@@ -2141,7 +2144,7 @@ namespace MilkwaveRemote
       // txtFilterTags
       // 
       txtFilterTags.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      txtFilterTags.Location = new Point(308, 65);
+      txtFilterTags.Location = new Point(310, 65);
       txtFilterTags.Name = "txtFilterTags";
       txtFilterTags.Size = new Size(70, 23);
       txtFilterTags.TabIndex = 138;
@@ -2610,7 +2613,7 @@ namespace MilkwaveRemote
       // txtFilterPresets
       // 
       txtFilterPresets.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      txtFilterPresets.Location = new Point(384, 7);
+      txtFilterPresets.Location = new Point(386, 7);
       txtFilterPresets.Name = "txtFilterPresets";
       txtFilterPresets.Size = new Size(70, 23);
       txtFilterPresets.TabIndex = 139;
@@ -2812,10 +2815,10 @@ namespace MilkwaveRemote
       // 
       chkMixLumaActive.Appearance = Appearance.Button;
       chkMixLumaActive.FlatStyle = FlatStyle.System;
-      chkMixLumaActive.Location = new Point(557, 36);
+      chkMixLumaActive.Location = new Point(556, 36);
       chkMixLumaActive.Margin = new Padding(3, 2, 3, 2);
       chkMixLumaActive.Name = "chkMixLumaActive";
-      chkMixLumaActive.Size = new Size(46, 23);
+      chkMixLumaActive.Size = new Size(53, 23);
       chkMixLumaActive.TabIndex = 140;
       chkMixLumaActive.Text = "Mix";
       chkMixLumaActive.TextAlign = ContentAlignment.MiddleCenter;
@@ -2937,7 +2940,7 @@ namespace MilkwaveRemote
       // btnMessagesEditorOpen
       // 
       btnMessagesEditorOpen.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      btnMessagesEditorOpen.Location = new Point(331, 66);
+      btnMessagesEditorOpen.Location = new Point(333, 66);
       btnMessagesEditorOpen.Name = "btnMessagesEditorOpen";
       btnMessagesEditorOpen.Size = new Size(49, 23);
       btnMessagesEditorOpen.TabIndex = 182;
@@ -3025,7 +3028,7 @@ namespace MilkwaveRemote
       // 
       // lblVisualizerOpacity
       // 
-      lblVisualizerOpacity.Location = new Point(501, 150);
+      lblVisualizerOpacity.Location = new Point(501, 152);
       lblVisualizerOpacity.Name = "lblVisualizerOpacity";
       lblVisualizerOpacity.Size = new Size(52, 24);
       lblVisualizerOpacity.TabIndex = 148;
@@ -3037,7 +3040,7 @@ namespace MilkwaveRemote
       // label9
       // 
       label9.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      label9.Location = new Point(383, 65);
+      label9.Location = new Point(385, 65);
       label9.Name = "label9";
       label9.Size = new Size(41, 23);
       label9.TabIndex = 108;
@@ -3119,7 +3122,7 @@ namespace MilkwaveRemote
       // 
       // lblAmp
       // 
-      lblAmp.Location = new Point(390, 122);
+      lblAmp.Location = new Point(390, 124);
       lblAmp.Name = "lblAmp";
       lblAmp.Size = new Size(47, 24);
       lblAmp.TabIndex = 165;
@@ -3532,7 +3535,7 @@ namespace MilkwaveRemote
       chkPresetDisplayCover.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkPresetDisplayCover.Appearance = Appearance.Button;
       chkPresetDisplayCover.FlatStyle = FlatStyle.System;
-      chkPresetDisplayCover.Location = new Point(547, 152);
+      chkPresetDisplayCover.Location = new Point(549, 152);
       chkPresetDisplayCover.Name = "chkPresetDisplayCover";
       chkPresetDisplayCover.Size = new Size(58, 23);
       chkPresetDisplayCover.TabIndex = 182;
@@ -3548,7 +3551,7 @@ namespace MilkwaveRemote
       chkPresetDisplayTrack.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkPresetDisplayTrack.Appearance = Appearance.Button;
       chkPresetDisplayTrack.FlatStyle = FlatStyle.System;
-      chkPresetDisplayTrack.Location = new Point(483, 152);
+      chkPresetDisplayTrack.Location = new Point(485, 152);
       chkPresetDisplayTrack.Name = "chkPresetDisplayTrack";
       chkPresetDisplayTrack.Size = new Size(58, 23);
       chkPresetDisplayTrack.TabIndex = 183;
@@ -3589,7 +3592,7 @@ namespace MilkwaveRemote
       chkPresetDisplayPreset.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkPresetDisplayPreset.Appearance = Appearance.Button;
       chkPresetDisplayPreset.FlatStyle = FlatStyle.System;
-      chkPresetDisplayPreset.Location = new Point(419, 152);
+      chkPresetDisplayPreset.Location = new Point(421, 152);
       chkPresetDisplayPreset.Name = "chkPresetDisplayPreset";
       chkPresetDisplayPreset.Size = new Size(58, 23);
       chkPresetDisplayPreset.TabIndex = 184;
@@ -3681,7 +3684,7 @@ namespace MilkwaveRemote
       label17.TabIndex = 226;
       label17.Text = "Cover";
       label17.TextAlign = ContentAlignment.MiddleRight;
-      toolTip1.SetToolTip(label17, "Outline thickness for all messages and notifications");
+      toolTip1.SetToolTip(label17, "Cover display style and position");
       // 
       // cboSettingsCover
       // 
@@ -3706,7 +3709,7 @@ namespace MilkwaveRemote
       cboTransitionMode.FormattingEnabled = true;
       cboTransitionMode.Location = new Point(420, 123);
       cboTransitionMode.Name = "cboTransitionMode";
-      cboTransitionMode.Size = new Size(110, 23);
+      cboTransitionMode.Size = new Size(112, 23);
       cboTransitionMode.TabIndex = 185;
       toolTip1.SetToolTip(cboTransitionMode, "Random transition, or a fixed blend pattern. T in the Visualizer cycles through them.");
       cboTransitionMode.SelectedIndexChanged += cboTransitionMode_SelectedIndexChanged;
@@ -3720,6 +3723,15 @@ namespace MilkwaveRemote
       label18.Text = "Transition";
       label18.TextAlign = ContentAlignment.MiddleRight;
       toolTip1.SetToolTip(label18, "Soft-Cut Transition used by the Visualizer");
+      // 
+      // label21
+      // 
+      label21.Location = new Point(449, 95);
+      label21.Name = "label21";
+      label21.Size = new Size(47, 24);
+      label21.TabIndex = 168;
+      label21.Text = "HDR";
+      label21.TextAlign = ContentAlignment.MiddleRight;
       // 
       // label20
       // 
@@ -3781,7 +3793,7 @@ namespace MilkwaveRemote
       // lblPresetInfo
       // 
       lblPresetInfo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      lblPresetInfo.Location = new Point(368, 152);
+      lblPresetInfo.Location = new Point(370, 152);
       lblPresetInfo.Name = "lblPresetInfo";
       lblPresetInfo.Size = new Size(46, 23);
       lblPresetInfo.TabIndex = 181;
@@ -3827,7 +3839,7 @@ namespace MilkwaveRemote
       // lblMessageEditor
       // 
       lblMessageEditor.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      lblMessageEditor.Location = new Point(283, 66);
+      lblMessageEditor.Location = new Point(285, 66);
       lblMessageEditor.Name = "lblMessageEditor";
       lblMessageEditor.Size = new Size(44, 23);
       lblMessageEditor.TabIndex = 181;
@@ -3886,7 +3898,7 @@ namespace MilkwaveRemote
       cboSettingsOpenFile.Items.AddRange(new object[] { "messages.ini", "sprites.ini", "settings.ini", "script-default.txt", "controller-config.json", "midi-remote.json", "settings-remote.json", "tags-remote.json" });
       cboSettingsOpenFile.Location = new Point(74, 67);
       cboSettingsOpenFile.Name = "cboSettingsOpenFile";
-      cboSettingsOpenFile.Size = new Size(153, 23);
+      cboSettingsOpenFile.Size = new Size(155, 23);
       cboSettingsOpenFile.TabIndex = 170;
       // 
       // btn00
@@ -4097,7 +4109,7 @@ namespace MilkwaveRemote
       cboParameters.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
       cboParameters.Location = new Point(74, 95);
       cboParameters.Name = "cboParameters";
-      cboParameters.Size = new Size(310, 23);
+      cboParameters.Size = new Size(312, 23);
       cboParameters.TabIndex = 7;
       cboParameters.SelectedIndexChanged += cboParameters_SelectedIndexChanged;
       cboParameters.TextChanged += cboParameters_TextChanged;
@@ -4241,7 +4253,7 @@ namespace MilkwaveRemote
       // txtStyle
       // 
       txtStyle.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      txtStyle.Location = new Point(425, 95);
+      txtStyle.Location = new Point(427, 95);
       txtStyle.Margin = new Padding(3, 2, 3, 2);
       txtStyle.Name = "txtStyle";
       txtStyle.Size = new Size(91, 23);
@@ -4298,7 +4310,7 @@ namespace MilkwaveRemote
       tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Percent, 25F));
       tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Percent, 25F));
       tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Absolute, 20F));
-      tableLayoutPanel1.Size = new Size(623, 185);
+      tableLayoutPanel1.Size = new Size(625, 185);
       tableLayoutPanel1.TabIndex = 34;
       // 
       // btnSwitchMode
@@ -4307,7 +4319,7 @@ namespace MilkwaveRemote
       btnSwitchMode.Location = new Point(558, 138);
       btnSwitchMode.Margin = new Padding(3, 2, 3, 2);
       btnSwitchMode.Name = "btnSwitchMode";
-      btnSwitchMode.Size = new Size(58, 41);
+      btnSwitchMode.Size = new Size(60, 41);
       btnSwitchMode.TabIndex = 24;
       btnSwitchMode.Text = "SW";
       btnSwitchMode.Click += btnSwitchMode_Click;
@@ -4331,7 +4343,7 @@ namespace MilkwaveRemote
       btnTransparency.Location = new Point(495, 94);
       btnTransparency.Margin = new Padding(3, 2, 3, 2);
       btnTransparency.Name = "btnTransparency";
-      btnTransparency.Size = new Size(121, 40);
+      btnTransparency.Size = new Size(123, 40);
       btnTransparency.TabIndex = 21;
       btnTransparency.Text = "Transparency\r\n(F12)";
       btnTransparency.UseVisualStyleBackColor = true;
@@ -4481,7 +4493,7 @@ namespace MilkwaveRemote
       btnF10.Location = new Point(495, 50);
       btnF10.Margin = new Padding(3, 2, 3, 2);
       btnF10.Name = "btnF10";
-      btnF10.Size = new Size(121, 40);
+      btnF10.Size = new Size(123, 40);
       btnF10.TabIndex = 10;
       btnF10.Text = "Toggle Spout\r\n(F10)";
       btnF10.UseVisualStyleBackColor = true;
@@ -4506,7 +4518,7 @@ namespace MilkwaveRemote
       btnTilde.Location = new Point(495, 6);
       btnTilde.Margin = new Padding(3, 2, 3, 2);
       btnTilde.Name = "btnTilde";
-      btnTilde.Size = new Size(121, 40);
+      btnTilde.Size = new Size(123, 40);
       btnTilde.TabIndex = 3;
       btnTilde.Text = "Preset Lock \r\n(~)";
       btnTilde.UseVisualStyleBackColor = true;
@@ -4593,7 +4605,7 @@ namespace MilkwaveRemote
       // splitContainer1.Panel2
       // 
       splitContainer1.Panel2.Controls.Add(tableLayoutPanel1);
-      splitContainer1.Size = new Size(623, 401);
+      splitContainer1.Size = new Size(625, 401);
       splitContainer1.SplitterDistance = 211;
       splitContainer1.SplitterWidth = 5;
       splitContainer1.TabIndex = 115;
@@ -4623,7 +4635,7 @@ namespace MilkwaveRemote
       tabControl.SelectedIndex = 0;
       tabControl.SelectTabColor = Color.LightGray;
       tabControl.ShowTabCloseButton = false;
-      tabControl.Size = new Size(623, 211);
+      tabControl.Size = new Size(625, 211);
       tabControl.SizeMode = TabSizeMode.Fixed;
       tabControl.TabCloseColor = SystemColors.ControlText;
       tabControl.TabColor = SystemColors.ControlLight;
@@ -4673,7 +4685,7 @@ namespace MilkwaveRemote
       tabPreset.Location = new Point(4, 24);
       tabPreset.Margin = new Padding(0);
       tabPreset.Name = "tabPreset";
-      tabPreset.Size = new Size(615, 183);
+      tabPreset.Size = new Size(617, 183);
       tabPreset.TabIndex = 1;
       tabPreset.Text = "Preset";
       // 
@@ -4793,7 +4805,7 @@ namespace MilkwaveRemote
       tabMessage.Location = new Point(4, 24);
       tabMessage.Margin = new Padding(0);
       tabMessage.Name = "tabMessage";
-      tabMessage.Size = new Size(615, 183);
+      tabMessage.Size = new Size(617, 183);
       tabMessage.TabIndex = 0;
       tabMessage.Text = "Message";
       // 
@@ -4801,6 +4813,9 @@ namespace MilkwaveRemote
       // 
       tabInOut.BackColor = SystemColors.ControlLight;
       tabInOut.BorderStyle = BorderStyle.FixedSingle;
+      tabInOut.Controls.Add(btnHdrConfig);
+      tabInOut.Controls.Add(chkHdrActive);
+      tabInOut.Controls.Add(label21);
       tabInOut.Controls.Add(cboDesktopMode);
       tabInOut.Controls.Add(label20);
       tabInOut.Controls.Add(lblAmp);
@@ -4848,7 +4863,7 @@ namespace MilkwaveRemote
       tabInOut.Location = new Point(4, 24);
       tabInOut.Margin = new Padding(0);
       tabInOut.Name = "tabInOut";
-      tabInOut.Size = new Size(615, 183);
+      tabInOut.Size = new Size(617, 183);
       tabInOut.TabIndex = 7;
       tabInOut.Text = "In/Out";
       // 
@@ -4972,7 +4987,7 @@ namespace MilkwaveRemote
       tabSettings.Location = new Point(4, 24);
       tabSettings.Margin = new Padding(0);
       tabSettings.Name = "tabSettings";
-      tabSettings.Size = new Size(615, 183);
+      tabSettings.Size = new Size(617, 183);
       tabSettings.TabIndex = 4;
       tabSettings.Text = "Settings";
       // 
@@ -6296,11 +6311,36 @@ namespace MilkwaveRemote
       splitContainerShader.SplitterDistance = 285;
       splitContainerShader.TabIndex = 31;
       // 
+      // chkHdrActive
+      // 
+      chkHdrActive.Appearance = Appearance.Button;
+      chkHdrActive.FlatStyle = FlatStyle.System;
+      chkHdrActive.Location = new Point(498, 96);
+      chkHdrActive.Margin = new Padding(3, 2, 3, 2);
+      chkHdrActive.Name = "chkHdrActive";
+      chkHdrActive.Size = new Size(50, 23);
+      chkHdrActive.TabIndex = 169;
+      chkHdrActive.Text = "Active";
+      chkHdrActive.TextAlign = ContentAlignment.MiddleCenter;
+      chkHdrActive.TextImageRelation = TextImageRelation.ImageAboveText;
+      toolTip1.SetToolTip(chkHdrActive, "Activate HDR output");
+      chkHdrActive.UseVisualStyleBackColor = true;
+      // 
+      // btnHdrConfig
+      // 
+      btnHdrConfig.Location = new Point(556, 96);
+      btnHdrConfig.Name = "btnHdrConfig";
+      btnHdrConfig.Size = new Size(53, 23);
+      btnHdrConfig.TabIndex = 170;
+      btnHdrConfig.Text = "Config";
+      toolTip1.SetToolTip(btnHdrConfig, "Open HDR settings dialog");
+      btnHdrConfig.UseVisualStyleBackColor = true;
+      // 
       // MilkwaveRemoteForm
       // 
       AutoScaleDimensions = new SizeF(96F, 96F);
       AutoScaleMode = AutoScaleMode.Dpi;
-      ClientSize = new Size(623, 427);
+      ClientSize = new Size(625, 427);
       Controls.Add(splitContainer1);
       Controls.Add(statusStrip1);
       Icon = (Icon)resources.GetObject("$this.Icon");
@@ -6860,5 +6900,8 @@ namespace MilkwaveRemote
     private Button btnTag6;
     private ComboBox cboDesktopMode;
     private Label label20;
+    private Label label21;
+    private Button btnHdrConfig;
+    private CheckBox chkHdrActive;
   }
 }
