@@ -1002,7 +1002,10 @@ class CPlugin : public CPluginShell {
   void dumpmsg(wchar_t* s);
   void Randomize();
   void LoadRandomPreset(float fBlendTime);
-  void LoadPreset(const wchar_t* szPresetFilename, float fBlendTime);
+  // Returns false when the load did not start (missing file, empty name, or a
+  // background shader compile still running). Callers that move the preset
+  // history position before the call must undo that move on false.
+  bool LoadPreset(const wchar_t* szPresetFilename, float fBlendTime);
   void LoadPresetTick();
   bool ParseMilk2File(const wchar_t* szPath, wchar_t* outTemp1, wchar_t* outTemp2, int& outMixType, float& outProgress, float& outDirection, unsigned int& outSeed);
   void FindValidPresetDir();

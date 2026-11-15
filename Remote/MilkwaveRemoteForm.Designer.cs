@@ -3529,9 +3529,10 @@ namespace MilkwaveRemote
       // 
       // chkPresetDisplayCover
       // 
+      chkPresetDisplayCover.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkPresetDisplayCover.Appearance = Appearance.Button;
       chkPresetDisplayCover.FlatStyle = FlatStyle.System;
-      chkPresetDisplayCover.Location = new Point(546, 152);
+      chkPresetDisplayCover.Location = new Point(547, 152);
       chkPresetDisplayCover.Name = "chkPresetDisplayCover";
       chkPresetDisplayCover.Size = new Size(58, 23);
       chkPresetDisplayCover.TabIndex = 182;
@@ -3544,6 +3545,7 @@ namespace MilkwaveRemote
       // 
       // chkPresetDisplayTrack
       // 
+      chkPresetDisplayTrack.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkPresetDisplayTrack.Appearance = Appearance.Button;
       chkPresetDisplayTrack.FlatStyle = FlatStyle.System;
       chkPresetDisplayTrack.Location = new Point(483, 152);
@@ -3584,9 +3586,10 @@ namespace MilkwaveRemote
       // 
       // chkPresetDisplayPreset
       // 
+      chkPresetDisplayPreset.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkPresetDisplayPreset.Appearance = Appearance.Button;
       chkPresetDisplayPreset.FlatStyle = FlatStyle.System;
-      chkPresetDisplayPreset.Location = new Point(420, 152);
+      chkPresetDisplayPreset.Location = new Point(419, 152);
       chkPresetDisplayPreset.Name = "chkPresetDisplayPreset";
       chkPresetDisplayPreset.Size = new Size(58, 23);
       chkPresetDisplayPreset.TabIndex = 184;
@@ -3777,9 +3780,10 @@ namespace MilkwaveRemote
       // 
       // lblPresetInfo
       // 
-      lblPresetInfo.Location = new Point(362, 152);
+      lblPresetInfo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+      lblPresetInfo.Location = new Point(368, 152);
       lblPresetInfo.Name = "lblPresetInfo";
-      lblPresetInfo.Size = new Size(52, 23);
+      lblPresetInfo.Size = new Size(46, 23);
       lblPresetInfo.TabIndex = 181;
       lblPresetInfo.Text = "Display";
       lblPresetInfo.TextAlign = ContentAlignment.MiddleRight;

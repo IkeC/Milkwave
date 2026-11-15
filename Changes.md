@@ -1,3 +1,19 @@
+## v4.3 (unreleased)
+* Visualizer
+  - Fixed "preset not found" error when changing presets very fast
+
+* TODO
+  - Message sending broken when Quality < 100%
+  - Responsive start
+  - No Remote icon
+  - Precompile?
+  - Pixellated Cover
+  - Opacity +/-: Half/Double
+  - List Desktop Mode Monitors explicitly
+  - Remote: Right-align Preset/Song/Cover
+  - Hidden Tabs startup error (MIDI)
+  - Ctrl+F: 3+ Chars
+  
 ## v4.2 (2026-11-01)
 
 * Visualizer

@@ -32,9 +32,13 @@ void CPlugin::PrevPreset(float fBlendTime) {
     LoadPreset(szFile, fBlendTime);
   } else {
     int prev = (m_presetHistoryPos - 1 + PRESET_HIST_LEN) % PRESET_HIST_LEN;
-    if (m_presetHistoryPos != m_presetHistoryBackFence) {
+    if (m_presetHistoryPos != m_presetHistoryBackFence && !m_presetHistory[prev].empty()) {
+      int pos = m_presetHistoryPos;
       m_presetHistoryPos = prev;
-      LoadPreset(m_presetHistory[m_presetHistoryPos].c_str(), fBlendTime);
+      // Keep the old position when the load is dropped (e.g. compile in progress),
+      // so the history cannot drift onto slots that were never written.
+      if (!LoadPreset(m_presetHistory[m_presetHistoryPos].c_str(), fBlendTime))
+        m_presetHistoryPos = pos;
     }
   }
 }
@@ -81,10 +85,12 @@ void CPlugin::LoadRandomPreset(float fBlendTime) {
   // if we have history to march back forward through, do that first
   if (!m_bSequentialPresetOrder) {
     int next = (m_presetHistoryPos + 1) % PRESET_HIST_LEN;
-    if (next != m_presetHistoryFwdFence && !bHistoryEmpty) {
+    if (next != m_presetHistoryFwdFence && !bHistoryEmpty && !m_presetHistory[next].empty()) {
+      int pos = m_presetHistoryPos;
       m_presetHistoryPos = next;
-      LoadPreset(m_presetHistory[m_presetHistoryPos].c_str(), fBlendTime);
-      return;
+      if (LoadPreset(m_presetHistory[m_presetHistoryPos].c_str(), fBlendTime))
+        return;
+      m_presetHistoryPos = pos;  // load was dropped; stay where we were
     }
   }
 
@@ -154,10 +160,14 @@ void CPlugin::LoadRandomPreset(float fBlendTime) {
   lstrcpyW(szFile, m_szPresetDir);  // note: m_szPresetDir always ends with '\'
   lstrcatW(szFile, m_presets[m_nCurrentPreset].szFilename.c_str());
 
+  const int prevHistoryPos = m_presetHistoryPos;
   if (!bHistoryEmpty)
     m_presetHistoryPos = (m_presetHistoryPos + 1) % PRESET_HIST_LEN;
 
-  LoadPreset(szFile, fBlendTime);
+  // LoadPreset() writes the new entry into the slot we just stepped to;
+  // if it refuses to start, undo the step to keep position and content in sync.
+  if (!LoadPreset(szFile, fBlendTime))
+    m_presetHistoryPos = prevHistoryPos;
 }
 
 void CPlugin::ClearPreset() {
@@ -559,7 +569,11 @@ bool CPlugin::CancelPendingPresetLoad() {
   return true;
 }
 
-void CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
+bool CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
+  // An empty name can only come from a stale history slot - nothing to load.
+  if (!szPresetFilename || !szPresetFilename[0])
+    return false;
+
   // clear old error msg...
   if (m_nFramesSinceResize > 4)
     ClearErrors(ERR_PRESET);
@@ -580,8 +594,11 @@ void CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
   // make sure preset still exists.  (might not if they are using the "back"/fwd buttons
   //  in RANDOM preset order and a file was renamed or deleted!)
   if (GetFileAttributesW(szPresetFilename) == 0xFFFFFFFF) {
-    wchar_t fullPath[MAX_PATH];
-    GetFullPathNameW(szPresetFilename, MAX_PATH, fullPath, NULL);
+    // GetFullPathNameW leaves the buffer untouched when it fails -> fall back to
+    // the name we got, otherwise the message would show uninitialized garbage.
+    wchar_t fullPath[MAX_PATH] = {0};
+    if (GetFullPathNameW(szPresetFilename, MAX_PATH, fullPath, NULL) == 0)
+      lstrcpynW(fullPath, szPresetFilename, MAX_PATH);
     // Log the full path (to debugger or console)
     OutputDebugStringW(fullPath);
     OutputDebugStringW(L"\n");
@@ -591,13 +608,13 @@ void CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
     AddError(buf, 6.0f, ERR_PRESET, true);
     m_fPresetStartTime = GetTime();
     m_fNextPresetTime = -1.0f;  // flags UpdateTime() to recompute this
-    return;
+    return false;
   }
 
   // Do not start a second load while a background shader build is still running;
   // the current preset keeps rendering and the compile notification stays visible.
   if (m_nPresetCompileStatus == 1)
-    return;
+    return false;
   StopPendingPresetCompile(false);
 
   if (!m_bSequentialPresetOrder) {
@@ -637,7 +654,7 @@ void CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
       swprintf(buf, L"Error: Failed to parse .milk2 file: %s", szPresetFilename);
       AddError(buf, 6.0f, ERR_PRESET, true);
       m_bLoadingMilk2 = false;
-      return;
+      return false;
     }
     m_nMilk2MixType = mixType;
     m_fMilk2BlendDirection = direction;
@@ -702,7 +719,7 @@ void CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
     DeleteFileW(m_szMilk2Temp2);
 
     NumTotalPresetsLoaded++;
-    return;
+    return true;
   }
 
   // Set up the load. Shader presets compile their bytecode on a background
@@ -741,6 +758,7 @@ void CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
   } else {
     m_nLoadingPreset = 1;
   }
+  return true;
 }
 
 void CPlugin::OnFinishedLoadingPreset() {

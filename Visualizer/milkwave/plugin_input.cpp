@@ -1550,8 +1550,10 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
               lstrcatW(s, m_presets[m_nCurrentPreset].szFilename.c_str());
 
               // now load (and blend to) the new preset
+              const int prevHistoryPos = m_presetHistoryPos;
               m_presetHistoryPos = (m_presetHistoryPos + 1) % PRESET_HIST_LEN;
-              LoadPreset(s, (wParam == VK_SPACE) ? m_fBlendTimeUser : 0);
+              if (!LoadPreset(s, (wParam == VK_SPACE) ? m_fBlendTimeUser : 0))
+                m_presetHistoryPos = prevHistoryPos;  // load was dropped; keep history consistent
             }
             return 0;  // we processed (or absorbed) the key
           }
