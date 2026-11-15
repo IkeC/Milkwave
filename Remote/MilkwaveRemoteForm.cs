@@ -5446,12 +5446,19 @@ namespace MilkwaveRemote {
       // An empty value means the window was never placed: use the same default as a fresh install.
       Location = Settings.RemoteWindowLocation.IsEmpty ? new Point(50, 50) : Settings.RemoteWindowLocation;
       Size optimalSize = GetCalculatedOptionalTopPanelSize();
+      int frameWidth = Width - ClientSize.Width;
+      // The controls are laid out for the designer's client width, which is already scaled to this
+      // display when the form is created. Narrower than that the tab headers are cut off and the
+      // right-anchored controls of the preset tab slide over the fixed ones, so it is the smallest
+      // usable width.
+      int minClientWidth = Math.Max(ClientSize.Width, optimalSize.Width - frameWidth);
       bool hasSavedWindowSize = Settings.RemoteWindowSize.Width > 0 && Settings.RemoteWindowSize.Height > 0;
       if (hasSavedWindowSize) {
-        Size = Settings.RemoteWindowSize;
+        // Sizes saved by earlier versions can be too narrow for the current layout.
+        Size savedSize = Settings.RemoteWindowSize;
+        Size = new Size(Math.Max(savedSize.Width, minClientWidth + frameWidth), savedSize.Height);
       } else {
-        ClientSize = new Size(ClientSize.Width, GetDefaultCompactClientHeight() * 2);
-        Width = optimalSize.Width;
+        ClientSize = new Size(minClientWidth, GetDefaultCompactClientHeight() * 2);
       }
 
       toolStripMenuItemTabsPanel.Checked = Settings.ShowTabsPanel;

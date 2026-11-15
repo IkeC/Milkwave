@@ -1243,7 +1243,7 @@ namespace MilkwaveRemote
       chkAmpLinked.Checked = true;
       chkAmpLinked.CheckState = CheckState.Checked;
       chkAmpLinked.FlatStyle = FlatStyle.System;
-      chkAmpLinked.Location = new Point(556, 123);
+      chkAmpLinked.Location = new Point(556, 125);
       chkAmpLinked.Margin = new Padding(3, 2, 3, 2);
       chkAmpLinked.Name = "chkAmpLinked";
       chkAmpLinked.Size = new Size(53, 23);
@@ -2815,7 +2815,7 @@ namespace MilkwaveRemote
       // 
       chkMixLumaActive.Appearance = Appearance.Button;
       chkMixLumaActive.FlatStyle = FlatStyle.System;
-      chkMixLumaActive.Location = new Point(556, 36);
+      chkMixLumaActive.Location = new Point(556, 37);
       chkMixLumaActive.Margin = new Padding(3, 2, 3, 2);
       chkMixLumaActive.Name = "chkMixLumaActive";
       chkMixLumaActive.Size = new Size(53, 23);
@@ -4894,8 +4894,8 @@ namespace MilkwaveRemote
       // 
       // cboDesktopMode
       // 
-      cboDesktopMode.DropDownWidth = 340;
       cboDesktopMode.DropDownStyle = ComboBoxStyle.DropDownList;
+      cboDesktopMode.DropDownWidth = 340;
       cboDesktopMode.FormattingEnabled = true;
       cboDesktopMode.Location = new Point(420, 67);
       cboDesktopMode.Name = "cboDesktopMode";
