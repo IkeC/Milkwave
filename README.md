@@ -99,7 +99,7 @@ Money has never been the thriving factor to put so many hours into Milkwave deve
 
 However, if you're satisfied with the additions we made within Milkwave and you want to support our work, you may do so using [**Ko-fi**](https://ko-fi.com/ikeserver) or [**PayPal**](https://www.paypal.com/ncp/payment/5XMP3S69PJLCU). You'll be listed as a supporter within the next program release unless you don't want to.
 
-Many thanks to **Shane**, **Tures1955**, **hatecubed** and **catchpen** for supporting the development of Milkwave. ❤️
+Many thanks to **Shane**, **Tures1955**, **hatecubed**, **catchpen** and **tonyC** for supporting the development of Milkwave. ❤️
 
 We may add new features or fix bugs if you speak up, so don't be shy to [open an issue](https://github.com/IkeC/Milkwave/issues) or join my [**Discord**](https://bit.ly/Ikes-Discord)!
 
