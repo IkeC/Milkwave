@@ -5442,10 +5442,21 @@ namespace MilkwaveRemote {
       return false;
     }
 
+    private static bool IsWindowTitleBarVisible(Point location, Size size) {
+      int captionHeight = Math.Max(SystemInformation.CaptionHeight, 1);
+      Rectangle titleBarBounds = new Rectangle(location, new Size(Math.Max(size.Width, 1), captionHeight));
+      int minimumVisibleWidth = Math.Min(64, titleBarBounds.Width);
+
+      return Screen.AllScreens.Any(screen => {
+        Rectangle visibleTitleBar = Rectangle.Intersect(titleBarBounds, screen.WorkingArea);
+        return visibleTitleBar.Width >= minimumVisibleWidth && visibleTitleBar.Height >= captionHeight;
+      });
+    }
+
     private void LoadAndSetSettings() {
       updatingSettingsParams = true;
       // An empty value means the window was never placed: use the same default as a fresh install.
-      Location = Settings.RemoteWindowLocation.IsEmpty ? new Point(50, 50) : Settings.RemoteWindowLocation;
+      Point windowLocation = Settings.RemoteWindowLocation.IsEmpty ? new Point(50, 50) : Settings.RemoteWindowLocation;
       Size optimalSize = GetCalculatedOptionalTopPanelSize();
       int frameWidth = Width - ClientSize.Width;
       // The controls are laid out for the designer's client width, which is already scaled to this
@@ -5467,6 +5478,16 @@ namespace MilkwaveRemote {
       if (!Settings.ShowButtonPanel) {
         ApplyCompactWindowSize();
       }
+      if (!IsWindowTitleBarVisible(windowLocation, Size)) {
+        Screen? primaryScreen = Screen.PrimaryScreen;
+        if (primaryScreen != null) {
+          windowLocation = new Point(primaryScreen.WorkingArea.Left + 50, primaryScreen.WorkingArea.Top + 50);
+        } else {
+          windowLocation = new Point(50, 50);
+        }
+      }
+      Location = windowLocation;
+
       toolStripMenuItemSpriteButtonImages.Checked = Settings.EnableSpriteButtonImage;
       toolStripMenuItemColorButtonImages.Checked = Settings.EnableColorButtonImages;
       toolStripMenuItemMonitorCPU.Checked = Settings.EnableMonitorCPU;
