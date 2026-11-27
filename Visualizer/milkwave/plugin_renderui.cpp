@@ -164,32 +164,114 @@ void CPlugin::WrapLyricsText(const std::wstring& text, int wrapWidthPixels, LPD3
                              std::vector<std::wstring>& outLines) const {
   outLines.clear();
   if (text.empty() || wrapWidthPixels <= 0 || !measureFont) return;
-  // Break only on blanks (spaces). GDI's DT_WORDBREAK also breaks on
-  // punctuation (e.g. between "schedule" and ","), which looks wrong for
-  // lyrics, so each line is measured here with DT_SINGLELINE.
-  std::wstring current;
+  const auto measureWidth = [measureFont, wrapWidthPixels](const std::wstring& value) {
+    RECT measure = {0, 0, wrapWidthPixels, 1000};
+    measureFont->DrawTextW(NULL, value.data(), -1, &measure,
+                           DT_CALCRECT | DT_SINGLELINE | DT_NOCLIP, 0xFFFFFFFF);
+    return measure.right - measure.left;
+  };
+
+  std::vector<std::wstring> words;
+  std::wstring fullText;
   std::size_t start = 0;
   while (start < text.size()) {
     const std::size_t wordStart = text.find_first_not_of(L' ', start);
     if (wordStart == std::wstring::npos) break;
     const std::size_t wordEnd = text.find(L' ', wordStart);
-    const std::wstring word =
-        text.substr(wordStart, wordEnd == std::wstring::npos ? std::wstring::npos : wordEnd - wordStart);
-    const bool firstWord = current.empty();
-    const std::wstring candidate = firstWord ? word : current + L' ' + word;
-    RECT measure = {0, 0, wrapWidthPixels, 1000};
-    measureFont->DrawTextW(NULL, candidate.data(), -1, &measure,
-                           DT_CALCRECT | DT_SINGLELINE | DT_NOCLIP, 0xFFFFFFFF);
-    if (!firstWord && measure.right - measure.left > wrapWidthPixels) {
-      outLines.push_back(current);
-      current = word;
-    } else {
-      current = candidate;
-    }
+    words.push_back(text.substr(wordStart, wordEnd == std::wstring::npos ? std::wstring::npos : wordEnd - wordStart));
+    if (!fullText.empty()) fullText += L' ';
+    fullText += words.back();
     if (wordEnd == std::wstring::npos) break;
     start = wordEnd + 1;
   }
-  if (!current.empty()) outLines.push_back(current);
+  if (words.empty()) return;
+
+  std::vector<std::wstring> greedyLines;
+  std::wstring current = words.front();
+  for (std::size_t i = 1; i < words.size(); ++i) {
+    const std::wstring candidate = current + L' ' + words[i];
+    if (measureWidth(candidate) > wrapWidthPixels) {
+      greedyLines.push_back(std::move(current));
+      current = words[i];
+    } else {
+      current = candidate;
+    }
+  }
+  greedyLines.push_back(std::move(current));
+  if (greedyLines.size() == 1) {
+    outLines = std::move(greedyLines);
+    return;
+  }
+
+  const std::size_t wordCount = words.size();
+  std::vector<std::vector<int>> widths(wordCount, std::vector<int>(wordCount));
+  for (std::size_t first = 0; first < wordCount; ++first) {
+    std::wstring line;
+    for (std::size_t last = first; last < wordCount; ++last) {
+      if (!line.empty()) line += L' ';
+      line += words[last];
+      widths[first][last] = measureWidth(line);
+    }
+  }
+
+  const auto preferredBreak = [&words](std::size_t leftWord) {
+    const auto& left = words[leftWord];
+    if (!left.empty() && (left.back() == L',' || left.back() == L'!' || left.back() == L'?')) return true;
+    const auto& right = words[leftWord + 1];
+    return !right.empty() &&
+           (right.front() == L'(' || right.front() == L'[' || right.front() == L'{');
+  };
+
+  struct Layout {
+    bool valid = false;
+    int punctuationBreaks = 0;
+    long long balanceCost = 0;
+    std::size_t previousWord = 0;
+  };
+  const std::size_t rowCount = greedyLines.size();
+  std::vector<std::vector<Layout>> layouts(rowCount + 1, std::vector<Layout>(wordCount + 1));
+  layouts[0][0].valid = true;
+  const long long targetWidth = measureWidth(fullText);
+
+  for (std::size_t rows = 1; rows <= rowCount; ++rows) {
+    for (std::size_t end = rows; end <= wordCount; ++end) {
+      for (std::size_t first = rows - 1; first < end; ++first) {
+        const auto& previous = layouts[rows - 1][first];
+        if (!previous.valid) continue;
+        const int lineWidth = widths[first][end - 1];
+        if (end - first > 1 && lineWidth > wrapWidthPixels) continue;
+
+        const long long deviation = static_cast<long long>(lineWidth) * rowCount - targetWidth;
+        const int punctuationBreaks =
+            previous.punctuationBreaks + (end < wordCount && preferredBreak(end - 1) ? 1 : 0);
+        const long long balanceCost = previous.balanceCost + deviation * deviation;
+        auto& layout = layouts[rows][end];
+        if (!layout.valid || punctuationBreaks > layout.punctuationBreaks ||
+            (punctuationBreaks == layout.punctuationBreaks && balanceCost < layout.balanceCost)) {
+          layout.valid = true;
+          layout.punctuationBreaks = punctuationBreaks;
+          layout.balanceCost = balanceCost;
+          layout.previousWord = first;
+        }
+      }
+    }
+  }
+
+  if (!layouts[rowCount][wordCount].valid) {
+    outLines = std::move(greedyLines);
+    return;
+  }
+  std::vector<std::wstring> wrapped(rowCount);
+  std::size_t end = wordCount;
+  for (std::size_t rows = rowCount; rows > 0; --rows) {
+    const std::size_t first = layouts[rows][end].previousWord;
+    for (std::size_t i = first; i < end; ++i) {
+      if (!wrapped[rows - 1].empty()) wrapped[rows - 1] += L' ';
+      wrapped[rows - 1] += words[i];
+    }
+    end = first;
+  }
+  outLines = std::move(wrapped);
 }
 
 void CPlugin::DrawActiveSongTitles(int width, int height) {

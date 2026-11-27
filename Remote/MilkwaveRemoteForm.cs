@@ -113,7 +113,7 @@ namespace MilkwaveRemote {
     private string midiDefaultFileName = "midi-default.txt";
 
     private string windowNotFound = "Not connected to a visualizer";
-    private string firstRunWindowHint = "Middle/Right Mouse Button here to toggle window states";
+    private string statusBarMouseHint = "Middle/Right Mouse Button here to toggle window states";
     private bool hasSavedWindowLocation = true;  // false on a first start (no window coordinates stored yet)
     private bool deferredInitializationStarted;  // true once StartDeferredInitialization ran
     private string defaultFontName = "Segoe UI";
@@ -2432,7 +2432,7 @@ namespace MilkwaveRemote {
       btnSend.Focus();
 
       if (!hasSavedWindowLocation) {
-        SetStatusText(firstRunWindowHint);
+        SetStatusText(statusBarMouseHint);
       }
 
       // The swatch is set here last, so the color saved for the last message wins over the default.
@@ -2830,8 +2830,8 @@ namespace MilkwaveRemote {
 
           } else {
             // Not connected. On a first start (no window coordinates saved yet) the status bar
-            // advertises the status-bar mouse actions instead of the plain connection message.
-            SetStatusText(hasSavedWindowLocation ? windowNotFound : firstRunWindowHint);
+            // advertises its mouse actions instead of the plain connection message.
+            SetStatusText(hasSavedWindowLocation ? windowNotFound : statusBarMouseHint);
           }
         }
       } finally {
@@ -2845,9 +2845,9 @@ namespace MilkwaveRemote {
         .Replace(Environment.NewLine + " ", Environment.NewLine)
         .Replace(Environment.NewLine, " // ").Replace("&", "&&").Trim();
       // On a first start (no window coordinates saved yet) the status bar never goes blank -
-      // it keeps advertising the status-bar mouse actions until real feedback replaces it.
+      // it keeps advertising its mouse actions until real feedback replaces it.
       if (text.Length == 0 && !hasSavedWindowLocation) {
-        text = firstRunWindowHint;
+        text = statusBarMouseHint;
       }
       if (!text.Equals(statusBar.Text)) {
         statusBar.Text = text;
@@ -6327,9 +6327,8 @@ namespace MilkwaveRemote {
             toolStripMenuItemButtonPanel.Checked = true;
           }
           SetPanelsVisibility();
-        } else if (!string.IsNullOrEmpty(statusBar.Text) && !statusBar.Text.StartsWith("Copied ")) {
-          Clipboard.SetText(statusBar.Text);
-          SetStatusText($"Copied '{statusBar.Text}' to clipboard");
+        } else if (e.Button == MouseButtons.Left) {
+          SetStatusText(statusBarMouseHint);
         }
       } catch { /* ignore */ }
     }
@@ -7399,7 +7398,9 @@ namespace MilkwaveRemote {
       if (Settings.RemoteWindowCompactSize.Width > 0) {
         Width = Settings.RemoteWindowCompactSize.Width;
       } else {
-        Width = GetCalculatedOptionalTopPanelSize().Width;
+        // Keep the current normal width for the first compact-mode use; on first run this is the
+        // normal startup width, which is more useful than shrinking to the content minimum.
+        Width = Math.Max(Width, GetCalculatedOptionalTopPanelSize().Width);
       }
       if (Settings.RemoteWindowCompactSize.Height > 0) {
         Height = Settings.RemoteWindowCompactSize.Height;

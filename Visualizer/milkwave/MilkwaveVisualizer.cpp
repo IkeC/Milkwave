@@ -134,12 +134,15 @@ static bool desktopModePreviousColorKey = false;  // Transparency Mode (colour k
 // Set when the taskbar jump list's "Toggle Desktop Mode" task starts this process
 // because no running visualizer answered on the old instance's pipe.
 static bool startInDesktopModeFromJumpList = false;
+// Set when the taskbar jump list's "Flash Info" task has no running instance to signal.
+static bool startWithFlashInfoFromJumpList = false;
 
 static HWND desktopControllerWindow = nullptr;
 static HWND desktopControllerOwner = nullptr;
 static bool desktopControllerClassRegistered = false;
 static const wchar_t kDesktopControllerClass[] = L"MilkwaveDesktopController";
 static const wchar_t kMilkwaveAppUserModelId[] = L"IkeC.Milkwave.Visualizer";
+static const wchar_t kFlashInfoJumpListArgument[] = L"--flash-info=";
 static const wchar_t kDesktopModeJumpListArgument[] = L"--toggle-desktop-mode=";
 static const wchar_t kOpenRemoteJumpListArgument[] = L"--open-remote=";
 
@@ -1315,7 +1318,7 @@ static void DestroyDesktopControllerWindow() {
 }
 
 // Adds the taskbar button's right-click menu entries (jump list tasks):
-// "Toggle Desktop Mode" and "Open Milkwave Remote". Clicking one starts this exe
+// "Flash Info", "Toggle Desktop Mode" and "Open Milkwave Remote". Clicking one starts this exe
 // again with "--<action>=<pid>"; that instance forwards the action over the pipe
 // and exits, see ForwardJumpListTask().
 static void BuildTaskbarJumpList() {
@@ -1345,6 +1348,7 @@ static void BuildTaskbarJumpList() {
             const wchar_t* argumentPrefix;
             const wchar_t* iconPath;
           } jumpListTasks[] = {
+              {L"Flash Info", kFlashInfoJumpListArgument, exePath},
               {L"Toggle Desktop Mode", kDesktopModeJumpListArgument, exePath},
               {L"Open Milkwave Remote", kOpenRemoteJumpListArgument, hasRemoteExe ? remoteExePath.c_str() : exePath},
           };
@@ -2689,7 +2693,7 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
   // Use WM_USER as signal base (Milkwave uses WM_USER+N, not WM_APP+N)
   g_pipeServer.Start(hwnd, WM_USER_PIPE_IPC_MESSAGE, WM_USER);
 
-  // Right-click on the taskbar button -> "Toggle Desktop Mode" / "Open Milkwave Remote"
+  // Right-click on the taskbar button -> "Flash Info", "Toggle Desktop Mode" / "Open Milkwave Remote"
   BuildTaskbarJumpList();
 
   // Desktop Mode was still active when the app was closed -> restore it. A taskbar
@@ -2699,6 +2703,12 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
     ToggleDesktopMode(hwnd);
   }
   startInDesktopModeFromJumpList = false;
+
+  if (startWithFlashInfoFromJumpList) {
+    milkwave.doPollExplicit = true;
+    g_plugin.FlashPresetInfo();
+    startWithFlashInfoFromJumpList = false;
+  }
 
   // Start TCP network server if enabled
   if (g_plugin.m_TcpEnabled) {
@@ -3274,9 +3284,8 @@ void SeTranslatorFunction(unsigned int code, _EXCEPTION_POINTERS* ep) {
 // A click on a taskbar jump list task starts a second process with
 // "--<action>=<pid>". Ask the running instance to perform the action through
 // its pipe and exit without starting another visualizer. If no instance answers,
-// "Toggle Desktop Mode" falls through to a normal start so the new process can
-// enter Desktop Mode itself. The arguments must match kDesktopModeJumpListArgument /
-// kOpenRemoteJumpListArgument.
+// "Toggle Desktop Mode" and "Flash Info" fall through to a normal start if there is
+// no running instance. The arguments must match the JumpListArgument constants above.
 static bool ForwardJumpListTask(LPCSTR cmdLine) {
   if (cmdLine == nullptr) {
     return false;
@@ -3284,8 +3293,9 @@ static bool ForwardJumpListTask(LPCSTR cmdLine) {
 
   static const struct {
     const char* argument;
-    const wchar_t* signal;
+    const wchar_t* message;
   } jumpListTasks[] = {
+      {"--flash-info=", L"FLASH_INFO"},
       {"--toggle-desktop-mode=", L"SIGNAL|DESKTOP_MODE"},
       {"--open-remote=", L"SIGNAL|OPEN_REMOTE"},
   };
@@ -3296,7 +3306,8 @@ static bool ForwardJumpListTask(LPCSTR cmdLine) {
       continue;
     }
     const DWORD targetPid = (DWORD)strtoul(marker + strlen(jumpListTask.argument), nullptr, 10);
-    const bool isDesktopModeTask = wcscmp(jumpListTask.signal, L"SIGNAL|DESKTOP_MODE") == 0;
+    const bool isDesktopModeTask = wcscmp(jumpListTask.message, L"SIGNAL|DESKTOP_MODE") == 0;
+    const bool isFlashInfoTask = wcscmp(jumpListTask.message, L"FLASH_INFO") == 0;
     bool forwarded = false;
     if (targetPid != 0) {
       // The click came from the taskbar, so Explorer owns the foreground - not this process and
@@ -3312,9 +3323,10 @@ static bool ForwardJumpListTask(LPCSTR cmdLine) {
       swprintf_s(pipeName, L"\\\\.\\pipe\\Milkwave_%u", targetPid);
       HANDLE hPipe = CreateFileW(pipeName, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
       if (hPipe != INVALID_HANDLE_VALUE) {
-        const DWORD messageBytes = (DWORD)(wcslen(jumpListTask.signal) * sizeof(wchar_t));
+        const DWORD messageBytes = (DWORD)(wcslen(jumpListTask.message) * sizeof(wchar_t));
         DWORD written = 0;
-        forwarded = WriteFile(hPipe, jumpListTask.signal, messageBytes, &written, nullptr) && written == messageBytes;
+        forwarded = WriteFile(hPipe, jumpListTask.message, messageBytes, &written, nullptr) &&
+                    written == messageBytes;
         CloseHandle(hPipe);
       }
     }
@@ -3324,6 +3336,10 @@ static bool ForwardJumpListTask(LPCSTR cmdLine) {
         // The taskbar keeps the task after the visualizer exits, but its PID then
         // points to a dead pipe. Continue starting normally and enter Desktop Mode.
         startInDesktopModeFromJumpList = true;
+        return false;
+      }
+      if (isFlashInfoTask) {
+        startWithFlashInfoFromJumpList = true;
         return false;
       }
       // No running visualizer answered. The Remote does not need one, so start it (or raise a
