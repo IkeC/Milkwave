@@ -3477,6 +3477,7 @@ namespace MilkwaveRemote {
         menu.Items.Add(clearItem);
       }
 
+      dm.ThemeControl(menu);
       menu.Show(Cursor.Position);
       SetStatusText(forRightClick
         ? $"Choose a right-click function for button {index + 1}"
