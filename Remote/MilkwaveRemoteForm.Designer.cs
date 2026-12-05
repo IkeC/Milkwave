@@ -1407,7 +1407,7 @@ namespace MilkwaveRemote
       btnTagsSave.Size = new Size(70, 51);
       btnTagsSave.TabIndex = 124;
       btnTagsSave.Text = "Save";
-      toolTip1.SetToolTip(btnTagsSave, "Save tags for running or selected preset (Ctrl+T)");
+      toolTip1.SetToolTip(btnTagsSave, "Save tags for running or selected preset");
       btnTagsSave.UseVisualStyleBackColor = true;
       btnTagsSave.Click += btnTagsSave_Click;
       // 

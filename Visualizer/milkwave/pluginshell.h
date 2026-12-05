@@ -72,6 +72,8 @@ class CPluginShell {
   int GetFrame();                // returns current frame # (starts at zero)
   float GetTime();               // returns current animation time (in seconds) (starts at zero) (updated once per frame)
   float GetFps();                // returns current estimate of framerate (frames per second)
+  bool SetTimeFactor(float factor);
+  bool SetAnimationTime(float time);
   HINSTANCE GetInstance();       // returns handle to the plugin DLL module; used for things like loading resources (dialogs, bitmaps, icons...) that are built into the plugin.
   wchar_t* GetPluginsDirPath();  // usually returns 'c:\\program files\\winamp\\plugins\\'
   wchar_t* GetConfigIniFile();   // usually returns 'c:\\program files\\winamp\\plugins\\something.ini' - filename is determined from identifiers in 'defines.h'
@@ -171,6 +173,7 @@ class CPluginShell {
   virtual void MyRenderFn(int redraw) = 0;
   virtual void MyRenderUI(int* upper_left_corner_y, int* upper_right_corner_y, int* lower_left_corner_y, int* lower_right_corner_y, int xL, int xR) = 0;
   virtual LRESULT MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lParam) = 0;
+  virtual void OnAnimationTimeChanged() {}
   virtual void OnAltK() {};  // doesn't *have* to be implemented
   virtual void SetAMDFlag() = 0;
 
@@ -215,6 +218,7 @@ class CPluginShell {
   // GENERAL PRIVATE STUFF
   int m_frame;                           // current frame #, starting at zero
   double m_time;                         // current animation time in seconds; starts at zero.
+  double m_timeOffset = 0.0;
   float m_fps;                           // current estimate of frames per second
   HINSTANCE m_hInstance;                 // handle to application instance
   wchar_t m_szPluginsDirPath[MAX_PATH];  // usually 'c:\\program files\\winamp\\plugins\\'

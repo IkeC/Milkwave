@@ -1171,10 +1171,13 @@ void CPlugin::MyRenderUI(
       swprintf(buf, L"  %6.2f %s", (float)(*m_pState->var_pf_monitor), wasabiApiLangString(IDS_PF_MONITOR));
       MyTextOut_Color(buf, MTO_UPPER_LEFT, color);
 
-      if (!m_bPresetLockedByUser && !m_bPresetLockedByCode) {
-        swprintf(buf, L"  %6.2f %s", (float)(GetTime() - m_fPresetStartTime), L"time");
-        MyTextOut_Color(buf, MTO_UPPER_LEFT, color);
+      const float presetElapsed = (float)(GetTime() - m_fPresetDisplayStartTime);
+      if (m_timeFactor == 1.0f) {
+        swprintf(buf, L"  %6.2f %s", presetElapsed, L"time");
+      } else {
+        swprintf(buf, L"  %6.2f time (x %.2f)", presetElapsed, m_timeFactor);
       }
+      MyTextOut_Color(buf, MTO_UPPER_LEFT, color);
 
       swprintf(buf, L"%s %6.2f %s", ((double)mysound.imm_rel[0] >= 1.3) ? L"+" : L" ", (float)(*m_pState->var_pf_bass), L"bass");
       MyTextOut_Color(buf, MTO_UPPER_LEFT, color);

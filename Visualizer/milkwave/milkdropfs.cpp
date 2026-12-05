@@ -855,6 +855,7 @@ void CPlugin::RenderFrame(int bRedraw) {
     if (GetFrame() == 0) {
       m_fStartTime = GetTime();
       m_fPresetStartTime = GetTime();
+      m_fPresetDisplayStartTime = GetTime();
     }
 
     if (m_fNextPresetTime < 0) {

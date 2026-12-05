@@ -3696,7 +3696,12 @@ namespace MilkwaveRemote {
       new CommandFunctionOption { Category = "Display", Name = "Rating Display", Shortcut = "F6", Command = "SEND=0x75" },
       new CommandFunctionOption { Category = "Display", Name = "Hard Cut Mode", Shortcut = "F11", Command = "SEND=0x7A" },
       new CommandFunctionOption { Category = "Display", Name = "Per-Frame Monitor", Shortcut = "N", Command = "SEND=0x4E" },
+      new CommandFunctionOption { Category = "Display", Name = "Reset Time", Command = "SET_TIME=0" },
       new CommandFunctionOption { Category = "Display", Name = "Save Screenshot", Shortcut = "Ctrl+X", Command = "CAPTURE" },
+      // Time
+      new CommandFunctionOption { Category = "Time", Name = "Slow Down Time", Shortcut = "Ctrl+T", Command = "TIME_SLOW_DOWN" },
+      new CommandFunctionOption { Category = "Time", Name = "Speed Up Time", Shortcut = "Ctrl+Shift+T", Command = "TIME_SPEED_UP" },
+      new CommandFunctionOption { Category = "Time", Name = "Normal Time Speed", Shortcut = "Ctrl+Alt+T", Command = "TIME_SPEED_RESET" },
       // Presets
       new CommandFunctionOption { Category = "Presets", Name = "Next Preset", Shortcut = "Space", Command = "SEND=0x20" },
       new CommandFunctionOption { Category = "Presets", Name = "Hard Cut to Next Preset", Shortcut = "H", Command = "SEND=0x48" },
@@ -3721,7 +3726,7 @@ namespace MilkwaveRemote {
       new CommandFunctionOption { Category = "Sprites & Messages", Name = "Sprite/Msg Mode", Shortcut = "K", Command = "SEND=0x4B" },
       new CommandFunctionOption { Category = "Sprites & Messages", Name = "Clear Sprite/Msg", Shortcut = "Delete", Command = "SEND=0x2E" },
       new CommandFunctionOption { Category = "Sprites & Messages", Name = "Clear all Sprites", Shortcut = "Ctrl+K", Command = "CLEARSPRITES" },
-      new CommandFunctionOption { Category = "Sprites & Messages", Name = "Clear Messages/Song Titles", Shortcut = "Ctrl+T", Command = "CLEARTEXTS" },
+      new CommandFunctionOption { Category = "Sprites & Messages", Name = "Clear Messages/Song Titles", Command = "CLEARTEXTS" },
       new CommandFunctionOption { Category = "Sprites & Messages", Name = "Reload Messages", Shortcut = "*", Command = "SEND=*" },
       new CommandFunctionOption { Category = "Sprites & Messages", Name = "Sprite Kill Mode", Shortcut = "Shift+K", Command = "SPRITE_KILL_MODE" },
       new CommandFunctionOption { Category = "Sprites & Messages", Name = "Clear Oldest Sprite", Shortcut = "Shift+Del", Command = "CLEAR_OLDEST_SPRITE" },
@@ -3929,7 +3934,13 @@ namespace MilkwaveRemote {
           }
         } else if (e.KeyCode == Keys.T) {
           e.SuppressKeyPress = true;
-          btnTagsSave_Click(null, null);
+          if ((Control.ModifierKeys & Keys.Alt) == Keys.Alt) {
+            ExecuteButtonCommand("TIME_SPEED_RESET", "Normal Time Speed");
+          } else if ((Control.ModifierKeys & Keys.Shift) == Keys.Shift) {
+            ExecuteButtonCommand("TIME_SPEED_UP", "Speed Up Time");
+          } else {
+            ExecuteButtonCommand("TIME_SLOW_DOWN", "Slow Down Time");
+          }
         } else if (e.KeyCode == Keys.X) {
           if (string.Equals(selectedTabName, "tabMessage")) {
             e.SuppressKeyPress = true;

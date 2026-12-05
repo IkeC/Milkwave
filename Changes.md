@@ -5,6 +5,7 @@
   - Fixed the album cover being pixelated when the render quality is below 100%
   - Taskbar thumbnail opacity buttons halve/double the window opacity instead of stepping by 5%
   - Desktop Mode (Ctrl+F9) can cover a specific monitor; Shift+F9 cycles all monitors, the primary monitor and each connected monitor
+  - Animation time can be slowed down or sped up (Ctrl+T / Ctrl+Shift+T, 0–4x) and reset to normal speed (Ctrl+Alt+T), without jumps in the running animation; `SET_TIME` sets the animation clock directly and the N-key monitor shows the speed factor
 
 * Remote
   - Startup UI Optimization
@@ -13,6 +14,8 @@
   - Fixed the "Control txtMidi1Label missing" status bar error when the MIDI tab (or any other tab hidden by ShowTab*) is hidden at startup
   - The taskbar icon no longer falls back to the generic application icon when Windows creates the taskbar button after the window (start with Windows, explorer.exe restart, changed display scaling)
   - Desktop Mode list shows "All Monitors" and every connected monitor, refreshed when a monitor is added or removed (falling back to the primary monitor)
+  - "Reset Time", "Slow Down Time", "Speed Up Time" and "Normal Time Speed" commands (Ctrl+T / Ctrl+Shift+T / Ctrl+Alt+T); Ctrl+T no longer saves tags
+  - Tab scroll arrows follow the dark theme instead of staying light
 
 * TODO
   - No Remote icon

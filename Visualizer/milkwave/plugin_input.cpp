@@ -1596,8 +1596,11 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
 
         case 'T':
           if (bCtrlHeldDown) {
-            // stop display of custom message or song title.
-            KillAllSupertexts();
+            if (GetKeyState(VK_MENU) & mask) {
+              ResetTimeFactor();
+            } else {
+              AdjustTimeFactor(bShiftHeldDown ? 0.1f : -0.1f);
+            }
             return 0;
           }
           break;
@@ -1920,9 +1923,12 @@ int CPlugin::HandleRegularKey(WPARAM wParam) {
         // case 'B':	m_pState->m_fWarpAnimSpeed *= 1.1f;		break;
 
       case 't':
-      case 'T':
-        CycleTransitionType();
+      case 'T': {
+        USHORT mask = 1 << (sizeof(SHORT) * 8 - 1);
+        bool reverse = (GetKeyState(VK_SHIFT) & mask) != 0;
+        CycleTransitionType(reverse);
         return 0;  // we processed (or absorbed) the key
+      }
       case 'o':
         m_pState->m_fWarpAmount /= 1.1f;
         SendPresetWaveInfoToMilkwaveRemote();

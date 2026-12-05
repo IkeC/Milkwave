@@ -32,7 +32,7 @@ CPU and GPU usage are displayed at the bottom right if enabled. Click the "Milkw
 
 Send a preset from the drop-down list to display in the Visualizer using "Send". The list will show the presets from _presets/Milkwave_ by default. You can fill the list using the buttons "Tags", "File" and "Dir".
 
-**Transition** selects the blend pattern used for preset changes. **Random** lets the Visualizer choose a pattern; the fixed entries correspond to `Mixtype` 0-20 in _settings.ini_. Pressing T in the Visualizer cycles through the same list, shows a notification, and updates the Remote.
+**Transition** selects the blend pattern used for preset changes. **Random** lets the Visualizer choose a pattern; the fixed entries correspond to `Mixtype` 0-20 in _settings.ini_. Pressing T in the Visualizer cycles through the same list forward, Shift+T backward, shows a notification, and updates the Remote.
 
 The currently playing Visualizer preset is displayed after the "Running" label. After "Tags" you can supply your own set of tags describing the current preset, separated by comma. If "Running" is checked, the tags are loaded (and saved to) the currently running preset, if it is unchecked the preset from the drop-down list in the first line is used. Click "Save" to save the tag information to tags-remote.json.
 
@@ -122,7 +122,7 @@ The wire protocol itself - framing, the `AUTH` handshake, every command and the 
 
 ## Tab "Settings"
 
-Change the internal "Time", "FPS" and "Frame" values that the Visualizer sends to the preset. This may speed up, slow down or otherwise change the behaviour of the preset, depending on how the preset is built and how (or if) it uses any of these variables.
+Change the internal "Time", "FPS" and "Frame" values that the Visualizer sends to the preset. This may speed up, slow down or otherwise change the behaviour of the preset, depending on how the preset is built and how (or if) it uses any of these variables. In the Visualizer, Ctrl+T slows down and Shift+Ctrl+T speeds up the Time factor in steps of 0.1 (from 0 to 4), and Ctrl+Alt+T returns it to normal speed; the current factor is shown as a notification and in the N-key per-frame monitor.
 
 The "Intensity", "Shift" and "Version" values can be read by presets that support the Milkwave specific vis_intensity, vis_shift and vis_version variables (see below). As above, you can change these values live while a preset is running.
 

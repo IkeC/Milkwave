@@ -10,6 +10,7 @@
 #include "shell_defines.h"
 #include "wasabi.h"
 #include <strsafe.h>
+#include <cmath>
 
 void CPlugin::ReadCustomMessages() {
   int n;
@@ -727,9 +728,24 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
     g_plugin.KillAllSprites();
   } else if (wcsncmp(sMessage, L"CLEARTEXTS", 10) == 0) {
     g_plugin.KillAllSupertexts();
+  } else if (wcsncmp(sMessage, L"SET_TIME=", 9) == 0) {
+    const wchar_t* value = sMessage + 9;
+    wchar_t* end = nullptr;
+    float time = wcstof(value, &end);
+    if (end == value || *end != L'\0' || !g_plugin.SetAnimationTime(time))
+      g_plugin.AddError(L"SET_TIME must be a number from 0 to less than 250000", 2.0f, ERR_NOTIFY, false);
   } else if (wcsncmp(sMessage, L"VAR_TIME=", 9) == 0) {
-    std::wstring message(sMessage + 9);
-    g_plugin.m_timeFactor = std::stof(message);
+    const wchar_t* value = sMessage + 9;
+    wchar_t* end = nullptr;
+    float factor = wcstof(value, &end);
+    if (end == value || *end != L'\0' || !g_plugin.SetTimeFactor(factor))
+      g_plugin.AddError(L"VAR_TIME must be a finite number", 2.0f, ERR_NOTIFY, false);
+  } else if (wcsncmp(sMessage, L"TIME_SPEED_UP", 13) == 0) {
+    g_plugin.AdjustTimeFactor(0.1f);
+  } else if (wcsncmp(sMessage, L"TIME_SLOW_DOWN", 14) == 0) {
+    g_plugin.AdjustTimeFactor(-0.1f);
+  } else if (wcsncmp(sMessage, L"TIME_SPEED_RESET", 16) == 0) {
+    g_plugin.ResetTimeFactor();
   } else if (wcsncmp(sMessage, L"VAR_FRAME=", 10) == 0) {
     std::wstring message(sMessage + 10);
     g_plugin.m_frameFactor = std::stof(message);

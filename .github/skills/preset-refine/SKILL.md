@@ -123,8 +123,27 @@ Edit the tracked copy, then copy it over the live one; both must end up byte-ide
   `uv` tilt `0.5`, camera yaw `0.7 .. 1.3`, pitch `0.45 .. 0.75`. To fix an existing preset raise
   its constants by about `1.7x` (keep the `saturate(mouse.z)` gate and the no-re-normalize rule),
   then re-run the mouse gate (`released` must still equal `baseline`).
+- **"it should move/change on its own, within a mouse range"** — feed the shader a *virtual* pointer
+  driven by `time` and fall back to the real one while the button is held. A sine amplitude of `a`
+  covers the normalized box `0.5±a`, so `a = 0.4` spans exactly `0.3 .. 0.7`:
+  ```hlsl
+  float2 drift = float2(0.4*sin(time*0.141), 0.4*sin(time*0.087 + 1.7));
+  float2 mp = (mouse.z > 0.0) ? mouse.xy*2.0 - 1.0 : drift;             // m-space, ±1
+  ```
+  The frequencies are in *shader* time, and Milkwave's clock runs faster than the wall clock (the
+  debug HUD shows the factor — 3.01x in the session that tuned this), so `0.141/0.087` is a
+  shader-time period of ~45 s / ~72 s and ~15 s / ~24 s on screen. `0.047/0.029` was judged too
+  slow, `0.141/0.087` right; treat `0.05 .. 0.15` as the usable band and expect the user to ask for
+  "n x faster" rather than for absolute numbers. Keep the debug-only parts (grid, pointer overlay)
+  behind `mouse.z > 0.0`. The frozen-clock mouse gate still applies unchanged: with `VAR_TIME=0`
+  the drift is constant, so `released` == `baseline`.
 - **"still reacts at version 3"** — a second audio block without the `> 2` branch, or an audio
   term used outside the guard.
+- **Know which line family you are widening.** In `Eye of Phi`-style shaders the picture has two:
+  `gm()` draws the raster/straight lines (the "laser" beams from the centre) and its 4th argument is
+  an *exponent* — `(1.0-pow(abs(s), w))`, so a **larger** `w` thickens and brightens them; `ds()`
+  draws the spirals and takes a real width in uv/pixel units (`px*2.0` is 2 px). Multiplying the
+  `ds()` width, as a first attempt here did, thickens the swirls and not the beams the user meant.
 
 ## Guardrails
 

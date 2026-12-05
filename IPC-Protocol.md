@@ -112,7 +112,7 @@ MDropDX12 understands a larger signal table (extra display signals plus `NEXT_PR
 
 `SEND=0x20` (Space) moves to the next (or a random) preset, `SEND=0x52` (R) switches between random and sequential order, `SEND=~` toggles the preset lock - exactly what pressing those keys does.
 
-`MIXTYPE` values match `[Settings] Mixtype`: `-1` = Random, `0` = Uniform Fade, `1` = Directional Wipe, `2` = Plasma, `3` = Radial, `4` = Clock, `5` = Spiral, `6` = Rhombus, `7` = Nuclear Clock, `8` = Square/Diamond, `9` = Checkerboard, `10` = Curtain, `11` = Bubbles, `12` = Kaleidoscope, `13` = Moebius Strip, `14` = Stars, `15` = Disco Floor, `16` = Fire, `17` = Drain Swirl, `18` = Julia Set, `19` = Vertical Wipe, `20` = Horizontal Wipe. Pressing T in the Visualizer cycles the same values.
+`MIXTYPE` values match `[Settings] Mixtype`: `-1` = Random, `0` = Uniform Fade, `1` = Directional Wipe, `2` = Plasma, `3` = Radial, `4` = Clock, `5` = Spiral, `6` = Rhombus, `7` = Nuclear Clock, `8` = Square/Diamond, `9` = Checkerboard, `10` = Curtain, `11` = Bubbles, `12` = Kaleidoscope, `13` = Moebius Strip, `14` = Stars, `15` = Disco Floor, `16` = Fire, `17` = Drain Swirl, `18` = Julia Set, `19` = Vertical Wipe, `20` = Horizontal Wipe. T cycles forward and Shift+T cycles backward.
 
 ### Messages and sprites
 
@@ -164,7 +164,10 @@ MDropDX12 understands a larger signal table (extra display signals plus `NEXT_PR
 | `COL_HUE=<float>`, `COL_SATURATION=<float>`, `COL_BRIGHTNESS=<float>` | Color shift applied to the output |
 | `HUE_AUTO=<0\|1>`, `HUE_AUTO_SECONDS=<seconds>` | Automatic hue cycling and its period |
 | `HUE_SHIFT_UP`, `HUE_SHIFT_DOWN` | Nudge the hue by 0.02 (Ctrl+H / Shift+Ctrl+H) |
-| `VAR_TIME=<float>`, `VAR_FRAME=<float>`, `VAR_FPS=<float>` | Time, frame and FPS factors handed to the preset |
+| `SET_TIME=<seconds>` | Set the unscaled animation clock to a finite value from 0 to less than 250000 seconds; it continues advancing, and `VAR_TIME` still scales it. `SET_TIME=0` resets it |
+| `VAR_TIME=<float>`, `VAR_FRAME=<float>`, `VAR_FPS=<float>` | Time, frame and FPS factors handed to the preset. Changing `VAR_TIME` preserves the current effective time and changes its subsequent rate |
+| `TIME_SLOW_DOWN`, `TIME_SPEED_UP` | Decrease or increase `VAR_TIME` by 0.1, clamped to 0–4 (Ctrl+T / Ctrl+Shift+T) |
+| `TIME_SPEED_RESET` | Set `VAR_TIME` to 1 (Ctrl+Alt+T) |
 | `VAR_INTENSITY=<float>`, `VAR_SHIFT=<float>`, `VAR_VERSION=<float>` | The Milkwave preset variables |
 | `CYCLE_VERSION` | Cycle `vis_version` 1 → 2 → 3 (Ctrl+V) |
 | `VAR_QUALITY=<0.01-1>`, `VAR_AUTO=<0\|1>` | Render quality factor, or automatic quality |

@@ -10,6 +10,34 @@
 #include "shell_defines.h"
 #include "wasabi.h"
 
+void CPlugin::OnAnimationTimeChanged() {
+  m_fStartTime = 0.0f;
+  m_fPresetStartTime = 0.0f;
+  m_fPresetDisplayStartTime = 0.0f;
+  m_fNextPresetTime = -1.0f;
+  if (m_pState)
+    m_pState->m_fPresetStartTime = 0.0f;
+  if (m_pOldState)
+    m_pOldState->m_fPresetStartTime = 0.0f;
+  if (m_pNewState)
+    m_pNewState->m_fPresetStartTime = 0.0f;
+}
+
+void CPlugin::AdjustTimeFactor(float delta) {
+  const float current = clamp(m_timeFactor, 0.0f, 4.0f);
+  const float next = clamp(current + delta, 0.0f, 4.0f);
+  SetTimeFactor(next);
+
+  wchar_t message[64];
+  swprintf_s(message, L"Time speed: %.1fx", next);
+  AddNotification(message);
+}
+
+void CPlugin::ResetTimeFactor() {
+  SetTimeFactor(1.0f);
+  AddNotification(L"Time speed: 1.0x");
+}
+
 void CPlugin::MyRenderFn(int redraw) {
   EnterCriticalSection(&g_cs);
 

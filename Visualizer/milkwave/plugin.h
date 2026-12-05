@@ -573,6 +573,9 @@ class CPlugin : public CPluginShell {
   float m_fAnimTime;
   float m_fStartTime;
   float m_fPresetStartTime;
+  // Baseline for the N-key monitor's elapsed time. Unlike m_fPresetStartTime it is
+  // not re-armed by the lock/menu freeze, so the display keeps counting there.
+  float m_fPresetDisplayStartTime;
   float m_fNextPresetTime;
   float m_fSnapPoint;
   CState* m_pState;     // points to current CState
@@ -1034,7 +1037,9 @@ class CPlugin : public CPluginShell {
   void SendPresetWaveInfoToMilkwaveRemote();
   void SendSettingsInfoToMilkwaveRemote();
   void SetTransitionType(int mixType, bool notifyRemote);
-  void CycleTransitionType();
+  void CycleTransitionType(bool reverse = false);
+  void AdjustTimeFactor(float delta);
+  void ResetTimeFactor();
   void SetWaveParamsFromMessage(std::wstring& message);
   void ApplyVisVersion(float version, bool notifyRemote);
   void CycleVisVersion();
@@ -1116,6 +1121,7 @@ class CPlugin : public CPluginShell {
   virtual void CleanUpMyDX9Stuff(int final_cleanup);
   virtual void MyRenderFn(int redraw);
   virtual void MyRenderUI(int* upper_left_corner_y, int* upper_right_corner_y, int* lower_left_corner_y, int* lower_right_corner_y, int xL, int xR);
+  virtual void OnAnimationTimeChanged() override;
   void ToggleAlwaysOnTop(HWND hwnd);
   void SetOpacity(HWND hwnd);
   // Applies an opacity to the window, adding or removing the layered style as needed so

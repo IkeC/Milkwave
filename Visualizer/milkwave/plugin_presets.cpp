@@ -922,6 +922,7 @@ void CPlugin::LoadPresetTick() {
     }
 
     m_fPresetStartTime = GetTime();
+    m_fPresetDisplayStartTime = GetTime();
     m_fNextPresetTime = -1.0f;  // flags UpdateTime() to recompute this
 
     // release stuff from m_OldShaders, then move m_shaders to m_OldShaders, then load the new shaders.

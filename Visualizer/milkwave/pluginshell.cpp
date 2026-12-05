@@ -139,6 +139,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "shell_defines.h"
 #include "resource.h"
 #include "wasabi.h"
+#include <cmath>
 #include <multimon.h>
 #include "AutoCharFn.h"
 #include <mmsystem.h>
@@ -301,7 +302,24 @@ int CPluginShell::GetFrame() {
   return m_frame;
 };
 float CPluginShell::GetTime() {
-  return (float)(m_time * m_timeFactor);
+  return (float)(m_time * m_timeFactor + m_timeOffset);
+};
+bool CPluginShell::SetTimeFactor(float factor) {
+  if (!std::isfinite(factor))
+    return false;
+
+  const double currentTime = m_time * m_timeFactor + m_timeOffset;
+  m_timeFactor = factor;
+  m_timeOffset = currentTime - m_time * factor;
+  return true;
+};
+bool CPluginShell::SetAnimationTime(float time) {
+  if (!std::isfinite(time) || time < 0.0f || time >= 250000.0f)
+    return false;
+  m_time = time;
+  m_timeOffset = 0.0;
+  OnAnimationTimeChanged();
+  return true;
 };
 float CPluginShell::GetFps() {
   return m_fps * m_fpsFactor;
@@ -1183,6 +1201,7 @@ int CPluginShell::PluginPreInitialize(HWND hWinampWnd, HINSTANCE hWinampInstance
   // m_screenmode: set at end (derived setting)
   m_frame = 0;
   m_time = 0;
+  m_timeOffset = 0.0;
   m_fps = 60;
   m_hInstance = hWinampInstance;
   m_lpDX = NULL;
@@ -1979,6 +1998,7 @@ void CPluginShell::DoTime() {
   if (m_frame == 0) {
     m_fps = 60;
     m_time = 0;
+    m_timeOffset = 0.0;
     m_time_hist_pos = 0;
   }
 
@@ -2009,11 +2029,15 @@ void CPluginShell::DoTime() {
   int slots_to_look_back = (m_high_perf_timer_freq.QuadPart == 0) ? TIME_HIST_SLOTS : TIME_HIST_SLOTS / 2;
 
   m_time += 1.0f / m_fps;
-  if (m_time >= 250000)
+  bool animationTimeReset = false;
+  if (m_time >= 250000) {
     m_time = 0;  // Reset the time variable after 250000 seconds.
+    m_timeOffset = 0.0;
+    animationTimeReset = true;
+  }
 
-  if ((GetAsyncKeyState(VK_CONTROL) & 0x8000) && (GetAsyncKeyState('T') & 0x8000))
-    m_time = 0;
+  if (animationTimeReset)
+    OnAnimationTimeChanged();
 
   // timekeeping goals:
   //    1. keep 'm_time' increasing SMOOTHLY: (smooth animation depends on it)

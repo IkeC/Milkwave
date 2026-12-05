@@ -71,10 +71,80 @@ repeat across shaders; work this list top to bottom before debugging logic.
   coordinate, not the height in pixels: `float k = 5./iResolution.y;` became `5./uv.y`
   (`Golden Electric Spiral`) and made the edge width depend on the pixel position. Restore
   `texsize.y`.
+- A macro such as `#define R iResolution.xy` can be rewritten to `uv_conv.xy`, which is not a
+  resolution vector and may be undeclared (`Eye of Phi`, `7stfzB`). Use `texsize.xy` for pixel
+  dimensions. Shadertoy `iMouse.xy` is in pixels, but Milkwave `mouse.xy` is normalized to 0..1:
+  adapt it with `mouse.xy * 2 - 1`, and clamp the resulting coordinates before negative-power
+  expressions so pointer positions at the screen edges cannot produce infinities.
+- Restoring `texsize.xy` is only half the fix: the coordinate *expression* itself is usually
+  mangled too. See the next section.
 - `cosh` / `sinh` / `tanh` are built into the ps_3_0 compiler — no hand-written `(exp(x)+exp(-x))/2`
   needed.
 - Corner-case GLSL that needs manual rewriting: struct constructors, array literals, multiple
   returns, ternary side effects, and overloads that still reference `gl_FragCoord`.
+
+## Coordinate contract: Shadertoy `XY` → engine `uv`
+
+Engine facts (`plugin_dx9.cpp`, `milkdropfs.cpp`), worth re-reading before rewriting any coordinate
+line:
+
+- The comp shader receives `uv` (`_uv.xy`) in `[0,1]` across the canvas. The comp mesh positions
+  vertices with the same squished value it uses as the texture coordinate, so the squish cancels and
+  `uv` is linear in screen space. `v` runs **downwards**; `gl_FragCoord.y` runs upwards.
+- `texsize.xy` (`_c7`) is the canvas size in **pixels** — `m_nTexSizeX/Y`, which in the default
+  auto-exact mode are exactly the window dimensions — and `texsize.zw` is `1/size`.
+- `aspect.xy` (`_c0`) normalizes to **width** (`(1, H/W)` on a wide window). Shadertoy normalizes to
+  **height**. Copying a Shadertoy formula with `aspect` is therefore wrong by `W/H`, and it silently
+  drops the source's own scale constant as well.
+
+So `uv = (XY-0.5*R+o)/R.y*SCALE*z;` becomes:
+
+```hlsl
+shader_body {
+  float2 XY  = uv;
+  float2 size = texsize.xy;      // canvas size in pixels, once
+  float2 XYp = XY*size;          // engine uv -> pixels
+  ...
+    float2 uvc = (XYp-0.5*size+o)/size.y*SCALE*z;   // apply cartesian, scale and zoom
+    uvc.y = -uvc.y;                                 // DX v down, gl_FragCoord.y up
+```
+
+- **Keep the source's scale constant.** `Eye of Phi` lost `SCALE 8.0` and rendered ~6x zoomed in;
+  the symptoms were rings filling the frame where the original shows a small eye, and lines that
+  were far too thick — `w` and `fwidth()` both live in those units, so one missing factor distorts
+  detail and line weight together.
+- `uv` is a macro (`#define uv _uv.xy`), so a local `float2 uv` cannot be declared; transcribe into
+  another name (`uvc`) and use it for `fwidth()`, the helper calls and any later `frac()`.
+- Verify the scale by measurement, not by impression: a fixed radial feature (the metallic circle at
+  `r=1` in `Eye of Phi`) must sit `H/(2*SCALE)` px from the centre — 24 px in a 381 px-high view.
+- Different window aspect ratios legitimately show a different horizontal extent, because the
+  mapping normalizes by height; compare vertical feature sizes, not the whole frame.
+
+## Integer maths: `uint` and bitwise operators are not supported
+
+The ps_3_0 legacy compiler has no unsigned type and no bit operations. Both fail with
+`X3535: Bitwise operations not supported on legacy targets`, and a `uint` declaration is reported
+as a bare `X3000: syntax error: unexpected token '<name>'` — which reads like a name collision and
+sends you hunting for the wrong thing. Prove it with a two-line probe before rewriting anything:
+
+```hlsl
+static uint gState = 4056649889u;            // X3000 at 'gState'
+int HashA(int s) { return s ^ 1103; }        // X3535 at '^'
+int HashB(int s) { return s * -482543309; }  // compiles: int, *, / and % are fine
+```
+
+`int` itself works, so a shader that packs IDs or colours into an integer can be ported by
+replacing the bit tricks with arithmetic (`|` and `<<` → `+`/`*`, `& 0xff` → `% 256`, `>> 24` →
+`/ 16777216`), but treat that as a rewrite: check the number of sites first
+(`uint`, `<<`, `>>`, `&`, `|`, `^`) and remember that `/`/`%` on negative `int` values truncate
+toward zero instead of wrapping like a shift. `int` constants must stay inside `±2^31`
+(`4056649889u` → `-238317407`), and GLSL array constructors such as
+`const uint niceColors[4] = uint[](a, b, c, d);` are not HLSL at all (`{ a, b, c, d }`).
+
+Shipped examples that hit this and were skipped: `Orbital Megastructure` (`WlKXzm`) and its TAA
+fork (`X33BRn`) — the RNG *and* the material-ID bit packing (`SetMatRGB`, `matmin/matmax(inout
+uint)`) are built on it. Check this before screening a shader for size, or you will fix a dozen
+syntax errors and still throw the result away.
 
 ## Tone map: bright cores turning black
 
@@ -205,6 +275,49 @@ averages all three channels, so decode the image before trusting a "mean 85" rep
 - `[loop]` attributes are rejected by the legacy compiler.
 - Texture sampling inside loops is both a compile risk and a runtime cost; replace with procedural
   noise.
+
+### Failed conversion: `mslfR2` (“More cubes for the cube lovers”)
+
+mrange's CC0 shader is 950 source lines and a single Image pass, but its raymarching, normals,
+reflection/bounce path, and FFT-driven road synthesis make source length alone a poor compile-cost
+predictor. Conversion exposed several fixable issues before reaching the actual time limit:
+
+- The scalar splat `float2(x)` needed `float2(x, x)`, and matrix products/rotations needed explicit
+  HLSL `mul()` or component-wise rotation rewrites.
+- `iResolution` was incorrectly mapped to `uv`; this shader needs pixel dimensions, so use
+  `texsize.xy`. The global identity matrix also needed nine explicit scalar elements, and
+  `inversesqrt()` needed HLSL `rsqrt()`.
+- The converter's suffix rename changed `mtime` to `mtime_conv` at its declaration but missed one
+  use; keep the declaration and references consistent.
+
+After those fixes the engine-path compile (`flags=0x10000`) exceeded 60 seconds. One permitted
+anti-unroll attempt on the 30- and 70-step raymarch loops also exceeded 60 seconds. Stop and skip
+at that point; do not extend the timeout or deploy the candidate. This is a useful counterexample
+to line-count screening: a sub-1500-line, single-pass shader can still be over budget because the
+legacy compiler expands costly raymarch/normal/reflection paths.
+
+### Failed conversion: `ftGfDK` ("Saturday cubism experiment")
+
+This 276-line CC0 single-pass shader has an 80-step raymarch, a 20-step shadow march, reflection,
+and repeated distance-field normals. After correcting a scalar vector splat, matrix multiplication,
+and early returns inside the loops, the engine-path compile exceeded 60 seconds. Reducing the
+march bounds to 48 and 12 still exceeded the limit, so stop and skip it; do not deploy the candidate.
+An audio-driven sun-glow gain was included in the unverified draft but was not shipped.
+
+### Compile optimization and verification: bitless, “Cyberspace data warehouse” (`NlK3Wt`)
+
+The 155-line single-pass shader's unreactive 23,544-byte candidate compiled in 52.4 s. The first
+audio/mouse candidate compiled in 59.6 s (24,220 bytes). Simplifying version dispatch and
+approximating the small-angle mouse rotation reduced that to 55.4 s (24,380 bytes). Hoisting
+per-tile face lightness and hole diameter out of the four `pixel()` calls reduced the final
+tracked preset to 49.1 s (24,404 bytes). The initial 60-second checks timed out; a one-off,
+user-authorized longer diagnostic run established the actual compile time. This does not change
+the default compile budget.
+
+The final render had luminance standard deviation 51.4 and changed between animated captures.
+Injected bass spreads were 12.15 / 17.21 / 22.07 (RGB) for version 1 and 13.58 / 19.22 / 24.71
+for version 2; version 3 produced the same MD5 for both settings. Right-button mouse positions
+produced different frames, and releasing restored the exact baseline.
 
 ## Tooling pitfalls
 

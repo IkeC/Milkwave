@@ -62,10 +62,12 @@ void CPlugin::SetTransitionType(int mixType, bool notifyRemote) {
     SendSettingsInfoToMilkwaveRemote();
 }
 
-void CPlugin::CycleTransitionType() {
-  int next = m_nMixType + 1;
+void CPlugin::CycleTransitionType(bool reverse) {
+  int next = m_nMixType + (reverse ? -1 : 1);
   if (next >= GetTransitionTypeCount())
     next = -1;
+  else if (next < -1)
+    next = GetTransitionTypeCount() - 1;
   SetTransitionType(next, true);
 }
 

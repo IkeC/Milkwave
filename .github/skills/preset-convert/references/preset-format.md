@@ -77,6 +77,26 @@ Notes on capture analysis: mean RGB in the tens and/or a recognizable ASCII patt
 plausible frame; nearly uniform `(2,2,2)` or all-dark is degenerate. The top ASCII rows can
 contain leftover UI text (preset name) — ignore them.
 
+## Verified conversion example
+
+- **Success — mrange, `t3GfDd` (“Another day, another glowmarcher”, CC0):** a 42-line,
+  single-pass shader compiled with engine flags `0x10000` to 4,156 bytes and rendered with
+  luminance standard deviation 41.3. Its injected-band gates confirmed v1/v2 respond and v3 is
+  static. A later refinement measured bass-driven side-tunnel G/B spreads of 9.77/1.12 (v1)
+  and 10.99/1.26 (v2); v3 produced the same MD5 for both band settings. Right-button mouse
+  checks also confirmed pointer-dependent held frames and exact baseline restoration on release.
+- **Caution — ChunderFPV, `7stfzB` (“Eye of Phi”, Shadertoy default CC BY-NC-SA 3.0):** the 94-line
+  Image + Common shader passed every gate on the first try — compiled, luminance standard deviation
+  68.2, v1/v2 bass spreads around 17/19 (R), 18/19 (G), 18/21 (B), v3 identical across band settings,
+  right-button frames moving and restoring exactly — and still did **not** look like the source: the
+  coordinate setup had dropped `SCALE 8.0` and the `/R.y` normalization, so the picture was ~6x
+  zoomed in. Gates prove the plumbing, not the picture; always screenshot the Shadertoy canvas
+  (pause the player first, then `screenshotPage` on `#demogl`) and compare structure and feature
+  size against a capture of the preset. After the coordinate fix and the amplitude retune its gates
+  read 6,248 bytes, v1 spreads 36.9/34.3/40.2 and v2 39.0/36.1/42.4 (R/G/B), v3 byte-identical. See
+  the coordinate contract in [hlsl-pitfalls.md](hlsl-pitfalls.md). Clamp `iMouse`-derived coordinates
+  before its negative powers to avoid infinities at screen edges.
+
 ## Iterating against the running app
 
 - Named pipe: `\\.\pipe\Milkwave_<pid>`, UTF-16LE plus terminating NUL, one `Write` per message.

@@ -249,6 +249,7 @@ void CPlugin::MyPreInitialize() {
   m_bPresetLockedByCode = false;
   m_fStartTime = 0.0f;
   m_fPresetStartTime = 0.0f;
+  m_fPresetDisplayStartTime = 0.0f;
   m_fNextPresetTime = -1.0f;  // negative value means no time set (...it will be auto-set on first call to UpdateTime)
   m_nLoadingPreset = 0;
   m_hPresetCompileThread = NULL;
