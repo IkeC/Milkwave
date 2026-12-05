@@ -4363,6 +4363,17 @@ void CPlugin::DrawUserSprites(eSpritePass nPass)  // from system memory, to back
   // DrawDeferredCoverSprites); they must not advance the sprite code again.
   const bool bCoverPass = (nPass != SPRITE_PASS_PRESET);
 
+  const float animationTime = GetTime();
+  if (!m_bSpriteMotionTimeInitialized) {
+    m_spriteMotionLastAnimationTime = animationTime;
+    m_bSpriteMotionTimeInitialized = true;
+  } else {
+    const float elapsed = animationTime - m_spriteMotionLastAnimationTime;
+    if (elapsed > 0.0f)
+      m_spriteMotionTime += elapsed;
+    m_spriteMotionLastAnimationTime = animationTime;
+  }
+
   lpDevice->SetTexture(0, NULL);
   lpDevice->SetVertexShader(NULL);
   lpDevice->SetFVF(SPRITEVERTEX_FORMAT);
@@ -4415,14 +4426,16 @@ lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTFP_LINEAR );
       *(m_texmgr.m_tex[iSlot].var_time) = (double)(GetTime() - m_texmgr.m_tex[iSlot].fStartTime);
       *(m_texmgr.m_tex[iSlot].var_frame) = (double)(GetFrame() - m_texmgr.m_tex[iSlot].nStartFrame);
       *(m_texmgr.m_tex[iSlot].var_fps) = (double)GetFps();
+      *(m_texmgr.m_tex[iSlot].var_motion_time) = m_spriteMotionTime;
       *(m_texmgr.m_tex[iSlot].var_progress) = (double)m_pState->m_fBlendProgress;
       m_texmgr.m_fAspect = (GetHeight() > 0) ? (float)GetWidth() / (float)GetHeight() : 1.7778f;
       // Desktop Mode stretches the window over the whole screen, so the taskbar covers the bottom
-      // edge; sprite code uses "taskbar" to keep e.g. the cover thumbnail above it (like the texts).
+      // edge; sprite code uses "taskbar" to keep covers above it or fit fullscreen covers above it.
       m_texmgr.m_fTaskbar = GetDesktopModeBottomInset();
       *(m_texmgr.m_tex[iSlot].var_title_dur) = (double)m_texmgr.m_fTitleDur;
       *(m_texmgr.m_tex[iSlot].var_aspect) = (double)m_texmgr.m_fAspect;
       *(m_texmgr.m_tex[iSlot].var_cover_style) = (double)m_texmgr.m_fCoverStyle;
+      *(m_texmgr.m_tex[iSlot].var_cover_always) = (double)m_texmgr.m_fCoverAlways;
       *(m_texmgr.m_tex[iSlot].var_taskbar) = (double)m_texmgr.m_fTaskbar;
       // the drawing code below squashes the sprite to the image's own aspect ratio, so let the
       // sprite code know it too (a 16:9 video thumbnail is not square like album art)

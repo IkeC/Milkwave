@@ -1075,11 +1075,33 @@ int CPlugin::AllocateMyDX9Stuff() {
       m_pState->m_fBlendProgress = m_fMilk2FrozenProgress;
       LoadShaders(&m_OldShaders, m_pOldState, false, false);
 
-      // Re-launch milk2 sprites: CleanUpMyDX9Stuff() calls m_texmgr.Finish()
-      // which destroys all sprite textures. Re-create them now.
-      if (m_nMilk2SpriteCount > 0)
-        LaunchMilk2Sprites();
     }
+  }
+
+  for (int slot = 0; slot < NUM_TEX; slot++) {
+    if (!m_bSpriteRestoreSlots[slot])
+      continue;
+
+    const int spriteNumber = m_nSpriteRestoreIds[slot];
+    const float startTime = m_fSpriteRestoreStartTimes[slot];
+    const int startFrame = m_nSpriteRestoreStartFrames[slot];
+    m_bSpriteRestoreSlots[slot] = false;
+    if (LaunchSprite(spriteNumber, slot) && m_texmgr.m_tex[slot].pSurface) {
+      m_texmgr.m_tex[slot].fStartTime = startTime;
+      m_texmgr.m_tex[slot].nStartFrame = startFrame;
+    }
+  }
+
+  if (m_bMilk2SpritesNeedRestore) {
+    LaunchMilk2Sprites(m_bMilk2SpriteRestoreSlots);
+    m_bMilk2SpritesNeedRestore = false;
+    ZeroMemory(m_bMilk2SpriteRestoreSlots, sizeof(m_bMilk2SpriteRestoreSlots));
+  }
+
+  if (m_bCoverSpriteNeedsRestore) {
+    m_bCoverSpriteNeedsRestore = false;
+    if (m_DisplayCover && m_DisplayCoverAlways)
+      LaunchSprite(0, -1);
   }
 
   return true;
@@ -1535,6 +1557,36 @@ void CPlugin::CleanUpMyDX9Stuff(int final_cleanup) {
     m_gdi_title_font_doublesize = NULL;
   }
 
+  // Device resize destroys sprite textures; remember the active sprites that need reloading.
+  m_bCoverSpriteNeedsRestore = false;
+  for (int slot = 0; slot < NUM_TEX; slot++) {
+    m_bSpriteRestoreSlots[slot] = false;
+    if (final_cleanup || !m_texmgr.m_tex[slot].pSurface)
+      continue;
+
+    if (IsCoverSpriteSlot(slot)) {
+      if (m_DisplayCover && m_DisplayCoverAlways)
+        m_bCoverSpriteNeedsRestore = true;
+    } else if (m_texmgr.m_tex[slot].nUserData >= 0) {
+      m_bSpriteRestoreSlots[slot] = true;
+      m_nSpriteRestoreIds[slot] = m_texmgr.m_tex[slot].nUserData;
+      m_fSpriteRestoreStartTimes[slot] = m_texmgr.m_tex[slot].fStartTime;
+      m_nSpriteRestoreStartFrames[slot] = m_texmgr.m_tex[slot].nStartFrame;
+    }
+  }
+
+  m_bMilk2SpritesNeedRestore = false;
+  for (int i = 0; i < MAX_MILK2_SPRITES; i++) {
+    const int slot = m_nMilk2SpriteSlots[i];
+    m_bMilk2SpriteRestoreSlots[i] =
+        !final_cleanup && slot >= 0 && slot < NUM_TEX && m_texmgr.m_tex[slot].pSurface &&
+        m_texmgr.m_tex[slot].nUserData == -1;
+    m_bMilk2SpritesNeedRestore = m_bMilk2SpritesNeedRestore || m_bMilk2SpriteRestoreSlots[i];
+    m_nMilk2SpriteSlots[i] = -1;
+  }
+  if (final_cleanup)
+    ZeroMemory(m_bMilk2SpriteRestoreSlots, sizeof(m_bMilk2SpriteRestoreSlots));
+
   m_texmgr.Finish();
 
   if (m_verts != NULL) {
@@ -1562,6 +1614,10 @@ void CPlugin::CleanUpMyDX9Stuff(int final_cleanup) {
     m_indices_strip = NULL;
   }
 
+  if (!final_cleanup && m_bShowSongInfo) {
+    // ClearErrors removes the pinned rows; repopulate them from current media metadata after reset.
+    ::milkwave.doPollExplicit = true;
+  }
   ClearErrors();
 }
 

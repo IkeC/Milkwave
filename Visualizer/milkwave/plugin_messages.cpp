@@ -305,6 +305,117 @@ LPCWSTR ConvertToLPCWSTR(const std::wstring& wstr) {
   return wstr.c_str();
 }
 
+// Display mode indices match the Remote dropdowns: Always, Song Change, Off.
+void CPlugin::SetSongDisplayMode(int mode) {
+  if (mode < 0 || mode > 2) {
+    AddNotification(L"Invalid song display mode. Use 0, 1, or 2.");
+    return;
+  }
+
+  const bool showSongInfo = mode == 0;
+  const bool pollSongInfo = mode != 2;
+  if (m_bShowSongInfo == showSongInfo && m_SongInfoPollingEnabled == pollSongInfo)
+    return;
+
+  m_bShowSongInfo = showSongInfo;
+  m_SongInfoPollingEnabled = pollSongInfo;
+  ::milkwave.doPoll = pollSongInfo;
+  WritePrivateProfileIntW(m_bShowSongInfo, L"ShowSongInfo", GetConfigIniFile(), L"Milkwave");
+  WritePrivateProfileIntW(m_SongInfoPollingEnabled, L"SongInfoPollingEnabled", GetConfigIniFile(), L"Milkwave");
+
+  if (showSongInfo) {
+    ::milkwave.doPollExplicit = true;
+    AddNotification(L"Song info: always visible");
+  } else {
+    ::milkwave.doPollExplicit = false;
+    ClearErrors(ERR_MSG_BOTTOM_EXTRA_1);
+    ClearErrors(ERR_MSG_BOTTOM_EXTRA_2);
+    ClearErrors(ERR_MSG_BOTTOM_EXTRA_3);
+    if (!pollSongInfo) {
+      ::milkwave.currentArtist = L"";
+      ::milkwave.currentTitle = L"";
+      ::milkwave.currentAlbum = L"";
+      ::milkwave.doPollExplicit = false;
+      AddNotification(L"Song info: off");
+    } else {
+      AddNotification(L"Song info: on track change only");
+    }
+  }
+
+  SendSettingsInfoToMilkwaveRemote();
+}
+
+void CPlugin::SetCoverDisplayMode(int mode) {
+  if (mode < 0 || mode > 2) {
+    AddNotification(L"Invalid cover display mode. Use 0, 1, or 2.");
+    return;
+  }
+
+  const bool displayCover = mode != 2;
+  // The cover sprite reads this mode to keep its image visible until it changes.
+  const bool displayCoverAlways = mode == 0;
+  if (m_DisplayCover == displayCover && m_DisplayCoverAlways == displayCoverAlways)
+    return;
+
+  m_DisplayCover = displayCover;
+  m_DisplayCoverAlways = displayCoverAlways;
+  ::milkwave.doSaveCover = displayCover;
+  m_texmgr.m_fCoverAlways = displayCoverAlways ? 1.0f : 0.0f;
+  if (mode == 0) {
+    ::milkwave.doPollCoverExplicit = true;
+  } else {
+    ::milkwave.doPollCoverExplicit = false;
+  }
+  WritePrivateProfileIntW(m_DisplayCover, L"DisplayCover", GetConfigIniFile(), L"Milkwave");
+  WritePrivateProfileIntW(m_DisplayCoverAlways, L"DisplayCoverWhenPressingB", GetConfigIniFile(), L"Milkwave");
+  AddNotification(mode == 0 ? L"Cover display: always" :
+                  mode == 1 ? L"Cover display: on song change" : L"Cover display: off");
+  SendSettingsInfoToMilkwaveRemote();
+}
+
+void CPlugin::SetCoverStyle(int style) {
+  if (style < 0) style = 0;
+  if (style > 6) style = 6;
+  if (style == m_CoverStyle)
+    return;
+
+  m_CoverStyle = style;
+  m_texmgr.m_fCoverStyle = static_cast<float>(style);
+  if (m_DisplayCover) {
+    ::milkwave.doPollCoverExplicit = true;
+  }
+  WritePrivateProfileIntW(style, L"CoverStyle", GetConfigIniFile(), L"Milkwave");
+  AddNotification(style == 0 ? L"Cover: Corner (small)" :
+                  style == 1 ? L"Cover: Corner (medium)" :
+                  style == 2 ? L"Cover: Corner (large)" :
+                  style == 3 ? L"Cover: Fullscreen Zoom" :
+                  style == 4 ? L"Cover: Fullscreen" :
+                  style == 5 ? L"Cover: DVD Video (medium)" : L"Cover: DVD Video (large)");
+  SendSettingsInfoToMilkwaveRemote();
+}
+
+void CPlugin::SetPresetDisplayMode(int mode) {
+  if (mode < 0 || mode > 2) {
+    AddNotification(L"Invalid preset display mode. Use 0, 1, or 2.");
+    return;
+  }
+
+  const bool showPresetInfo = mode == 0;
+  // Keep the on-change option underneath permanent mode so F4 can return to it.
+  const bool presetInfoOnChange = mode == 0 ? m_bPresetInfoOnChange : mode == 1;
+  if (m_bShowPresetInfo == showPresetInfo && m_bPresetInfoOnChange == presetInfoOnChange)
+    return;
+
+  m_bShowPresetInfo = showPresetInfo;
+  m_bPresetInfoOnChange = presetInfoOnChange;
+  m_fShowPresetInfoUntilThisTime = 0.0f;
+  WritePrivateProfileIntW(m_bShowPresetInfo, L"bShowPresetInfo", GetConfigIniFile(), L"Settings");
+  WritePrivateProfileIntW(m_bPresetInfoOnChange, L"PresetInfoOnChange", GetConfigIniFile(), L"Milkwave");
+  AddNotification(mode == 0 ? L"Preset info: always visible" :
+                  mode == 1 ? L"Preset info: on change" : L"Preset info: off");
+  SendSettingsInfoToMilkwaveRemote();
+}
+
 void CPlugin::LaunchMessage(wchar_t* sMessage) {
   if (wcsncmp(sMessage, L"MSG|", 4) == 0) {
     std::wstring message(sMessage + 4);  // Remove "MSG|"
@@ -685,12 +796,22 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
   } else if (wcsncmp(sMessage, L"LINK=", 5) == 0) {
     std::wstring message(sMessage + 5);
     m_RemotePresetLink = std::stoi(message);
+  } else if (wcsncmp(sMessage, L"SONG_DISPLAY_MODE=", 18) == 0) {
+    SetSongDisplayMode(_wtoi(sMessage + 18));
+  } else if (wcsncmp(sMessage, L"COVER_DISPLAY_MODE=", 19) == 0) {
+    SetCoverDisplayMode(_wtoi(sMessage + 19));
+  } else if (wcsncmp(sMessage, L"PRESET_DISPLAY_MODE=", 20) == 0) {
+    SetPresetDisplayMode(_wtoi(sMessage + 20));
   } else if (wcsncmp(sMessage, L"PRESET_CHANGE_WITH_SONG", 23) == 0) {
     // "PRESET_CHANGE_WITH_SONG=1/0" sets the state (Remote checkbox), the bare
     // "PRESET_CHANGE_WITH_SONG" (command buttons / scripts) toggles it like Ctrl+A.
     const bool enabled = (sMessage[23] == L'=') ? (sMessage[24] == L'1') : !g_plugin.m_ChangePresetWithSong;
     if (enabled != g_plugin.m_ChangePresetWithSong) {
       g_plugin.m_ChangePresetWithSong = enabled;
+      if (enabled && g_plugin.m_bPresetLockedByUser) {
+        g_plugin.m_bPresetLockedByUser = false;
+        g_plugin.AddNotification(L"Preset unlocked");
+      }
       WritePrivateProfileIntW(enabled, L"ChangePresetWithSong", g_plugin.GetConfigIniFile(), L"Milkwave");
       g_plugin.AddNotification(enabled ? L"Auto Preset Change enabled" : L"Auto Preset Change disabled");
       // "Change with song" replaces the "After" interval, so re-arm the timer: it
@@ -700,28 +821,14 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
     }
   } else if (wcsncmp(sMessage, L"DISPLAY_COVER", 13) == 0) {
     // "DISPLAY_COVER=1/0" sets the state (Remote checkbox), the bare
-    // "DISPLAY_COVER" (command buttons / scripts) toggles it like Ctrl+C.
-    const bool enabled = (sMessage[13] == L'=') ? (sMessage[14] == L'1') : !g_plugin.m_DisplayCover;
-    if (enabled != g_plugin.m_DisplayCover) {
-      g_plugin.m_DisplayCover = enabled;
-      ::milkwave.doSaveCover = enabled;
-      WritePrivateProfileIntW(enabled, L"DisplayCover", g_plugin.GetConfigIniFile(), L"Milkwave");
-      g_plugin.AddNotification(enabled ? L"Cover Display enabled" : L"Cover Display disabled");
-      g_plugin.SendSettingsInfoToMilkwaveRemote();
-    }
+    // "DISPLAY_COVER" (command buttons / scripts) cycles the cover display modes like Ctrl+C.
+    const int currentMode = !g_plugin.m_DisplayCover ? 2 : g_plugin.m_DisplayCoverAlways ? 0 : 1;
+    const int nextMode = (sMessage[13] == L'=') ? (sMessage[14] == L'1' ? 0 : 2) : (currentMode + 1) % 3;
+    g_plugin.SetCoverDisplayMode(nextMode);
   } else if (wcsncmp(sMessage, L"COVER_STYLE=", 12) == 0) {
-    // "COVER_STYLE=0/1/2/3": 0 = small, 1 = medium, 2 = large lower-right thumbnail, 3 = fullscreen zoom.
+    // "COVER_STYLE=0..6": corner sizes, fullscreen zoom, fullscreen fit, DVD Video medium/large.
     std::wstring styleValue(sMessage + 12);
-    int style = _wtoi(styleValue.c_str());
-    if (style < 0) style = 0;
-    if (style > 3) style = 3;
-    if (style != g_plugin.m_CoverStyle) {
-      g_plugin.m_CoverStyle = style;
-      WritePrivateProfileIntW(style, L"CoverStyle", g_plugin.GetConfigIniFile(), L"Milkwave");
-      g_plugin.AddNotification(style == 0 ? L"Cover: Corner (small)" : style == 1 ? L"Cover: Corner (medium)" : style == 2 ? L"Cover: Corner (large)"
-                                                                                                                                     : L"Cover: fullscreen zoom");
-      g_plugin.SendSettingsInfoToMilkwaveRemote();
-    }
+    SetCoverStyle(_wtoi(styleValue.c_str()));
   } else if (wcsncmp(sMessage, L"SONGINFO_POLLING", 16) == 0) {
     // "SONGINFO_POLLING=1/0" sets the state (Remote checkbox), the bare
     // "SONGINFO_POLLING" (command buttons / scripts) toggles it like Ctrl+B.

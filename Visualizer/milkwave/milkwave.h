@@ -63,6 +63,7 @@ class Milkwave {
   bool updated = false;
   bool doPoll = false;
   bool doPollExplicit = false;
+  bool doPollCoverExplicit = false;
   bool isSongChange = false;
   bool doSaveCover = true;
   bool coverUpdated = false;

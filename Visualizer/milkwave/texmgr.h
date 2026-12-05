@@ -81,9 +81,11 @@ DDPIXELFORMAT          ddpf;
   // input variables for expression eval
   double *var_time, *var_frame, *var_fps, *var_progress;
   double *var_bass, *var_bass_att, *var_mid, *var_mid_att, *var_treb, *var_treb_att;
+  double* var_motion_time;  // animation time that remains continuous across clock resets
   double* var_title_dur;  // duration of the song title animation, so sprites can fade in sync with it
   double* var_aspect;     // screen height/width ratio of the render target (width/height), for square sprites
-  double* var_cover_style;  // 0 = cover in the lower-right corner, 1 = fullscreen zoom
+  double* var_cover_style;  // 0-2 = corner sizes, 3 = fullscreen zoom, 4 = fullscreen fit, 5-6 = DVD Video
+  double* var_cover_always;  // keep the current album cover visible until replaced
   double* var_taskbar;      // fraction of the height covered by the taskbar (Desktop Mode), 0 otherwise
   double* var_img_aspect;   // image height/width (1 for square artwork, 0.5625 for a 16:9 video thumbnail)
   // output variables for expression eval
@@ -114,8 +116,9 @@ class texmgr {
   float m_fTitleDur = 1.7f;
   // render target aspect (width/height); exposed to sprite code as "aspect"
   float m_fAspect = 1.7778f;
-  // cover behaviour (0 = lower right corner, 1 = fullscreen zoom); exposed as "cover_style"
+  // Cover style index; exposed as "cover_style" to the cover sprite.
   float m_fCoverStyle = 0.0f;
+  float m_fCoverAlways = 0.0f;
   float m_fTaskbar = 0.0f;
 
  protected:

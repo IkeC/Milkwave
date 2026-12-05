@@ -959,8 +959,8 @@ int CPlugin::GetDesktopModeTaskbarHeight() {
 }
 
 // Same information as GetDesktopModeBottomInset(), but as a fraction of the window height
-// (0..1). Sprite code uses it via the "taskbar" variable to keep the cover thumbnail above the
-// taskbar in Desktop Mode, exactly like the song title texts.
+// (0..1). Sprite code uses it via the "taskbar" variable to keep covers above the taskbar in
+// Desktop Mode and fit fullscreen covers into the remaining work area.
 float CPlugin::GetDesktopModeBottomInset() {
   if (!m_bDesktopMode) {
     return 0.0f;

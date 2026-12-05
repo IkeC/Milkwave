@@ -539,9 +539,9 @@ void CPlugin::MyReadConfig() {
   m_DisplayCover = GetPrivateProfileBoolW(L"Milkwave", L"DisplayCover", m_DisplayCover, pIni);
   m_CoverStyle = GetPrivateProfileIntW(L"Milkwave", L"CoverStyle", m_CoverStyle, pIni);
   if (m_CoverStyle < 0) m_CoverStyle = 0;
-  if (m_CoverStyle > 3) m_CoverStyle = 3;
+  if (m_CoverStyle > 6) m_CoverStyle = 6;
   m_InvertPresetOutput = GetPrivateProfileBoolW(L"Milkwave", L"InvertPresetOutput", m_InvertPresetOutput, pIni);
-  m_DisplayCoverWhenPressingB = GetPrivateProfileBoolW(L"Milkwave", L"DisplayCoverWhenPressingB", m_DisplayCoverWhenPressingB, pIni);
+  m_DisplayCoverAlways = GetPrivateProfileBoolW(L"Milkwave", L"DisplayCoverWhenPressingB", m_DisplayCoverAlways, pIni);
   m_bPresetInfoOnChange = GetPrivateProfileBoolW(L"Milkwave", L"PresetInfoOnChange", m_bPresetInfoOnChange, pIni);
   m_PresetInfoOnChangeSeconds = GetPrivateProfileFloatW(L"Milkwave", L"PresetInfoOnChangeSeconds", m_PresetInfoOnChangeSeconds, pIni);
   m_HideNotificationsWhenRemoteActive = GetPrivateProfileBoolW(L"Milkwave", L"HideNotificationsWhenRemoteActive", m_HideNotificationsWhenRemoteActive, pIni);
@@ -814,7 +814,7 @@ void CPlugin::MyWriteConfig() {
   WritePrivateProfileIntW(m_textBorderColorG, L"TextBorderColorG", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_textBorderColorB, L"TextBorderColorB", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_InvertPresetOutput, L"InvertPresetOutput", pIni, L"Milkwave");
-  // WritePrivateProfileIntW(m_DisplayCoverWhenPressingB, L"mDisplayCoverWhenPressingB", pIni, L"Milkwave");
+  // WritePrivateProfileIntW(m_DisplayCoverAlways, L"mDisplayCoverAlways", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_ShowTabPreset, L"ShowTabPreset", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_ShowTabMessage, L"ShowTabMessage", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_ShowTabInOut, L"ShowTabInOut", pIni, L"Milkwave");

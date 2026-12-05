@@ -177,14 +177,17 @@ bool Milkwave::HasCurrentTrack() const {
 }
 
 void Milkwave::PollMediaInfo() {
-  if (!doPoll && !doPollExplicit) return;
+  if (!doPoll && !doPollExplicit && !doPollCoverExplicit && !doSaveCover) return;
 
   try {
     auto current_time = std::chrono::steady_clock::now();
     UpdateCurrentPosition(current_time);
 
-    if (!doPollExplicit && hasSmtcPoll && current_time - lastSmtcPoll < 1s) return;
-    if (!EnsureMediaManager()) return;
+    if (!doPollExplicit && !doPollCoverExplicit && hasSmtcPoll && current_time - lastSmtcPoll < 1s) return;
+    if (!EnsureMediaManager()) {
+      doPollCoverExplicit = false;
+      return;
+    }
 
     hasSmtcPoll = true;
     lastSmtcPoll = current_time;
@@ -244,7 +247,8 @@ void Milkwave::PollMediaInfo() {
         UpdateCurrentPosition(current_time);
       }
 
-      const bool shouldPollMetadata = doPollExplicit || sessionChanged || !hasMetadataPoll || current_time - lastMetadataPoll >= 1s;
+      const bool shouldPollMetadata = doPollExplicit || doPollCoverExplicit || sessionChanged || !hasMetadataPoll ||
+                                      current_time - lastMetadataPoll >= 1s;
       if (shouldPollMetadata) {
         hasMetadataPoll = true;
         lastMetadataPoll = current_time;
@@ -278,12 +282,15 @@ void Milkwave::PollMediaInfo() {
             }
             updated = true;
           }
-          if ((doPollExplicit || trackChanged || doSaveCover) && properties.Thumbnail()) SaveThumbnailToFile(properties);
+          if ((doPollExplicit || doPollCoverExplicit || trackChanged || doSaveCover) && properties.Thumbnail())
+            SaveThumbnailToFile(properties);
           if ((trackChanged || doPollExplicit) && m_bLyricsAutoLoad) RequestLyricsResolution();
           if (doPollExplicit && !trackChanged) doPollExplicit = false;
         }
+        doPollCoverExplicit = false;
       }
     } else {
+      doPollCoverExplicit = false;
       smtcSession = nullptr;
       hasMetadataPoll = false;
       timelineClock.Reset();
@@ -313,12 +320,14 @@ void Milkwave::PollMediaInfo() {
 
     start_time = current_time;
   } catch (const winrt::hresult_error& e) {
+    doPollCoverExplicit = false;
     smtcManager = nullptr;
     smtcSession = nullptr;
     hasMetadataPoll = false;
     timelineClock.Reset();
     LogInfo(L"PollMediaInfo failed: " + std::wstring(e.message().c_str()));
   } catch (const std::exception& e) {
+    doPollCoverExplicit = false;
     LogException(L"PollMediaInfo", e, false);
   }
 }

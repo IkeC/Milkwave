@@ -648,17 +648,11 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
           return 0;  // we processed (or absorbed) the key
         case VK_F4:
           if ((GetKeyState(VK_CONTROL) & 0x8000) != 0) {
-            m_bPresetInfoOnChange = !m_bPresetInfoOnChange;
-            WritePrivateProfileIntW(m_bPresetInfoOnChange, L"PresetInfoOnChange", GetConfigIniFile(), L"Milkwave");
-            AddNotification(m_bPresetInfoOnChange ? L"Preset info on change enabled" : L"Preset info on change disabled");
-            SendSettingsInfoToMilkwaveRemote();
+            const int currentMode = m_bShowPresetInfo ? 0 : m_bPresetInfoOnChange ? 1 : 2;
+            SetPresetDisplayMode(currentMode == 1 ? 2 : 1);
           } else {
-            m_bShowPresetInfo = !m_bShowPresetInfo;
-            // Persist right away (like Ctrl+F4) so that reloading the config from the
-            // Remote (e.g. the Fonts tab's Save button) keeps the F4 state the user chose
-            // instead of restoring the value from the previous session.
-            WritePrivateProfileIntW(m_bShowPresetInfo, L"bShowPresetInfo", GetConfigIniFile(), L"Settings");
-            SendSettingsInfoToMilkwaveRemote();
+            const int nextMode = m_bShowPresetInfo ? (m_bPresetInfoOnChange ? 1 : 2) : 0;
+            SetPresetDisplayMode(nextMode);
           }
           return 0;  // we processed (or absorbed) the key
         case VK_F5:
@@ -1327,6 +1321,10 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
           if (m_UI_mode == UI_REGULAR) {
             if ((GetKeyState(VK_CONTROL) & mask) != 0) {
               m_ChangePresetWithSong = !m_ChangePresetWithSong;
+              if (m_ChangePresetWithSong && m_bPresetLockedByUser) {
+                m_bPresetLockedByUser = false;
+                AddNotification(L"Preset unlocked");
+              }
               WritePrivateProfileIntW(m_ChangePresetWithSong, L"ChangePresetWithSong", GetConfigIniFile(), L"Milkwave");
               SendSettingsInfoToMilkwaveRemote();
               // "Change with song" replaces the "After" interval, so re-arm the timer:
@@ -1338,20 +1336,6 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
                 AddError(L"Auto Preset Change disabled", 5.0f, ERR_NOTIFY, false);
               }
               return 0;  // we processed (or absorbed) the key
-            }
-            /*
-            SendNotifyMessage(HWND_BROADCAST, WM_APPCOMMAND, 0, MAKELPARAM(0, APPCOMMAND_MEDIA_STOP));
-            Sleep(200);
-            */
-            // Any media players force stops the track without fading (Ex: AIMP) - so I think I don't need this.
-          }
-          break;
-        case 'C':
-          if (m_UI_mode == UI_REGULAR) {
-            if ((GetKeyState(VK_SHIFT) & mask) == 0 && (GetKeyState(VK_CONTROL) & mask) == 0) {
-              AddError(L"Stop", m_MediaKeyNotifyTime, ERR_NOTIFY, false);
-              keybd_event(VK_MEDIA_STOP, 0, 0, 0);
-              keybd_event(VK_MEDIA_STOP, 0, KEYEVENTF_KEYUP, 0);
             }
             /*
             SendNotifyMessage(HWND_BROADCAST, WM_APPCOMMAND, 0, MAKELPARAM(0, APPCOMMAND_MEDIA_STOP));
@@ -2024,6 +2008,8 @@ int CPlugin::HandleRegularKey(WPARAM wParam) {
         if (m_pState->m_fVideoEchoAlpha.eval(-1) < 0) m_pState->m_fVideoEchoAlpha = 0;
         return 0;  // we processed (or absorbed) the key
       case 'P':
+        if ((GetKeyState(VK_CONTROL) & 0x8000) != 0)
+          return 0;  // Ctrl+P is handled by MilkwaveVisualizer.cpp.
         m_pState->m_fVideoEchoAlpha += 0.1f;
         if (m_pState->m_fVideoEchoAlpha.eval(-1) > 1.0f) m_pState->m_fVideoEchoAlpha = 1.0f;
         return 0;  // we processed (or absorbed) the key

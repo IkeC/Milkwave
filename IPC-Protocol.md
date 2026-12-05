@@ -107,7 +107,10 @@ MDropDX12 understands a larger signal table (extra display signals plus `NEXT_PR
 | `QUICKSAVE2` | Save the running preset to `resources\presets\Quicksave2` |
 | `LINK=<0\|1>` | Preset link: while enabled, automatic preset changes are delegated to the Remote |
 | `MIXTYPE=<value>` | Blend transition type used by the next preset change; `-1` = Random, `0-20` = fixed type |
-| `COVER_STYLE=<0-3>` | Cover placement: `0` = corner small, `1` = corner medium, `2` = corner large, `3` = fullscreen zoom |
+| `COVER_STYLE=<0-6>` | Cover style IDs: `0` = Corner (small), `1` = Corner (medium), `2` = Corner (large), `3` = Fullscreen Zoom, `4` = Fullscreen fit with a 5% border (taskbar-safe in Desktop Mode), `5` = DVD Video (medium), `6` = DVD Video (large); both DVD Video sizes bounce at half speed; Visualizer key C cycles styles in the UI order |
+| `SONG_DISPLAY_MODE=<0\|1\|2>` | Song info mode: `0` = Always, `1` = Song Change, `2` = Off |
+| `COVER_DISPLAY_MODE=<0\|1\|2>` | Cover display mode: `0` = Always, `1` = Song Change, `2` = Off |
+| `PRESET_DISPLAY_MODE=<0\|1\|2>` | Preset info mode: `0` = Always, `1` = Song Change, `2` = Off |
 | `SEND=<text>` or `SEND=0x<hex>` | Send keystrokes: with `0x` the value is posted as a virtual-key code, otherwise each character is posted as a key |
 
 `SEND=0x20` (Space) moves to the next (or a random) preset, `SEND=0x52` (R) switches between random and sequential order, `SEND=~` toggles the preset lock - exactly what pressing those keys does.
@@ -197,12 +200,12 @@ MDropDX12 understands a larger signal table (extra display signals plus `NEXT_PR
 
 ### Toggles
 
-These accept `=1` or `=0` to set the state, or the bare name to flip it:
+These accept `=1` or `=0` to set the state; bare commands toggle unless noted:
 
 | Command | Toggles |
 | --- | --- |
 | `PRESET_CHANGE_WITH_SONG` | Change the preset when the track changes (Ctrl+A) |
-| `DISPLAY_COVER` | Show cover art when the song changes (Ctrl+C) |
+| `DISPLAY_COVER` | Cycle cover display modes (Ctrl+C); `=1` sets Always and `=0` sets Off |
 | `SONGINFO_POLLING` | Show song info (Ctrl+B) |
 | `PRESETINFO_ON_CHANGE` | Flash the preset info on preset change (Ctrl+F4) |
 | `INVERT_PRESET` | Invert the preset output |

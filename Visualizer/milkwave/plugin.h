@@ -469,12 +469,12 @@ class CPlugin : public CPluginShell {
 
   bool m_ChangePresetWithSong = true;
   float m_SongInfoDisplaySeconds = 5.0f;
-  bool m_bShowSongInfo = false;  // 'b' pins the song info to the screen (persisted)
+  bool m_bShowSongInfo = false;  // "Always" song display mode (persisted)
   bool m_DisplayCover = true;
-  bool m_DisplayCoverWhenPressingB = true;
-  // Album cover: 0 = small, 1 = medium (default), 2 = large lower-right thumbnail, 3 = fullscreen
-  // zoom (the classic MilkDrop centre zoom). Exposed to sprite code as "cover_style" so [img00]
-  // in sprites.ini can pick the matching behaviour.
+  bool m_DisplayCoverAlways = true;
+  bool m_bCoverSpriteNeedsRestore = false;
+  // Album cover: 0-2 = lower-right thumbnails, 3 = fullscreen zoom, 4 = fullscreen fit, 5-6 = DVD Video.
+  // Exposed to sprite code as "cover_style" so [img00] in sprites.ini can choose the behaviour.
   int m_CoverStyle = 1;
   // Show the preset info for PresetInfoOnChangeSeconds seconds on every preset
   // change while it is not shown permanently (F4). Toggle with Ctrl+F4.
@@ -643,7 +643,9 @@ class CPlugin : public CPluginShell {
   Milk2Sprite m_milk2Sprites[MAX_MILK2_SPRITES];
   int m_nMilk2SpriteCount = 0;
   int m_nMilk2SpriteSlots[MAX_MILK2_SPRITES] = {-1, -1, -1, -1};  // texmgr slot for each milk2 sprite
-  void LaunchMilk2Sprites();
+  bool m_bMilk2SpriteRestoreSlots[MAX_MILK2_SPRITES] = {};
+  bool m_bMilk2SpritesNeedRestore = false;
+  void LaunchMilk2Sprites(const bool* restoreMask = nullptr);
   void KillMilk2Sprites();
 
   ui_mode m_UI_mode;  // can be UI_REGULAR, UI_LOAD, UI_SAVEHOW, or UI_SAVEAS
@@ -853,10 +855,18 @@ class CPlugin : public CPluginShell {
   td_custom_msg m_CustomMessage[MAX_CUSTOM_MESSAGES];
 
   texmgr m_texmgr;  // for user sprites
+  int m_nSpriteRestoreIds[NUM_TEX] = {};
+  float m_fSpriteRestoreStartTimes[NUM_TEX] = {};
+  int m_nSpriteRestoreStartFrames[NUM_TEX] = {};
+  bool m_bSpriteRestoreSlots[NUM_TEX] = {};
 
   // Cover sprites the preset pass deferred to the full-resolution overlay.
   int m_nDeferredCoverSprites[NUM_TEX] = {};
   int m_nDeferredCoverSpriteCount = 0;
+  // Keep sprite motion continuous when the animation clock is reset.
+  double m_spriteMotionTime = 0.0;
+  float m_spriteMotionLastAnimationTime = 0.0f;
+  bool m_bSpriteMotionTimeInitialized = false;
 
   bool m_blackmode = false;
   int m_AMDDetectionMode = 0;  // 0 = Auto detect, 1 = Force AMD, 2 = Force non-AMD
@@ -1036,6 +1046,10 @@ class CPlugin : public CPluginShell {
   void ClearGraphicsWindow();  // for windowed mode only
   void LaunchCustomMessage(int nMsgNum);
   void LaunchMessage(wchar_t* sMessage);
+  void SetSongDisplayMode(int mode);
+  void SetCoverDisplayMode(int mode);
+  void SetCoverStyle(int style);
+  void SetPresetDisplayMode(int mode);
   void SendPresetChangedInfoToMilkwaveRemote();
   void SendPresetWaveInfoToMilkwaveRemote();
   void SendSettingsInfoToMilkwaveRemote();

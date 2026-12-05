@@ -3,6 +3,7 @@
   - Fixed "preset not found" error when changing presets very fast
   - Fixed messages and song titles not showing when the render quality is below 100%
   - Fixed the album cover being pixelated when the render quality is below 100%
+  - Added medium and large DVD Video cover modes that bounce off screen edges at half the original speed; Fullscreen fit avoids the Desktop Mode taskbar and comes before Fullscreen Zoom in the C-key cycle
   - Taskbar thumbnail opacity buttons halve/double the window opacity instead of stepping by 5%
   - Desktop Mode (Ctrl+F9) can cover a specific monitor; Shift+F9 cycles all monitors, the primary monitor and each connected monitor
   - Animation time can be slowed down or sped up (Ctrl+T / Ctrl+Shift+T, 0–4x) and reset to normal speed (Ctrl+Alt+T), without jumps in the running animation; `SET_TIME` sets the animation clock directly and the N-key monitor shows the speed factor

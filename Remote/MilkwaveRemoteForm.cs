@@ -215,11 +215,11 @@ namespace MilkwaveRemote {
       PresetFilePath,
       PresetLink,
       PresetChangeWithSong,
-      PresetDisplayCover,
+      SongDisplayMode,
+      CoverDisplayMode,
+      PresetDisplayMode,
       CoverStyle,
       TransitionMode,
-      PresetDisplayTrack,
-      PresetDisplayPreset,
       InvertPreset,
       Amplify,
       Wave,
@@ -1960,11 +1960,17 @@ namespace MilkwaveRemote {
           .Select((inst, idx) => (inst.pid, idx))
           .OrderByDescending(x => x.pid)
           .First().idx;
+        var nextInstance = _discoveredInstances[highestIdx];
         cboVisualizerInstance.SelectedIndexChanged -= cboWindowTitle_SelectedIndexChanged;
         cboVisualizerInstance.SelectedIndex = highestIdx;
         cboVisualizerInstance.SelectedIndexChanged += cboWindowTitle_SelectedIndexChanged;
-        ConnectToInstance(_discoveredInstances[highestIdx]);
-        SetStatusText($"Visualizer closed, switched to {_discoveredInstances[highestIdx].name} (PID: {_discoveredInstances[highestIdx].pid})");
+        ConnectToInstance(nextInstance);
+        if (_activeClient is PipeClient activePipe && activePipe.IsConnected) {
+          var activeInstance = _discoveredInstances.FirstOrDefault(inst => inst.pid == activePipe.ConnectedPid);
+          if (activeInstance.pid != 0) {
+            SetStatusText($"Visualizer closed, switched to {activeInstance.name} (PID: {activeInstance.pid})");
+          }
+        }
       } else {
         SetStatusText("Visualizer closed");
       }
@@ -2173,18 +2179,39 @@ namespace MilkwaveRemote {
                 } else if (key.Equals("CHANGEWITHSONG", StringComparison.OrdinalIgnoreCase)) {
                   chkPresetChangeWithSong.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
                 } else if (key.Equals("DISPLAYCOVER", StringComparison.OrdinalIgnoreCase)) {
-                  chkPresetDisplayCover.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                  cboDisplayCover.SelectedIndex = value.Equals("1", StringComparison.OrdinalIgnoreCase) ? 1 : 2;
+                } else if (key.Equals("COVERDISPLAYMODE", StringComparison.OrdinalIgnoreCase)) {
+                  if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int coverDisplayMode)) {
+                    cboDisplayCover.SelectedIndex = Math.Clamp(coverDisplayMode, 0, cboDisplayCover.Items.Count - 1);
+                  }
                 } else if (key.Equals("COVERSTYLE", StringComparison.OrdinalIgnoreCase)) {
                   if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int coverStyle)) {
                     int index = Math.Clamp(coverStyle, 0, cboSettingsCover.Items.Count - 1);
+                    if (index == 3) {
+                      index = 4;
+                    } else if (index == 4) {
+                      index = 3;
+                    }
                     if (cboSettingsCover.SelectedIndex != index) {
                       cboSettingsCover.SelectedIndex = index;
                     }
                   }
                 } else if (key.Equals("SONGINFOPOLLING", StringComparison.OrdinalIgnoreCase)) {
-                  chkPresetDisplayTrack.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                  cboDisplaySong.SelectedIndex = value.Equals("1", StringComparison.OrdinalIgnoreCase) ? 1 : 2;
+                } else if (key.Equals("SONGDISPLAYMODE", StringComparison.OrdinalIgnoreCase)) {
+                  if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int songDisplayMode)) {
+                    cboDisplaySong.SelectedIndex = Math.Clamp(songDisplayMode, 0, cboDisplaySong.Items.Count - 1);
+                  }
                 } else if (key.Equals("PRESETINFOONCHANGE", StringComparison.OrdinalIgnoreCase)) {
-                  chkPresetDisplayPreset.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                  cboDisplayPreset.SelectedIndex = value.Equals("1", StringComparison.OrdinalIgnoreCase) ? 1 : 2;
+                } else if (key.Equals("PRESETDISPLAYMODE", StringComparison.OrdinalIgnoreCase)) {
+                  if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int presetDisplayMode)) {
+                    cboDisplayPreset.SelectedIndex = Math.Clamp(presetDisplayMode, 0, cboDisplayPreset.Items.Count - 1);
+                  }
+                } else if (key.Equals("PRESETINFO", StringComparison.OrdinalIgnoreCase)) {
+                  if (value.Equals("1", StringComparison.OrdinalIgnoreCase)) {
+                    cboDisplayPreset.SelectedIndex = 0;
+                  }
                 } else if (key.Equals("INVERTPRESET", StringComparison.OrdinalIgnoreCase)) {
                   chkInvert.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
                 } else if (key.Equals("INPUTTOP", StringComparison.OrdinalIgnoreCase)) {
@@ -2691,20 +2718,25 @@ namespace MilkwaveRemote {
               message = "LINK=" + messageToSend;
             } else if (type == MessageType.PresetChangeWithSong) {
               message = "PRESET_CHANGE_WITH_SONG=" + (chkPresetChangeWithSong.Checked ? "1" : "0");
-            } else if (type == MessageType.PresetDisplayCover) {
-              message = "DISPLAY_COVER=" + (chkPresetDisplayCover.Checked ? "1" : "0");
+            } else if (type == MessageType.SongDisplayMode) {
+              message = "SONG_DISPLAY_MODE=" + cboDisplaySong.SelectedIndex.ToString(CultureInfo.InvariantCulture);
+            } else if (type == MessageType.CoverDisplayMode) {
+              message = "COVER_DISPLAY_MODE=" + cboDisplayCover.SelectedIndex.ToString(CultureInfo.InvariantCulture);
+            } else if (type == MessageType.PresetDisplayMode) {
+              message = "PRESET_DISPLAY_MODE=" + cboDisplayPreset.SelectedIndex.ToString(CultureInfo.InvariantCulture);
             } else if (type == MessageType.CoverStyle) {
               int coverStyle = cboSettingsCover.SelectedIndex < 0 ? 1 : cboSettingsCover.SelectedIndex;
+              if (coverStyle == 3) {
+                coverStyle = 4;
+              } else if (coverStyle == 4) {
+                coverStyle = 3;
+              }
               message = "COVER_STYLE=" + coverStyle;
-              statusMessage = "Cover: " + (coverStyle == 0 ? "corner (small)" : coverStyle == 1 ? "corner (medium)" : coverStyle == 2 ? "corner (large)" : "fullscreen zoom");
+              statusMessage = "Cover: " + (coverStyle == 0 ? "corner (small)" : coverStyle == 1 ? "corner (medium)" : coverStyle == 2 ? "corner (large)" : coverStyle == 3 ? "fullscreen zoom" : coverStyle == 4 ? "fullscreen fit" : coverStyle == 5 ? "DVD Video (medium)" : "DVD Video (large)");
             } else if (type == MessageType.TransitionMode) {
               int transitionType = cboTransitionMode.SelectedIndex <= 0 ? -1 : cboTransitionMode.SelectedIndex - 1;
               message = "MIXTYPE=" + transitionType.ToString(CultureInfo.InvariantCulture);
               statusMessage = "Transition: " + (cboTransitionMode.SelectedItem?.ToString() ?? "Random");
-            } else if (type == MessageType.PresetDisplayTrack) {
-              message = "SONGINFO_POLLING=" + (chkPresetDisplayTrack.Checked ? "1" : "0");
-            } else if (type == MessageType.PresetDisplayPreset) {
-              message = "PRESETINFO_ON_CHANGE=" + (chkPresetDisplayPreset.Checked ? "1" : "0");
             } else if (type == MessageType.InvertPreset) {
               message = "INVERT_PRESET=" + (chkInvert.Checked ? "1" : "0");
             } else if (type == MessageType.SpoutActive) {
@@ -5269,12 +5301,6 @@ namespace MilkwaveRemote {
         btnTag5.Text = "";
       }
 
-      if (sortedTags.Count > 5) {
-        SetButtonTagInfo(btnTag6, sortedTags[5]);
-      } else {
-        btnTag6.Tag = null;
-        btnTag6.Text = "";
-      }
     }
 
     private List<(string Tag, int Count)> GetTagsListSortedByCount() {
@@ -7859,8 +7885,8 @@ namespace MilkwaveRemote {
 
     // Some Preset-tab controls have no effect in certain states, so disable them and
     // explain why in their tooltips instead of leaving them looking active:
-    //   - preset locked (~): no automatic preset change happens at all, so both the
-    //     "Song" and the "After" numeric are unavailable.
+    //   - enabling "Song" (change with song) automatically unlocks a locked preset.
+    //     The "After" numeric is unavailable while the preset is locked.
     //   - "Song" (change with song) enabled: the visualizer follows the song instead of
     //     the "After" interval, so the "After" numeric is unavailable.
     // The "After" label stays enabled - only its numeric is disabled.
@@ -7869,10 +7895,9 @@ namespace MilkwaveRemote {
       bool changeWithSong = chkPresetChangeWithSong.Checked;
 
       // "Change with song" (Ctrl+A)
-      chkPresetChangeWithSong.Enabled = !locked;
-      toolTip1.SetToolTip(chkPresetChangeWithSong, locked
-        ? "Unavailable while the preset is locked (~)\r\nPresets only change with the song once the preset is unlocked."
-        : "Select next Preset when song changes\r\n(same as pressing Ctrl+A in Visualizer)\r\nReplaces the \"After\" interval while enabled.");
+      chkPresetChangeWithSong.Enabled = true;
+      toolTip1.SetToolTip(chkPresetChangeWithSong,
+        "Select next Preset when song changes\r\n(same as pressing Ctrl+A in Visualizer)\r\nEnabling this automatically unlocks a locked preset.\r\nReplaces the \"After\" interval while enabled.");
 
       // "After" interval (fTimeBetweenPresets)
       numPresetChange.Enabled = !locked && !changeWithSong;
@@ -7882,11 +7907,6 @@ namespace MilkwaveRemote {
           ? "Unavailable while \"Song\" is enabled\r\nPresets change with the song instead of after this many seconds."
           : "Next Preset after this many seconds\r\nNote that fBlendTimeAuto and 0..fTimeBetweenPresetsRand are added to determine the actual duration (see settings.ini)";
       toolTip1.SetToolTip(numPresetChange, afterToolTip);
-
-      // "Preset" display on preset change (Ctrl+F4)
-      chkPresetDisplayPreset.Enabled = true;
-      toolTip1.SetToolTip(chkPresetDisplayPreset,
-        "Display preset info when the preset changes\r\n(same as pressing Ctrl+F4 in Visualizer)\r\nPress F4 in Visualizer to show preset info permanently");
 
       // State changed - drop any manually shown disabled-state tooltip so it cannot go
       // stale (no-op when nothing is shown).
@@ -7927,14 +7947,8 @@ namespace MilkwaveRemote {
       toolTip1.Hide(tabPreset);
     }
 
-    private void chkPresetDisplayCover_CheckedChanged(object sender, EventArgs e) {
-      if (updatingSettingsParams) return;
-      SendToMilkwaveVisualizer("", MessageType.PresetDisplayCover);
-    }
-
     private void cboSettingsCover_SelectedIndexChanged(object sender, EventArgs e) {
-      // Applies the "Cover" behaviour (0..2 = corner thumbnail sizes, 3 = fullscreen zoom) to the
-      // visualizer; the value comes back in the SETTINGS| state message as COVERSTYLE.
+      // Applies the selected cover style to the visualizer; the value comes back in SETTINGS| as COVERSTYLE.
       if (updatingSettingsParams) return;
       SendToMilkwaveVisualizer("", MessageType.CoverStyle);
     }
@@ -7947,14 +7961,22 @@ namespace MilkwaveRemote {
       SendToMilkwaveVisualizer("", MessageType.TransitionMode);
     }
 
-    private void chkPresetDisplayTrack_CheckedChanged(object sender, EventArgs e) {
-      if (updatingSettingsParams) return;
-      SendToMilkwaveVisualizer("", MessageType.PresetDisplayTrack);
+    private void cboDisplaySong_SelectedIndexChanged(object sender, EventArgs e) {
+      if (!updatingSettingsParams && cboDisplaySong.SelectedIndex >= 0) {
+        SendToMilkwaveVisualizer("", MessageType.SongDisplayMode);
+      }
     }
 
-    private void chkPresetDisplayPreset_CheckedChanged(object sender, EventArgs e) {
-      if (updatingSettingsParams) return;
-      SendToMilkwaveVisualizer("", MessageType.PresetDisplayPreset);
+    private void cboDisplayCover_SelectedIndexChanged(object sender, EventArgs e) {
+      if (!updatingSettingsParams && cboDisplayCover.SelectedIndex >= 0) {
+        SendToMilkwaveVisualizer("", MessageType.CoverDisplayMode);
+      }
+    }
+
+    private void cboDisplayPreset_SelectedIndexChanged(object sender, EventArgs e) {
+      if (!updatingSettingsParams && cboDisplayPreset.SelectedIndex >= 0) {
+        SendToMilkwaveVisualizer("", MessageType.PresetDisplayMode);
+      }
     }
 
     private void LoadPresetDeck() {

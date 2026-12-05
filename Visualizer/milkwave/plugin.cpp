@@ -1421,6 +1421,12 @@ void CPlugin::SendSettingsInfoToMilkwaveRemote() {
   m_lastSentLyricsFile = lyricsFile;
 
   std::wstring msg = L"SETTINGS|HDR_ACTIVE=" + std::wstring(m_bHdrEnabled ? L"1" : L"0") + L"|HDR_RUNNING=" + std::wstring(m_hdr.Active() ? L"1" : L"0") + L"|ACTIVE=" + std::wstring(bSpoutOut ? L"1" : L"0") + L"|FIXEDSIZE=" + std::wstring(bSpoutFixedSize ? L"1" : L"0") + L"|FIXEDWIDTH=" + std::to_wstring(nSpoutFixedWidth) + L"|FIXEDHEIGHT=" + std::to_wstring(nSpoutFixedHeight) + L"|QUALITY=" + std::to_wstring(m_fRenderQuality) + L"|AUTO=" + std::wstring(bQualityAuto ? L"1" : L"0") + L"|HUE=" + std::to_wstring(m_ColShiftHue) + L"|LOCKED=" + std::wstring(m_bPresetLockedByUser ? L"1" : L"0") + L"|RANDOM=" + std::wstring(m_bSequentialPresetOrder ? L"0" : L"1") + L"|MIXTYPE=" + std::to_wstring(m_nMixType) + L"|CHANGEWITHSONG=" + std::wstring(m_ChangePresetWithSong ? L"1" : L"0") + L"|DISPLAYCOVER=" + std::wstring(m_DisplayCover ? L"1" : L"0") + L"|COVERSTYLE=" + std::to_wstring(m_CoverStyle) + L"|SONGINFOPOLLING=" + std::wstring(m_SongInfoPollingEnabled ? L"1" : L"0") + L"|PRESETINFOONCHANGE=" + std::wstring(m_bPresetInfoOnChange ? L"1" : L"0") + L"|PRESETINFO=" + std::wstring(m_bShowPresetInfo ? L"1" : L"0") + L"|INVERTPRESET=" + std::wstring(m_InvertPresetOutput ? L"1" : L"0") + L"|INPUTTOP=" + std::wstring(m_bInputMixOnTop ? L"1" : L"0") + L"|LUMAACTIVE=" + std::wstring(m_bInputMixLumaActive ? L"1" : L"0") + L"|LUMATHR=" + std::to_wstring((int)(m_fInputMixLumakeyThreshold * 100.0f)) + L"|LUMASOFT=" + std::to_wstring((int)(m_fInputMixLumakeySoftness * 100.0f)) + L"|EQATTACK=" + std::to_wstring(m_fEQAttackGlobal) + L"|EQDECAY=" + std::to_wstring(m_fEQDecayGlobal) + L"|EQBOOST=" + std::to_wstring(m_fEQBoostGlobal) + L"|LYRICSACTIVE=" + std::wstring(m_lyricsDisplayEnabled ? L"1" : L"0") + L"|LYRICSAUTO=" + std::wstring(m_bLyricsAutoLoad ? L"1" : L"0") + L"|LYRICSSTATUS=" + lyricsStatus + L"|LYRICSLINE=" + lyricsLine + L"|LYRICSFILE=" + lyricsFile + L"|LYRICSFONT=" + lyricsFont + L"|LYRICSFONTSIZE=" + std::to_wstring(m_lyricsFontSize) + L"|LYRICSFONTBOLD=" + std::wstring(m_lyricsFontBold ? L"1" : L"0") + L"|LYRICSFONTITALIC=" + std::wstring(m_lyricsFontItalic ? L"1" : L"0") + L"|LYRICSFONTAA=" + std::wstring(m_lyricsFontAA ? L"1" : L"0") + L"|LYRICSCOLORR=" + std::to_wstring(m_lyricsColorR) + L"|LYRICSCOLORG=" + std::to_wstring(m_lyricsColorG) + L"|LYRICSCOLORB=" + std::to_wstring(m_lyricsColorB) + L"|LYRICSPOSX=" + std::to_wstring(m_lyricsPositionX) + L"|LYRICSPOSY=" + std::to_wstring(m_lyricsPositionY) + L"|LYRICSSTARTX=" + std::to_wstring(m_lyricsStartX) + L"|LYRICSSTARTY=" + std::to_wstring(m_lyricsStartY) + L"|LYRICSZOOM=" + std::to_wstring(m_lyricsZoom) + L"|LYRICSFADE=" + std::to_wstring(m_lyricsFade) + L"|LYRICSOFFSET=" + std::to_wstring((float)m_lyricsOffsetMs / 1000.0f) + L"|LYRICSWIDTH=" + std::to_wstring(m_lyricsMaxWidth) + L"|LYRICSBURN=" + std::to_wstring(m_lyricsBurnTime) + L"|LYRICSBURNTYPE=" + std::to_wstring(m_lyricsBurnType) + L"|LYRICSSHADOW=" + std::to_wstring(m_lyricsShadow) + L"|LYRICSOUTLINE=" + std::to_wstring(m_lyricsOutlineMode) + L"|LYRICSOUTLINEAMOUNT=" + std::to_wstring(m_lyricsOutlineAmount) + L"|LYRICSOUTLINECOLORR=" + std::to_wstring(m_lyricsOutlineColorR) + L"|LYRICSOUTLINECOLORG=" + std::to_wstring(m_lyricsOutlineColorG) + L"|LYRICSOUTLINECOLORB=" + std::to_wstring(m_lyricsOutlineColorB) + L"|LYRICSAUTOSCALE=" + std::wstring(m_lyricsAutoScale ? L"1" : L"0") + L"|SHOWTABPRESET=" + std::wstring(m_ShowTabPreset ? L"1" : L"0") + L"|SHOWTABMESSAGE=" + std::wstring(m_ShowTabMessage ? L"1" : L"0") + L"|SHOWTABINOUT=" + std::wstring(m_ShowTabInOut ? L"1" : L"0") + L"|SHOWTABSETTINGS=" + std::wstring(m_ShowTabSettings ? L"1" : L"0") + L"|SHOWTABLYRICS=" + std::wstring(m_ShowTabLyrics ? L"1" : L"0") + L"|SHOWTABFONTS=" + std::wstring(m_ShowTabFonts ? L"1" : L"0") + L"|SHOWTABMIDI=" + std::wstring(m_ShowTabMidi ? L"1" : L"0") + L"|SHOWTABWAVE=" + std::wstring(m_ShowTabWave ? L"1" : L"0") + L"|SHOWTABSHADER=" + std::wstring(m_ShowTabShader ? L"1" : L"0") + L"|TEXTBORDER=" + std::to_wstring(m_textBorder) + L"|TEXTBORDERCOLORR=" + std::to_wstring(m_textBorderColorR) + L"|TEXTBORDERCOLORG=" + std::to_wstring(m_textBorderColorG) + L"|TEXTBORDERCOLORB=" + std::to_wstring(m_textBorderColorB) + L"|DESKTOMMONITORS=" + GetDesktopModeMonitorSettingName(m_DesktopModeMonitor, m_DesktopModeMonitorDevice);
+  const int songDisplayMode = m_bShowSongInfo ? 0 : m_SongInfoPollingEnabled ? 1 : 2;
+  const int coverDisplayMode = !m_DisplayCover ? 2 : m_DisplayCoverAlways ? 0 : 1;
+  const int presetDisplayMode = m_bShowPresetInfo ? 0 : m_bPresetInfoOnChange ? 1 : 2;
+  msg += L"|SONGDISPLAYMODE=" + std::to_wstring(songDisplayMode) +
+         L"|COVERDISPLAYMODE=" + std::to_wstring(coverDisplayMode) +
+         L"|PRESETDISPLAYMODE=" + std::to_wstring(presetDisplayMode);
   msg += L"|HDR_PAPERWHITE=" + std::to_wstring(m_hdr.settings.paperWhite) +
          L"|HDR_PEAK=" + std::to_wstring(m_hdr.settings.peak) +
          L"|HDR_HIGHLIGHTS=" + std::to_wstring(m_hdr.settings.highlights) +
@@ -1723,6 +1729,15 @@ bool CPlugin::LaunchSprite(int nSpriteNum, int nSlot) {
     pStr[char_pos++] = 0;  // null-terminate
   }
 
+  if (nSlot == -1 && nSpriteNum == 0) {
+    for (int x = 0; x < NUM_TEX; x++) {
+      if (m_texmgr.m_tex[x].pSurface && IsCoverSpriteSlot(x)) {
+        nSlot = x;
+        break;
+      }
+    }
+  }
+
   if (nSlot == -1) {
     // find first empty slot; if none, chuck the oldest sprite & take its slot.
     int oldest_index = 0;
@@ -1748,6 +1763,7 @@ bool CPlugin::LaunchSprite(int nSpriteNum, int nSlot) {
   m_texmgr.m_fTitleDur = m_fSongTitleAnimDuration;
   m_texmgr.m_fAspect = (GetHeight() > 0) ? (float)GetWidth() / (float)GetHeight() : 1.7778f;
   m_texmgr.m_fCoverStyle = (float)m_CoverStyle;
+  m_texmgr.m_fCoverAlways = m_DisplayCoverAlways ? 1.0f : 0.0f;
   m_texmgr.m_fTaskbar = GetDesktopModeBottomInset();
   int ret = m_texmgr.LoadTex(img, nSlot, initcode, code, GetTime(), GetFrame(), ck);
   m_texmgr.m_tex[nSlot].nUserData = nSpriteNum;
@@ -1807,10 +1823,13 @@ void CPlugin::KillMilk2Sprites() {
   }
 }
 
-void CPlugin::LaunchMilk2Sprites() {
+void CPlugin::LaunchMilk2Sprites(const bool* restoreMask) {
   KillMilk2Sprites();
 
   for (int si = 0; si < m_nMilk2SpriteCount; si++) {
+    if (restoreMask && !restoreMask[si])
+      continue;
+
     Milk2Sprite& spr = m_milk2Sprites[si];
     if (!spr.valid) continue;
 

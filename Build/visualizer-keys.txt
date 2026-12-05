@@ -35,15 +35,15 @@ Visualizer Help Menu (F1) - Page 2/3
 LEFT ARROW / Z          previous track
 RIGHT ARROW / V         next track
 DOWN ARROW / X          play/pause track
-UP ARROW / C            stop track
+UP ARROW                stop track
 CTRL + L/R ARROW        fast forward/rewind track (5 seconds)
-B                       toggle track info (always visible on/off)
 M MOUSEBUTTON           show track info + preset info
 CTRL + SPACE            show track info + preset info
 
 CTRL + A                toggle next preset when track changes
-CTRL + B                toggle track info polling
-CTRL + C                toggle cover display when track changes
+CTRL + B                cycle song info display mode (Always / Song Change / Off)
+C                       cycle cover style (Corner small / medium / large / Fullscreen / Fullscreen Zoom / DVD Video (medium) / DVD Video (large))
+CTRL + C                cycle cover display mode (Always / Song Change / Off)
 CTRL + X                save screenshot to /capture folder
 
 SPACE / H               Soft / hard cut to next preset

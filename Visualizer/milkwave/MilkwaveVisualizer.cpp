@@ -20,6 +20,10 @@
 #define VK_C 0x43  // ASCII code for 'C'
 #endif
 
+#ifndef VK_P
+#define VK_P 0x50  // ASCII code for 'P'
+#endif
+
 #ifndef VK_D
 #define VK_D 0x44  // ASCII code for 'D'
 #endif
@@ -2044,57 +2048,27 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
             g_plugin.AddNotification(L"Clickthrough Mode disabled");
           }
         }
-      } else if (wParam == VK_B) {
-        if (GetKeyState(VK_CONTROL) & 0x8000) {  // Check if Ctrl is pressed
-          g_plugin.m_SongInfoPollingEnabled = !g_plugin.m_SongInfoPollingEnabled;
-          milkwave.doPoll = g_plugin.m_SongInfoPollingEnabled;
-          if (g_plugin.m_SongInfoPollingEnabled) {
-            g_plugin.AddNotification(L"Song Info enabled");
-          } else {
-            g_plugin.AddNotification(L"Song Info disabled");
-            milkwave.currentArtist = L"";
-            milkwave.currentTitle = L"";
-            milkwave.currentAlbum = L"";
-            // Nothing can be polled anymore, so a pinned display would only freeze stale text.
-            g_plugin.ClearErrors(ERR_MSG_BOTTOM_EXTRA_1);
-            g_plugin.ClearErrors(ERR_MSG_BOTTOM_EXTRA_2);
-            g_plugin.ClearErrors(ERR_MSG_BOTTOM_EXTRA_3);
-          }
-          WritePrivateProfileStringW(L"Milkwave", L"SongInfoPollingEnabled", g_plugin.m_SongInfoPollingEnabled ? L"1" : L"0", g_plugin.GetConfigIniFile());
-          g_plugin.SendSettingsInfoToMilkwaveRemote();
-        } else {
-          // 'b' pins the song info to the screen until it is pressed again; the
-          // automatic display on track changes is handled separately.
-          g_plugin.m_bShowSongInfo = !g_plugin.m_bShowSongInfo;
-          WritePrivateProfileStringW(L"Milkwave", L"ShowSongInfo", g_plugin.m_bShowSongInfo ? L"1" : L"0", g_plugin.GetConfigIniFile());
-          if (g_plugin.m_bShowSongInfo) {
-            g_plugin.AddNotification(L"Song info: always visible");
-            milkwave.doPollExplicit = true;  // show the current track right away
-          } else {
-            // Without Ctrl+B polling there is no track change display left to fall back to.
-            g_plugin.AddNotification(g_plugin.m_SongInfoPollingEnabled
-                                       ? L"Song info: on track change only"
-                                       : L"Song info: off (polling disabled)");
-            g_plugin.ClearErrors(ERR_MSG_BOTTOM_EXTRA_1);
-            g_plugin.ClearErrors(ERR_MSG_BOTTOM_EXTRA_2);
-            g_plugin.ClearErrors(ERR_MSG_BOTTOM_EXTRA_3);
-          }
-        }
+      } else if (wParam == VK_B && (GetKeyState(VK_CONTROL) & 0x8000) != 0) {
+        const int currentMode = g_plugin.m_bShowSongInfo ? 0 : g_plugin.m_SongInfoPollingEnabled ? 1 : 2;
+        g_plugin.SetSongDisplayMode((currentMode + 1) % 3);
         return 0;
       } else if (wParam == VK_C) {
         if (GetKeyState(VK_CONTROL) & 0x8000) {  // Check if Ctrl is pressed
-          g_plugin.m_DisplayCover = !g_plugin.m_DisplayCover;
-          milkwave.doSaveCover = g_plugin.m_DisplayCover;
-          if (g_plugin.m_DisplayCover) {
-            g_plugin.AddNotification(L"Cover Display enabled");
-          } else {
-            g_plugin.AddNotification(L"Cover Display disabled");
-          }
-          WritePrivateProfileStringW(L"Milkwave", L"DisplayCover", g_plugin.m_DisplayCover ? L"1" : L"0", g_plugin.GetConfigIniFile());
-          g_plugin.SendSettingsInfoToMilkwaveRemote();
+          const int currentMode = !g_plugin.m_DisplayCover ? 2 : g_plugin.m_DisplayCoverAlways ? 0 : 1;
+          g_plugin.SetCoverDisplayMode((currentMode + 1) % 3);
         } else {
-          milkwave.doPollExplicit = true;
+          const int nextStyle = g_plugin.m_CoverStyle == 2 ? 4 :
+                                g_plugin.m_CoverStyle == 4 ? 3 :
+                                g_plugin.m_CoverStyle == 3 ? 5 :
+                                g_plugin.m_CoverStyle == 5 ? 6 :
+                                g_plugin.m_CoverStyle == 6 ? 0 :
+                                g_plugin.m_CoverStyle + 1;
+          g_plugin.SetCoverStyle(nextStyle);
         }
+        return 0;
+      } else if (wParam == VK_P && (GetKeyState(VK_CONTROL) & 0x8000) != 0) {
+        const int currentMode = g_plugin.m_bShowPresetInfo ? 0 : g_plugin.m_bPresetInfoOnChange ? 1 : 2;
+        g_plugin.SetPresetDisplayMode((currentMode + 1) % 3);
         return 0;
       } else if (wParam == 'L') {
         if (GetKeyState(VK_CONTROL) & 0x8000) {
@@ -2386,37 +2360,40 @@ void RenderFrame() {
     memset(pcmRightIn, 0, SAMPLE_SIZE);
   }
 
-  // 'b' (song info), 'c' (cover) and the middle mouse button ask for an explicit
+  // Ctrl+Space and the middle mouse button ask for an explicit
   // refresh. Capture that here, because PollMediaInfo() clears the flag before we
   // get to display anything.
   const bool explicitPoll = milkwave.doPollExplicit;
+  const bool explicitCoverPoll = milkwave.doPollCoverExplicit;
+  const bool coverOnlyPoll = explicitCoverPoll && !explicitPoll;
   milkwave.PollMediaInfo();
-  if (milkwave.coverUpdated) {
+  const bool coverUpdated = milkwave.coverUpdated;
+  if (coverUpdated) {
     g_plugin.PostMessageToMilkwaveRemote(WM_USER_COVER_CHANGED);
     milkwave.coverUpdated = false;
   }
-  // An explicit refresh always (re-)displays the song info, even if the track did not
-  // change - otherwise pressing 'b' would do nothing while a song is playing.
-  if (milkwave.updated || explicitPoll) {
-    if (milkwave.updated && milkwave.isSongChange && !explicitPoll) {
-      if (g_plugin.m_ChangePresetWithSong &&
-          !g_plugin.m_bPresetLockedByUser && !g_plugin.m_bPresetLockedByCode) {
-        g_plugin.NextPreset(g_plugin.m_fBlendTimeAuto);
-      }
-      if (g_plugin.m_DisplayCover) {
-        g_plugin.LaunchSprite(0, -1);
-      }
-    }
+  if (milkwave.updated && milkwave.isSongChange && !explicitPoll &&
+      g_plugin.m_ChangePresetWithSong && !g_plugin.m_bPresetLockedByUser &&
+      !g_plugin.m_bPresetLockedByCode) {
+    g_plugin.NextPreset(g_plugin.m_fBlendTimeAuto);
+  }
 
-    // Only honour the "show cover when pressing b" shortcut while cover display itself
-    // is enabled (same gate as the song-change path above). Without a loaded track the
-    // sprite would show the cover file left over from the previous one.
-    if (explicitPoll && g_plugin.m_DisplayCover && g_plugin.m_DisplayCoverWhenPressingB &&
-        milkwave.HasCurrentTrack()) {
+  // The first track discovered after startup is not flagged as a song change.
+  if (milkwave.updated && !explicitPoll && !explicitCoverPoll && g_plugin.m_DisplayCover &&
+      (milkwave.isSongChange || g_plugin.m_DisplayCoverAlways) && milkwave.HasCurrentTrack()) {
+    g_plugin.LaunchSprite(0, -1);
+  }
+
+  if (g_plugin.m_DisplayCover && milkwave.HasCurrentTrack()) {
+    if (explicitPoll && g_plugin.m_DisplayCoverAlways) {
+      g_plugin.LaunchSprite(0, -1);
+    } else if (explicitCoverPoll && coverUpdated && !milkwave.doPollCoverExplicit) {
       g_plugin.LaunchSprite(0, -1);
     }
+  }
 
-    milkwave.doPollExplicit = false;
+  const bool showSongInfo = explicitPoll || (milkwave.updated && g_plugin.m_SongInfoPollingEnabled && !coverOnlyPoll);
+  if (showSongInfo) {
     wchar_t buf[512];
 
     // Convert wchar_t array to std::string
@@ -2436,8 +2413,7 @@ void RenderFrame() {
     g_plugin.ClearErrors(ERR_MSG_BOTTOM_EXTRA_2);
     g_plugin.ClearErrors(ERR_MSG_BOTTOM_EXTRA_3);
 
-    // 'b' pins the info to the screen, otherwise it only shows up for a few seconds
-    // (and flashes on every track change).
+    // The Always mode pins the info to the screen; other modes show it briefly.
     const float songInfoSeconds = g_plugin.m_bShowSongInfo ? kSongInfoPermanentSeconds : g_plugin.m_SongInfoDisplaySeconds;
 
     // Iterate over tokens in reverse order
@@ -2464,9 +2440,9 @@ void RenderFrame() {
         }
       }
     }
-
-    milkwave.updated = false;
   }
+  milkwave.updated = false;
+  milkwave.doPollExplicit = false;
 
   g_plugin.PluginRender(
       (unsigned char*)pcmLeftOut,
