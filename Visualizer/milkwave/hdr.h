@@ -25,6 +25,7 @@ public:
     // False requests SDR fallback and supplies an error message.
     bool Present(IDirect3DDevice9* source, std::wstring& reason);
     bool Active() const;
+    void ResizeChildToParent();
     bool BeginLegacyComposite(IDirect3DDevice9* source);
     bool EndLegacyComposite(IDirect3DDevice9* source, bool expandHighlights = true);
     bool ExpandPresetHighlights(IDirect3DDevice9* source); // inside scene, before overlays
@@ -33,7 +34,7 @@ public:
     HdrSettings settings;
     // Display text only; refuses feedback/title burn-in render targets.
     bool BindTextShader(IDirect3DDevice9* source, bool brighten = true,
-        bool screenSpaceVertices = true);
+        bool lyrics = true);
 private:
     struct Impl;
     std::unique_ptr<Impl> p;

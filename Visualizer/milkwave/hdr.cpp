@@ -351,6 +351,12 @@ HdrPresenter::HdrPresenter()=default;
 HdrPresenter::~HdrPresenter()=default;
 void HdrPresenter::Reset(){p.reset();}
 bool HdrPresenter::Active()const{return p&&p->chain;}
+void HdrPresenter::ResizeChildToParent() {
+    if (!p || !p->child || !IsWindow(p->parent)) return;
+    RECT client={};
+    if (!GetClientRect(p->parent,&client) || client.right<=0 || client.bottom<=0) return;
+    SetWindowPos(p->child,HWND_TOP,0,0,client.right,client.bottom,SWP_NOACTIVATE|SWP_SHOWWINDOW);
+}
 bool HdrPresenter::Prepare(IDirect3DDevice9* source,HWND window,std::wstring& reason){
     reason.clear();
     ComPtr<IDirect3DSurface9> back;D3DSURFACE_DESC desc={};
@@ -382,27 +388,22 @@ bool HdrPresenter::BeginFrame(IDirect3DDevice9* source){
     p->frameReady=SUCCEEDED(source->Clear(0,nullptr,D3DCLEAR_TARGET,0,1,0));
     return p->frameReady;
 }
-bool HdrPresenter::BindTextShader(IDirect3DDevice9* source,bool brighten,bool screenSpaceVertices) {
+bool HdrPresenter::BindTextShader(IDirect3DDevice9* source,bool brighten,bool lyrics) {
     if (!p || !p->originalTarget || source!=p->sourceDevice.Get()) return false;
     ComPtr<IDirect3DSurface9> current,display;
     if (FAILED(source->GetRenderTarget(0,&current)) || FAILED(p->shared9->GetSurfaceLevel(0,&display)) || current.Get()!=display.Get()) return false;
-    float requested=screenSpaceVertices?settings.lyricsBrightness:settings.titleBrightness;
+    float requested=lyrics?settings.lyricsBrightness:settings.titleBrightness;
     float gain=brighten?requested:1.0f;
     const float values[]={gain,0,0,0};
-    if (!screenSpaceVertices) {
-        // Titles use XYZ geometry, whereas lyrics bypass vertex processing with
-        // XYZRHW. Supply color/UV semantics explicitly instead of depending on
-        // the fixed-function vertex converter and inherited texture routing.
-        D3DMATRIX world,view,projection;
-        if (FAILED(source->GetTransform(D3DTS_WORLD,&world)) || FAILED(source->GetTransform(D3DTS_VIEW,&view)) || FAILED(source->GetTransform(D3DTS_PROJECTION,&projection))) return false;
-        auto multiply=[](const D3DMATRIX& a,const D3DMATRIX& b) {
-            D3DMATRIX out={};
-            for(int row=0;row<4;++row)for(int col=0;col<4;++col)for(int k=0;k<4;++k)out.m[row][col]+=a.m[row][k]*b.m[k][col];
-            return out;
-        };
-        D3DMATRIX transform=multiply(multiply(world,view),projection);
-        if (FAILED(source->SetVertexShader(p->titleVertex.Get())) || FAILED(source->SetVertexShaderConstantF(0,&transform._11,4))) return false;
-    }
+    D3DMATRIX world,view,projection;
+    if (FAILED(source->GetTransform(D3DTS_WORLD,&world)) || FAILED(source->GetTransform(D3DTS_VIEW,&view)) || FAILED(source->GetTransform(D3DTS_PROJECTION,&projection))) return false;
+    auto multiply=[](const D3DMATRIX& a,const D3DMATRIX& b) {
+        D3DMATRIX out={};
+        for(int row=0;row<4;++row)for(int col=0;col<4;++col)for(int k=0;k<4;++k)out.m[row][col]+=a.m[row][k]*b.m[k][col];
+        return out;
+    };
+    D3DMATRIX transform=multiply(multiply(world,view),projection);
+    if (FAILED(source->SetVertexShader(p->titleVertex.Get())) || FAILED(source->SetVertexShaderConstantF(0,&transform._11,4))) return false;
     return SUCCEEDED(source->SetSamplerState(0, D3DSAMP_SRGBTEXTURE, FALSE)) &&
         SUCCEEDED(source->SetPixelShader(p->textPixelShader.Get())) &&
         SUCCEEDED(source->SetPixelShaderConstantF(0,values,1));
@@ -511,6 +512,6 @@ bool HdrPresenter::Present(IDirect3DDevice9* source,std::wstring& reason){
     p->context->End(p->done11.Get());p->context->Flush();
     const auto start=std::chrono::steady_clock::now();
     for(;;){const HRESULT done=p->context->GetData(p->done11.Get(),nullptr,0,0);if(done==S_OK)break;if(FAILED(done)||std::chrono::steady_clock::now()-start>std::chrono::milliseconds(250)){reason=L"HDR GPU synchronization failed; SDR output restored.";Reset();return false;}SwitchToThread();}
-    RECT client={};GetClientRect(p->parent,&client);SetWindowPos(p->child,HWND_TOP,0,0,client.right,client.bottom,SWP_NOACTIVATE|SWP_SHOWWINDOW);
+    ResizeChildToParent();
     return true;
 }

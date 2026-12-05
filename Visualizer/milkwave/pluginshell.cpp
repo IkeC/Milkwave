@@ -2654,6 +2654,7 @@ LRESULT CPluginShell::PluginShellWindowProc(HWND hWnd, unsigned uMsg, WPARAM wPa
           OnUserResizeWindow();
       }
 
+      g_plugin.m_hdr.ResizeChildToParent();
       break;
 
     case WM_ENTERSIZEMOVE:
