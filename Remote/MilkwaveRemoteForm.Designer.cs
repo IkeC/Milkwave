@@ -3738,6 +3738,7 @@ namespace MilkwaveRemote
       chkHdrActive.TextImageRelation = TextImageRelation.ImageAboveText;
       toolTip1.SetToolTip(chkHdrActive, "Activate HDR output");
       chkHdrActive.UseVisualStyleBackColor = true;
+      chkHdrActive.CheckedChanged += chkHdrActive_CheckedChanged;
       // 
       // btnHdrConfig
       // 
@@ -3748,6 +3749,7 @@ namespace MilkwaveRemote
       btnHdrConfig.Text = "Config";
       toolTip1.SetToolTip(btnHdrConfig, "Open HDR settings dialog");
       btnHdrConfig.UseVisualStyleBackColor = true;
+      btnHdrConfig.Click += btnHdrConfig_Click;
       // 
       // label21
       // 

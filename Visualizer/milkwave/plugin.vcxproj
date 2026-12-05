@@ -197,6 +197,9 @@
     <ClCompile Include="plugin_inputmix_render.cpp" />
     <ClCompile Include="VideoCapture.cpp" />
     <ClCompile Include="dxcontext.cpp" />
+    <ClCompile Include="hdr.cpp">
+      <AdditionalIncludeDirectories>$(WindowsSdkDir)Include\$(WindowsTargetPlatformVersion)\um;$(WindowsSdkDir)Include\$(WindowsTargetPlatformVersion)\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <ClCompile Include="fft.cpp" />
     <ClCompile Include="menu.cpp" />
     <ClCompile Include="Lyrics.cpp" />
@@ -244,6 +247,7 @@
     <ClInclude Include="AutoWide.h" />
     <ClInclude Include="defines.h" />
     <ClInclude Include="dxcontext.h" />
+    <ClInclude Include="hdr.h" />
     <ClInclude Include="fft.h" />
     <ClInclude Include="md_defines.h" />
     <ClInclude Include="menu.h" />

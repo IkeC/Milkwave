@@ -56,6 +56,13 @@ namespace MilkwaveRemote {
     private int textBorderColorR = 0;  // outline color for messages/notifications (TextBorderColorR/G/B)
     private int textBorderColorG = 0;
     private int textBorderColorB = 0;
+    private decimal hdrPaperWhiteNits = 0m;
+    private decimal hdrPeakNits = 0m;
+    private decimal hdrHighlightStrength = 1.0m;
+    private decimal hdrCompression = 1.0m;
+    private decimal hdrTitleBrightness = 1.5m;
+    private decimal hdrLyricsBrightness = 1.5m;
+    private bool hdrSettingsReceived;
     private uint lastControllerButtons = 0;
     private Dictionary<int, string> controllerConfig = new();
 
@@ -1786,6 +1793,7 @@ namespace MilkwaveRemote {
     }
 
     private void ConnectToInstance((int pid, string name, string exePath) target, bool autoSwitch = true) {
+      hdrSettingsReceived = false;
       DetachAndDisposeActiveClient();
       var pipeClient = new PipeClient();
       pipeClient.MessageReceived += OnPipeMessageReceived;
@@ -1833,6 +1841,7 @@ namespace MilkwaveRemote {
     }
 
     private void ConnectToNetworkTarget(NetworkRemoteTarget target) {
+      hdrSettingsReceived = false;
       DetachAndDisposeActiveClient();
       var client = new TcpVisualizerClient();
       client.MessageReceived += OnPipeMessageReceived;
@@ -2117,6 +2126,25 @@ namespace MilkwaveRemote {
               try {
                 if (key.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase)) {
                   chkSpoutActive.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                } else if (key.Equals("HDR_ACTIVE", StringComparison.OrdinalIgnoreCase)) {
+                  chkHdrActive.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                } else if (key.Equals("HDR_RUNNING", StringComparison.OrdinalIgnoreCase)) {
+                  toolTip1.SetToolTip(chkHdrActive, value.Equals("1", StringComparison.OrdinalIgnoreCase)
+                    ? "HDR output is active (Ctrl+Alt+H toggles it in the Visualizer)"
+                    : "Activate HDR output (requires Windows HDR and a compatible display; Ctrl+Alt+H toggles it in the Visualizer)");
+                } else if (key.Equals("HDR_PAPERWHITE", StringComparison.OrdinalIgnoreCase)) {
+                  hdrPaperWhiteNits = ParseHdrSetting(value, hdrPaperWhiteNits, 0m, 1000m);
+                } else if (key.Equals("HDR_PEAK", StringComparison.OrdinalIgnoreCase)) {
+                  hdrPeakNits = ParseHdrSetting(value, hdrPeakNits, 0m, 10000m);
+                } else if (key.Equals("HDR_HIGHLIGHTS", StringComparison.OrdinalIgnoreCase)) {
+                  hdrHighlightStrength = ParseHdrSetting(value, hdrHighlightStrength, 0m, 4m);
+                } else if (key.Equals("HDR_COMPRESSION", StringComparison.OrdinalIgnoreCase)) {
+                  hdrCompression = ParseHdrSetting(value, hdrCompression, 0.25m, 4m);
+                } else if (key.Equals("HDR_TITLE_BRIGHTNESS", StringComparison.OrdinalIgnoreCase)) {
+                  hdrTitleBrightness = ParseHdrSetting(value, hdrTitleBrightness, 0.1m, 4m);
+                } else if (key.Equals("HDR_LYRICS_BRIGHTNESS", StringComparison.OrdinalIgnoreCase)) {
+                  hdrLyricsBrightness = ParseHdrSetting(value, hdrLyricsBrightness, 0.1m, 4m);
+                  hdrSettingsReceived = true;
                 } else if (key.Equals("FIXEDSIZE", StringComparison.OrdinalIgnoreCase)) {
                   chkSpoutFixedSize.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
                 } else if (key.Equals("FIXEDWIDTH", StringComparison.OrdinalIgnoreCase)) {
@@ -2789,8 +2817,10 @@ namespace MilkwaveRemote {
               statusMessage = $"Sent '{messageToSend}' to {ConnectedVisualizerName}";
             }
 
-            // if line doesn't contain font face, size or color, use form-defined values
-            if (type == MessageType.Message || type == MessageType.Raw) {
+            // Apply message styling only to rendered messages, not arbitrary MIP commands.
+            bool applyMessageFormatting = type == MessageType.Message ||
+              (type == MessageType.Raw && message.StartsWith("MSG|", StringComparison.OrdinalIgnoreCase));
+            if (applyMessageFormatting) {
               if (!message.Contains("font=")) {
                 message += "|font=" + cboFonts.Text;
               }
@@ -7070,6 +7100,84 @@ namespace MilkwaveRemote {
       if (!updatingSettingsParams) {
         SendToMilkwaveVisualizer("", MessageType.SpoutActive);
       }
+    }
+
+    private void chkHdrActive_CheckedChanged(object sender, EventArgs e) {
+      if (!updatingSettingsParams) {
+        SendToMilkwaveVisualizer("HDR_ACTIVE=" + (chkHdrActive.Checked ? "1" : "0"), MessageType.Raw);
+      }
+    }
+
+    private static decimal ParseHdrSetting(string value, decimal current, decimal minimum, decimal maximum) {
+      return decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal parsed)
+        ? Math.Clamp(parsed, minimum, maximum)
+        : current;
+    }
+
+    private void btnHdrConfig_Click(object sender, EventArgs e) {
+      if (chkVisualizerMulti.Checked) {
+        MessageBox.Show(this,
+          "Turn off Multi Visualizer mode to configure HDR for one Visualizer at a time.",
+          "HDR Configuration", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return;
+      }
+
+      if (!hdrSettingsReceived) {
+        MessageBox.Show(this,
+          "Connect to the Visualizer through its local named pipe to load current HDR settings. You can also edit its settings.ini directly.",
+          "HDR Configuration", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return;
+      }
+
+      var initialValues = new HdrConfigValues {
+        PaperWhiteNits = hdrPaperWhiteNits,
+        PeakNits = hdrPeakNits,
+        HighlightStrength = hdrHighlightStrength,
+        Compression = hdrCompression,
+        TitleBrightness = hdrTitleBrightness,
+        LyricsBrightness = hdrLyricsBrightness
+      };
+      if (!IsPipeConnected) {
+        MessageBox.Show(this,
+          "Connect to a running Visualizer to apply and save HDR settings. You can also edit its settings.ini directly.",
+          "HDR Configuration", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return;
+      }
+
+      using var dialog = new HdrConfigForm(
+        initialValues, toolStripMenuItemDarkMode.Checked, ApplyHdrSettings);
+      dialog.ShowDialog(this);
+    }
+
+    private void ApplyHdrSettings(HdrConfigValues settings) {
+      if (!IsPipeConnected) {
+        MessageBox.Show(this,
+          "The Visualizer is no longer connected. Reconnect before applying HDR settings.",
+          "HDR Configuration", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return;
+      }
+
+      string command = "HDR_SETTINGS|PAPERWHITE=" +
+        settings.PaperWhiteNits.ToString(CultureInfo.InvariantCulture) +
+        "|PEAK=" + settings.PeakNits.ToString(CultureInfo.InvariantCulture) +
+        "|HIGHLIGHTS=" + settings.HighlightStrength.ToString(CultureInfo.InvariantCulture) +
+        "|COMPRESSION=" + settings.Compression.ToString(CultureInfo.InvariantCulture) +
+        "|TITLEBRIGHTNESS=" + settings.TitleBrightness.ToString(CultureInfo.InvariantCulture) +
+        "|LYRICSBRIGHTNESS=" + settings.LyricsBrightness.ToString(CultureInfo.InvariantCulture);
+      if (!PipeSendToSelectedOnly(command)) {
+        MessageBox.Show(this,
+          "Could not send HDR settings to the Visualizer. Check the connection and try again.",
+          "HDR Configuration", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        return;
+      }
+
+      hdrPaperWhiteNits = settings.PaperWhiteNits;
+      hdrPeakNits = settings.PeakNits;
+      hdrHighlightStrength = settings.HighlightStrength;
+      hdrCompression = settings.Compression;
+      hdrTitleBrightness = settings.TitleBrightness;
+      hdrLyricsBrightness = settings.LyricsBrightness;
+      SetStatusText($"Applied HDR settings to {ConnectedVisualizerName}");
     }
 
     private void chkSpoutFixedSize_CheckedChanged(object sender, EventArgs e) {

@@ -724,6 +724,11 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
                 break;
               }
               case 'H': {
+                if (bCtrlHeldDown && !bShiftHeldDown &&
+                    (GetKeyState(VK_MENU) & 0x8000) != 0) {
+                  SetHdrActive(!m_bHdrEnabled);
+                  return 0;
+                }
                 if (bCtrlHeldDown) {
                   if (bShiftHeldDown) {
                     m_ColShiftHue -= 0.02f;

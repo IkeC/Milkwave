@@ -6,6 +6,7 @@
   - Taskbar thumbnail opacity buttons halve/double the window opacity instead of stepping by 5%
   - Desktop Mode (Ctrl+F9) can cover a specific monitor; Shift+F9 cycles all monitors, the primary monitor and each connected monitor
   - Animation time can be slowed down or sped up (Ctrl+T / Ctrl+Shift+T, 0–4x) and reset to normal speed (Ctrl+Alt+T), without jumps in the running animation; `SET_TIME` sets the animation clock directly and the N-key monitor shows the speed factor
+  - Viusalizer HDR output (Ctrl+Alt+H)
 
 * Remote
   - Startup UI Optimization
@@ -16,10 +17,10 @@
   - Desktop Mode list shows "All Monitors" and every connected monitor, refreshed when a monitor is added or removed (falling back to the primary monitor)
   - "Reset Time", "Slow Down Time", "Speed Up Time" and "Normal Time Speed" commands (Ctrl+T / Ctrl+Shift+T / Ctrl+Alt+T); Ctrl+T no longer saves tags
   - Tab scroll arrows follow the dark theme instead of staying light
+  - HDR Active and Config controls; calibration applies immediately and saves to the Visualizer's `settings.ini`
 
 * TODO
   - No Remote icon
-  - HDR from BMV
   - Precompile?
   
 ## v4.2 (2026-11-01)

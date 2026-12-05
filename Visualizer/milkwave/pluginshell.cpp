@@ -143,6 +143,10 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <multimon.h>
 #include "AutoCharFn.h"
 #include <mmsystem.h>
+#include "plugin.h"
+#pragma comment(lib, "comctl32.lib")
+
+extern CPlugin g_plugin;
 #pragma comment(lib, "winmm.lib")   // for timeGetTime
 #pragma comment(lib, "user32.lib")  // ensure GetSystemMetrics (user32) is linked
 
@@ -888,6 +892,7 @@ int CPluginShell::AllocateDX9Stuff() {
 
 void CPluginShell::CleanUpDX9Stuff(int final_cleanup) {
   ResetFullResTextOverlay();
+  g_plugin.m_hdr.Reset();
 
   // ALWAYS unbind the textures before releasing textures,
   // otherwise they might still have a hanging reference!
@@ -1659,7 +1664,7 @@ void CPluginShell::ReleaseFullResTextOverlay() {
 }
 
 void CPluginShell::EnsureFullResTextOverlay() {
-  const bool wanted = !m_vj_mode && !IsSpoutActiveAndFixed() &&
+  const bool wanted = !g_plugin.m_bHdrEnabled && !m_vj_mode && !IsSpoutActiveAndFixed() &&
                       GetEffectiveRenderQuality(GetWidth(), GetHeight()) < 0.999f;
   if (!wanted) {
     ReleaseFullResTextOverlay();
@@ -1793,9 +1798,31 @@ void CPluginShell::DrawAndDisplay(int redraw) {
     m_left_edge = m_right_edge = -99999;
   }
 
+  IDirect3DDevice9* pDevice = m_lpDX->m_lpDevice;
+  bool hdrFrameStarted = false;
+  if (g_plugin.m_bHdrEnabled) {
+    const bool presenterWasActive = g_plugin.m_hdr.Active();
+    std::wstring reason;
+    if (g_plugin.m_hdr.Prepare(pDevice, GetPluginWindow(), reason) &&
+        g_plugin.m_hdr.BeginFrame(pDevice)) {
+      hdrFrameStarted = true;
+      if (!presenterWasActive)
+        g_plugin.SendSettingsInfoToMilkwaveRemote();
+    } else {
+      if (reason.empty())
+        reason = L"HDR frame initialization failed; SDR output restored.";
+      g_plugin.m_hdr.Reset();
+      g_plugin.SetHdrActive(false, false);
+      wchar_t reasonMessage[256] = {};
+      wcsncpy_s(reasonMessage, _countof(reasonMessage), reason.c_str(), _TRUNCATE);
+      g_plugin.AddNotification(reasonMessage);
+    }
+  }
+
   EnsureFullResTextOverlay();
 
-  if (D3D_OK == m_lpDX->m_lpDevice->BeginScene()) {
+  const bool sceneStarted = D3D_OK == pDevice->BeginScene();
+  if (sceneStarted) {
     MyRenderFn(redraw);
 
     PrepareFor2DDrawing_B(GetDevice(), GetWidth(), GetHeight());
@@ -1854,7 +1881,17 @@ void CPluginShell::DrawAndDisplay(int redraw) {
       if (pMainTarget) pMainTarget->Release();
     }
 
-    m_lpDX->m_lpDevice->EndScene();
+    pDevice->EndScene();
+  }
+
+  if (hdrFrameStarted) {
+    if (!sceneStarted || !g_plugin.m_hdr.EndFrame(pDevice)) {
+      g_plugin.m_hdr.Reset();
+      g_plugin.SetHdrActive(false, false);
+      wchar_t reason[] = L"HDR frame composition failed; SDR output restored.";
+      g_plugin.AddNotification(reason);
+      hdrFrameStarted = false;
+    }
   }
 
   // VJ Mode:
@@ -1895,6 +1932,16 @@ void CPluginShell::DrawAndDisplay(int redraw) {
 
   if (m_vjd3d9_device && !m_hidden_textwnd)
     m_vjd3d9_device->Present(NULL, NULL, NULL, NULL);
+
+  if (hdrFrameStarted) {
+    std::wstring reason;
+    if (!g_plugin.m_hdr.Present(pDevice, reason)) {
+      g_plugin.SetHdrActive(false, false);
+      wchar_t reasonMessage[256] = {};
+      wcsncpy_s(reasonMessage, _countof(reasonMessage), reason.c_str(), _TRUNCATE);
+      g_plugin.AddNotification(reasonMessage);
+    }
+  }
 }
 
 void CPluginShell::EnforceMaxFPS() {

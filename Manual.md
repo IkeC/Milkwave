@@ -78,6 +78,22 @@ Check "DX12" to use the MDropDX12 Visualizer instead of the standard Milkwave Vi
 
 Your audio input and output devices are displayed after the "Device" label. If you don't wish to see input devices (such as microphones), set _settings.ini:IncludeInputDevices=0_. Use "Set" to set the Visualizer input source to the selected device. Use Ctrl+D in the Visualizer window to display the currently active device.
 
+### HDR output
+
+The HDR controls are in the "In/Out" tab. Before enabling HDR, turn on HDR for the Visualizer's display in Windows Settings. HDR output also requires a compatible HDR display and a windowed DX9 renderer. Use "Active" in the Remote, or press Ctrl+Alt+H in the Visualizer, to toggle HDR output. If HDR cannot be started, the Visualizer reports the reason and continues in SDR.
+
+Select "Config" to open the HDR calibration window. "Apply" sends the values to the running Visualizer immediately and saves them in the `[Settings]` section of its _settings.ini_; the window stays open so you can adjust and apply again. "Reset defaults" restores all fields, and double-clicking an individual value label restores just that field. Close the window with "Close" when finished.
+
+The calibration fields are:
+
+- **Reference white (nits):** HDR reference-white luminance; `0` follows the value reported by Windows.
+- **Display peak (nits):** maximum display luminance; `0` follows display metadata. When both values are nonzero, display peak must be at least reference white.
+- **Highlight strength:** how strongly preset colors above SDR white expand into HDR headroom; `0` disables this expansion.
+- **Highlight compression:** controls highlight roll-off; higher values compress over-range highlights more.
+- **Title/custom message brightness** and **Lyrics brightness:** linear brightness multipliers for HDR text and lyrics.
+
+The Config window needs the current settings from one connected Visualizer. Turn off "Multi" and connect through the local named pipe before opening it; TCP connections do not provide the settings snapshot needed by the window. You can also edit the HDR keys directly in the Visualizer's _settings.ini_.
+
 Use "Amp" to amplify the virtual audio level for the Visualizer, eg. if you feel the preset should react more to your music. If "Link" is checked, left and right audio channels are amplified equally.
 
 The elements here also allow you to mix video sources such as webcams or Spout feeds into the Visualizer output. You can either mix a webcam input or a Spout feed, using the "Mix" buttons. If you want to use [OBS](https://obsproject.com/) as a source, activate Spout output in OBS rather than using the OBS virtual camera, as the latter is not supported by Milkwave.

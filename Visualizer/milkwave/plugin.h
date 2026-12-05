@@ -43,6 +43,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "texmgr.h"
 #include "state.h"
 #include "VideoCapture.h"
+#include "hdr.h"
 #include <vector>
 #include <array>
 #include "../ns-eel2-shim/ns-eel.h"
@@ -343,6 +344,8 @@ class CPlugin : public CPluginShell {
   bool bInitialized;           // did it work ?
   bool OpenSender(unsigned int width, unsigned int height);
   void OpenMilkwaveRemote();
+  void SetHdrActive(bool active, bool notify = true);
+  void SaveHdrSettings();
   void SetAudioDeviceDisplayName(const wchar_t* displayName, bool isRenderDevice);
   void SetAMDFlag();
 
@@ -356,6 +359,8 @@ class CPlugin : public CPluginShell {
   void ShowDirectXMissingMessage();
 
   bool bSpoutChanged;  // set to write config on exit
+  bool m_bHdrEnabled = false;
+  HdrPresenter m_hdr;
 
   bool bEnablePresetStartup;
   bool bAutoLockPresetWhenNoMusic;

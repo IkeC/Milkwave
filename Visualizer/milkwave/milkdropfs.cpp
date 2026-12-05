@@ -1209,6 +1209,14 @@ void CPlugin::RenderFrame(int bRedraw) {
     if (m_InvertPresetOutput)
       InvertBackBuffer();
 
+    if (m_hdr.Active() && !m_hdr.ExpandPresetHighlights(lpDevice)) {
+      static bool loggedHdrHighlightFailure = false;
+      if (!loggedHdrHighlightFailure) {
+        OutputDebugStringW(L"HDR preset highlight expansion failed; continuing without highlight expansion.\n");
+        loggedHdrHighlightFailure = true;
+      }
+    }
+
   }
 
   // Update video capture texture if enabled
@@ -1241,6 +1249,9 @@ void CPlugin::RenderFrame(int bRedraw) {
   RenderLyricsOverlay(false, GetBackBufferWidth(), GetBackBufferHeight());
   // The cover was deferred to the overlay for the same reason.
   DrawDeferredCoverSprites(SPRITE_PASS_COVER_BACKBUFFER);
+
+  if (bSpoutOut && m_hdr.Active())
+    m_hdr.CaptureSdrExport(lpDevice);
 
   // flip buffers
   IDirect3DTexture9* pTemp = m_lpVS[0];
@@ -1291,7 +1302,9 @@ void CPlugin::RenderFrame(int bRedraw) {
 
     // Grab the backbuffer from the Direct3D device
     LPDIRECT3DSURFACE9 back_buffer = NULL;
-    HRESULT hr = GetDevice()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back_buffer);
+    HRESULT hr = m_hdr.GetSdrExport(&back_buffer)
+        ? S_OK
+        : GetDevice()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back_buffer);
     // HRESULT hr = GetDevice()->GetRenderTarget(0, &back_buffer); // Faster ?
     if (SUCCEEDED(hr)) {
       // Create a sender at the size of the backbuffer
@@ -5929,6 +5942,21 @@ void CPlugin::ShowSongTitleAnim(int w, int h, float fProgress, int supertextInde
     baseOffsetY = 0;
   }
 
+  const bool hdrTextActive = m_hdr.Active();
+  IDirect3DVertexShader9* oldHdrVertexShader = NULL;
+  IDirect3DPixelShader9* oldHdrPixelShader = NULL;
+  float oldHdrVertexConstants[16] = {};
+  float oldHdrPixelConstants[4] = {};
+  DWORD oldHdrSrgbTexture = 0;
+  if (hdrTextActive) {
+    lpDevice->GetVertexShader(&oldHdrVertexShader);
+    lpDevice->GetPixelShader(&oldHdrPixelShader);
+    lpDevice->GetVertexShaderConstantF(0, oldHdrVertexConstants, 4);
+    lpDevice->GetPixelShaderConstantF(0, oldHdrPixelConstants, 1);
+    lpDevice->GetSamplerState(0, D3DSAMP_SRGBTEXTURE, &oldHdrSrgbTexture);
+    m_hdr.BindTextShader(lpDevice, true, false);
+  }
+
   for (int it = start_it; it < 2; it++) {
     // colors
     {
@@ -5970,9 +5998,27 @@ void CPlugin::ShowSongTitleAnim(int w, int h, float fProgress, int supertextInde
       wchar_t errMsg[256];
       swprintf(errMsg, sizeof(errMsg) / sizeof(errMsg[0]), L"DrawIndexedPrimitiveUP failed\n");
       OutputDebugStringW(errMsg);
+      if (hdrTextActive) {
+        lpDevice->SetVertexShader(oldHdrVertexShader);
+        lpDevice->SetPixelShader(oldHdrPixelShader);
+        lpDevice->SetVertexShaderConstantF(0, oldHdrVertexConstants, 4);
+        lpDevice->SetPixelShaderConstantF(0, oldHdrPixelConstants, 1);
+        lpDevice->SetSamplerState(0, D3DSAMP_SRGBTEXTURE, oldHdrSrgbTexture);
+        SafeRelease(oldHdrVertexShader);
+        SafeRelease(oldHdrPixelShader);
+      }
       return;
     }
   }
 
+  if (hdrTextActive) {
+    lpDevice->SetVertexShader(oldHdrVertexShader);
+    lpDevice->SetPixelShader(oldHdrPixelShader);
+    lpDevice->SetVertexShaderConstantF(0, oldHdrVertexConstants, 4);
+    lpDevice->SetPixelShaderConstantF(0, oldHdrPixelConstants, 1);
+    lpDevice->SetSamplerState(0, D3DSAMP_SRGBTEXTURE, oldHdrSrgbTexture);
+    SafeRelease(oldHdrVertexShader);
+    SafeRelease(oldHdrPixelShader);
+  }
   lpDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
 }

@@ -11,6 +11,73 @@
 #include "wasabi.h"
 #include <strsafe.h>
 #include <cmath>
+#include <cwchar>
+
+namespace {
+bool ParseHdrSettingsCommand(const wchar_t* command, HdrSettings& settings) {
+  constexpr size_t fieldCount = 6;
+  const wchar_t* names[fieldCount] = {
+      L"PAPERWHITE", L"PEAK", L"HIGHLIGHTS", L"COMPRESSION",
+      L"TITLEBRIGHTNESS", L"LYRICSBRIGHTNESS"};
+  const float minimums[fieldCount] = {0.0f, 0.0f, 0.0f, 0.25f, 0.1f, 0.1f};
+  const float maximums[fieldCount] = {1000.0f, 10000.0f, 4.0f, 4.0f, 4.0f, 4.0f};
+  float parsedValues[fieldCount] = {};
+  bool found[fieldCount] = {};
+
+  if (wcsncmp(command, L"HDR_SETTINGS|", 13) != 0)
+    return false;
+
+  std::wstring payload(command + 13);
+  size_t start = 0;
+  while (start < payload.size()) {
+    const size_t end = payload.find(L'|', start);
+    const std::wstring field = payload.substr(start, end == std::wstring::npos ? end : end - start);
+    const size_t separator = field.find(L'=');
+    if (separator == std::wstring::npos || separator == 0 || separator + 1 >= field.size())
+      return false;
+
+    size_t index = 0;
+    for (; index < fieldCount; ++index) {
+      if (field.compare(0, separator, names[index]) == 0 &&
+          wcslen(names[index]) == separator)
+        break;
+    }
+    if (index == fieldCount || found[index])
+      return false;
+
+    const wchar_t* value = field.c_str() + separator + 1;
+    wchar_t* parsedEnd = nullptr;
+    const float parsed = std::wcstof(value, &parsedEnd);
+    if (parsedEnd == value || *parsedEnd != L'\0' || !std::isfinite(parsed) ||
+        parsed < minimums[index] || parsed > maximums[index])
+      return false;
+
+    parsedValues[index] = parsed;
+    found[index] = true;
+    if (end == std::wstring::npos)
+      break;
+    start = end + 1;
+    if (start == payload.size())
+      return false;
+  }
+
+  for (bool present : found) {
+    if (!present)
+      return false;
+  }
+  if (parsedValues[0] > 0.0f && parsedValues[1] > 0.0f &&
+      parsedValues[1] < parsedValues[0])
+    return false;
+
+  settings.paperWhite = parsedValues[0];
+  settings.peak = parsedValues[1];
+  settings.highlights = parsedValues[2];
+  settings.compression = parsedValues[3];
+  settings.titleBrightness = parsedValues[4];
+  settings.lyricsBrightness = parsedValues[5];
+  return true;
+}
+}  // namespace
 
 void CPlugin::ReadCustomMessages() {
   int n;
@@ -581,6 +648,28 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
     std::wstring message(sMessage + 8);
     fOpacity = std::stof(message);
     SetOpacity(GetPluginWindow());
+  } else if (wcscmp(sMessage, L"HDR_ACTIVE") == 0) {
+    SetHdrActive(!m_bHdrEnabled);
+  } else if (wcscmp(sMessage, L"HDR_ACTIVE=1") == 0) {
+    SetHdrActive(true);
+  } else if (wcscmp(sMessage, L"HDR_ACTIVE=0") == 0) {
+    SetHdrActive(false);
+  } else if (wcsncmp(sMessage, L"HDR_ACTIVE", 10) == 0) {
+    wchar_t error[] = L"Invalid HDR_ACTIVE value; use 0 or 1.";
+    AddNotification(error);
+  } else if (wcsncmp(sMessage, L"HDR_SETTINGS|", 13) == 0) {
+    HdrSettings settings;
+    if (!ParseHdrSettingsCommand(sMessage, settings)) {
+      wchar_t error[] = L"Invalid HDR_SETTINGS values; check the ranges and display peak.";
+      AddNotification(error);
+    } else {
+      m_hdr.settings = settings;
+      m_hdr.Reset();
+      SaveHdrSettings();
+      wchar_t status[] = L"HDR settings saved";
+      AddNotification(status);
+      SendSettingsInfoToMilkwaveRemote();
+    }
   } else if (wcsncmp(sMessage, L"STATE", 5) == 0) {
     int display = static_cast<int>(std::ceil(100 * fOpacity));
     wchar_t buf[1024];

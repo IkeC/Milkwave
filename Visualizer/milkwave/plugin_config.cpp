@@ -2,6 +2,8 @@
 // Extracted from plugin.cpp
 
 #include "plugin.h"
+#include <algorithm>
+#include <cmath>
 #include "plugin_internals.h"
 #include "utility.h"
 #include "support.h"
@@ -399,6 +401,17 @@ void CPlugin::MyReadConfig() {
   bSpoutOut = GetPrivateProfileBoolW(L"Settings", L"bSpoutOut", bSpoutOut, pIni);
   bQualityAuto = GetPrivateProfileBoolW(L"Settings", L"bQualityAuto", bQualityAuto, pIni);
   bSpoutFixedSize = GetPrivateProfileBoolW(L"Settings", L"bSpoutFixedSize", bSpoutFixedSize, pIni);
+  m_bHdrEnabled = GetPrivateProfileBoolW(L"Settings", L"bHdrEnabled", false, pIni);
+  auto readHdrSetting = [pIni](const wchar_t* name, float fallback, float minimum, float maximum) {
+    const float value = GetPrivateProfileFloatW(L"Settings", const_cast<wchar_t*>(name), fallback, pIni);
+    return std::isfinite(value) ? (std::clamp)(value, minimum, maximum) : fallback;
+  };
+  m_hdr.settings.paperWhite = readHdrSetting(L"fHdrPaperWhiteNits", 0.0f, 0.0f, 1000.0f);
+  m_hdr.settings.peak = readHdrSetting(L"fHdrPeakNits", 0.0f, 0.0f, 10000.0f);
+  m_hdr.settings.highlights = readHdrSetting(L"fHdrHighlightStrength", 1.0f, 0.0f, 4.0f);
+  m_hdr.settings.compression = readHdrSetting(L"fHdrCompression", 1.0f, 0.25f, 4.0f);
+  m_hdr.settings.titleBrightness = readHdrSetting(L"fHdrTextBrightness", 1.5f, 0.1f, 4.0f);
+  m_hdr.settings.lyricsBrightness = readHdrSetting(L"fHdrLyricsBrightness", 1.5f, 0.1f, 4.0f);
   nSpoutFixedWidth = GetPrivateProfileIntW(L"Settings", L"nSpoutFixedWidth", nSpoutFixedWidth, pIni);
   nSpoutFixedHeight = GetPrivateProfileIntW(L"Settings", L"nSpoutFixedHeight", nSpoutFixedHeight, pIni);
   // ======================================
@@ -667,6 +680,17 @@ void CPlugin::MyReadConfig() {
 
 //----------------------------------------------------------------------
 
+void CPlugin::SaveHdrSettings() {
+  wchar_t* pIni = GetConfigIniFile();
+  WritePrivateProfileIntW(m_bHdrEnabled, L"bHdrEnabled", pIni, L"Settings");
+  WritePrivateProfileFloatW(m_hdr.settings.paperWhite, L"fHdrPaperWhiteNits", pIni, L"Settings");
+  WritePrivateProfileFloatW(m_hdr.settings.peak, L"fHdrPeakNits", pIni, L"Settings");
+  WritePrivateProfileFloatW(m_hdr.settings.highlights, L"fHdrHighlightStrength", pIni, L"Settings");
+  WritePrivateProfileFloatW(m_hdr.settings.compression, L"fHdrCompression", pIni, L"Settings");
+  WritePrivateProfileFloatW(m_hdr.settings.titleBrightness, L"fHdrTextBrightness", pIni, L"Settings");
+  WritePrivateProfileFloatW(m_hdr.settings.lyricsBrightness, L"fHdrLyricsBrightness", pIni, L"Settings");
+}
+
 void CPlugin::MyWriteConfig() {
   // Write the user's settings to the .INI file.
   // This gets called only when the user runs the config panel and hits OK.
@@ -697,6 +721,7 @@ void CPlugin::MyWriteConfig() {
   WritePrivateProfileIntW(bSpoutOut, L"bSpoutOut", pIni, L"Settings");
   WritePrivateProfileIntW(bQualityAuto, L"bQualityAuto", pIni, L"Settings");
   WritePrivateProfileIntW(bSpoutFixedSize, L"bSpoutFixedSize", pIni, L"Settings");
+  SaveHdrSettings();
   WritePrivateProfileIntW(nSpoutFixedWidth, L"nSpoutFixedWidth", pIni, L"Settings");
   WritePrivateProfileIntW(nSpoutFixedHeight, L"nSpoutFixedHeight", pIni, L"Settings");
   // ================================

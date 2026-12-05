@@ -791,7 +791,7 @@ void CPlugin::DrawLyricsTextureQuad(LPDIRECT3DTEXTURE9 tex, int useW, int useH, 
   lpDevice->GetTransform(D3DTS_VIEW, &oldView);
   lpDevice->GetTransform(D3DTS_WORLD, &oldWorld);
   DWORD oldAlphaEnable = 0, oldSrcBlend = 0, oldDestBlend = 0;
-  DWORD oldMag = 0, oldMin = 0, oldMip = 0;
+  DWORD oldMag = 0, oldMin = 0, oldMip = 0, oldSrgbTexture = 0;
   DWORD oldColorOp = 0, oldColorArg1 = 0, oldColorArg2 = 0;
   DWORD oldAlphaOp = 0, oldAlphaArg1 = 0, oldAlphaArg2 = 0;
   DWORD oldStage1ColorOp = 0, oldStage1AlphaOp = 0;
@@ -806,6 +806,7 @@ void CPlugin::DrawLyricsTextureQuad(LPDIRECT3DTEXTURE9 tex, int useW, int useH, 
   lpDevice->GetSamplerState(0, D3DSAMP_MAGFILTER, &oldMag);
   lpDevice->GetSamplerState(0, D3DSAMP_MINFILTER, &oldMin);
   lpDevice->GetSamplerState(0, D3DSAMP_MIPFILTER, &oldMip);
+  lpDevice->GetSamplerState(0, D3DSAMP_SRGBTEXTURE, &oldSrgbTexture);
   lpDevice->GetTextureStageState(0, D3DTSS_COLOROP, &oldColorOp);
   lpDevice->GetTextureStageState(0, D3DTSS_COLORARG1, &oldColorArg1);
   lpDevice->GetTextureStageState(0, D3DTSS_COLORARG2, &oldColorArg2);
@@ -875,7 +876,15 @@ void CPlugin::DrawLyricsTextureQuad(LPDIRECT3DTEXTURE9 tex, int useW, int useH, 
   v[2].x = cx - nxHalfW; v[2].y = cy + nxHalfH; v[2].z = 0; v[2].Diffuse = diffuse; v[2].tu = 0.0f; v[2].tv = vMax;
   v[3].x = cx + nxHalfW; v[3].y = cy + nxHalfH; v[3].z = 0; v[3].Diffuse = diffuse; v[3].tu = uMax; v[3].tv = vMax;
 
+  float oldPixelShaderConstants[4] = {};
+  const bool hdrTextActive = m_hdr.Active();
+  if (hdrTextActive) {
+    lpDevice->GetPixelShaderConstantF(0, oldPixelShaderConstants, 1);
+    m_hdr.BindTextShader(lpDevice, true, true);
+  }
   lpDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(SPRITEVERTEX));
+  if (hdrTextActive)
+    lpDevice->SetPixelShaderConstantF(0, oldPixelShaderConstants, 1);
 
   // Restore the state we modified.
   lpDevice->SetTransform(D3DTS_PROJECTION, &oldProj);
@@ -887,6 +896,7 @@ void CPlugin::DrawLyricsTextureQuad(LPDIRECT3DTEXTURE9 tex, int useW, int useH, 
   lpDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, oldMag);
   lpDevice->SetSamplerState(0, D3DSAMP_MINFILTER, oldMin);
   lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, oldMip);
+  lpDevice->SetSamplerState(0, D3DSAMP_SRGBTEXTURE, oldSrgbTexture);
   lpDevice->SetTextureStageState(0, D3DTSS_COLOROP, oldColorOp);
   lpDevice->SetTextureStageState(0, D3DTSS_COLORARG1, oldColorArg1);
   lpDevice->SetTextureStageState(0, D3DTSS_COLORARG2, oldColorArg2);
