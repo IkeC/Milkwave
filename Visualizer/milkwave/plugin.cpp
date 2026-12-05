@@ -2582,54 +2582,86 @@ void CPlugin::SetAMDFlag() {
 }
 
 #include <fstream>
+#include <string>
+#include <delayimp.h>
+
+namespace {
+HMODULE g_d3dx9Module = nullptr;
+
+FARPROC WINAPI MilkwaveDelayLoadHook(unsigned notification, PDelayLoadInfo delayInfo) {
+  if (notification == dliNotePreLoadLibrary && delayInfo && delayInfo->szDll &&
+      _stricmp(delayInfo->szDll, "d3dx9_43.dll") == 0 && g_d3dx9Module) {
+    return reinterpret_cast<FARPROC>(g_d3dx9Module);
+  }
+  return nullptr;
+}
+}  // namespace
+
+extern "C" const PfnDliHook __pfnDliNotifyHook2 = MilkwaveDelayLoadHook;
 
 bool CPlugin::CheckDX9DLL() {
-  // Try to load the DLL manually
-  HMODULE hD3DX = LoadLibrary(TEXT("D3DX9_43.dll"));
+  if (g_d3dx9Module)
+    return true;
+
+  HMODULE hD3DX = nullptr;
+  bool packaged = false;
+  wchar_t executablePath[MAX_PATH] = {};
+  const DWORD executableLength = GetModuleFileNameW(nullptr, executablePath, _countof(executablePath));
+  if (executableLength > 0 && executableLength < _countof(executablePath)) {
+    std::wstring packagedPath(executablePath, executableLength);
+    const std::wstring::size_type separator = packagedPath.find_last_of(L"\\/");
+    if (separator != std::wstring::npos) {
+      packagedPath.resize(separator + 1);
+      packagedPath += L"d3dx9_43.dll";
+      if (GetFileAttributesW(packagedPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        hD3DX = LoadLibraryW(packagedPath.c_str());
+        packaged = hD3DX != nullptr;
+      }
+    }
+  }
+
+  if (!hD3DX)
+    hD3DX = LoadLibraryW(L"d3dx9_43.dll");
 
   if (!hD3DX) {
     ShowDirectXMissingMessage();
     return false;
   }
 
-  // If successful, free the DLL (optional if you're linking statically)
-  FreeLibrary(hD3DX);
+  if (packaged &&
+      GetPrivateProfileIntW(L"Milkwave", L"DirectXRedistributionAccepted", 0, GetConfigIniFile()) != 1) {
+    const int response = MessageBoxW(
+        GetPluginWindow(),
+        L"Milkwave includes Microsoft's DirectX D3DX9 runtime component.\n\n"
+        L"By choosing Yes, you confirm that you have read and agree to the applicable Microsoft "
+        L"terms summarized in DirectX-Redistribution.txt. Use this component only as part of "
+        L"Milkwave on Windows; do not redistribute it separately, alter its notices, or imply "
+        L"Microsoft endorsement.\n\n"
+        L"Choose No to exit without using the component.",
+        L"Microsoft DirectX Component Terms",
+        MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST);
+    if (response != IDYES) {
+      FreeLibrary(hD3DX);
+      return false;
+    }
 
-  return true;
-}
-
-// Test for DirectX installation and warn if not installed
-//
-// Registry method only works for DirectX 9 and lower but that is OK
-bool CPlugin::CheckForDirectX9c() {
-  // HKLM\Software\Microsoft\DirectX\Version should be 4.09.00.0904
-  // handy information : http://en.wikipedia.org/wiki/DirectX
-  HKEY hRegKey;
-  LONG regres;
-  DWORD dwSize, major, minor, revision, notused;
-  char value[256];
-  dwSize = 256;
-
-  // Does the key exist
-  regres = RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\DirectX", NULL, KEY_READ, &hRegKey);
-  if (regres == ERROR_SUCCESS) {
-    // Read the key
-    regres = RegQueryValueExA(hRegKey, "Version", 0, NULL, (LPBYTE)value, &dwSize);
-    // Decode the string : 4.09.00.0904
-    sscanf_s(value, "%d.%d.%d.%d", &major, &minor, &notused, &revision);
-    // printf("DirectX registry : [%s] (%d.%d.%d.%d)\n", value, major, minor, notused, revision);
-    RegCloseKey(hRegKey);
-    if (major == 4 && minor == 9 && revision == 904)
-      return true;
+    if (!WritePrivateProfileStringW(L"Milkwave", L"DirectXRedistributionAccepted", L"1", GetConfigIniFile())) {
+      MessageBoxW(
+          GetPluginWindow(),
+          L"Your acceptance could not be saved. You may be asked to accept these terms again next time.",
+          L"Milkwave",
+          MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST);
+    }
   }
-  // If we get here, DirectX 9c is not installed
-  ShowDirectXMissingMessage();
-  return false;
+
+  // Keep the module loaded for delay-loaded D3DX imports throughout the process.
+  g_d3dx9Module = hD3DX;
+  return true;
 }
 
 void CPlugin::ShowDirectXMissingMessage() {
   if (MessageBoxA(NULL,
-                  "Milkwave Visualizer needs Microsoft DirectX End-User Runtime to work.\n\nInstalling this does not affect your current DirectX installation.\n\nOpen Microsoft Download Website now?",
+                  "Milkwave Visualizer could not load d3dx9_43.dll. The application-local component or an installed DirectX End-User Runtime is required.\n\nOpen the Microsoft DirectX download page now?",
                   "Milkwave Visualizer", MB_YESNO | MB_SETFOREGROUND | MB_TOPMOST) == IDYES) {
     // open website in browser
     ShellExecuteA(NULL, "open", "https://www.microsoft.com/en-us/download/details.aspx?id=35", NULL, NULL, SW_SHOWNORMAL);

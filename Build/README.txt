@@ -1,7 +1,7 @@
 Milkwave - Advanced MilkDrop2 Visualizer with Remote Control
 
 MilkwaveVisualizer.exe: 
-The Visualizer. You may run and use this independently without the Remote. You can press F8 (or Right+Middle Mouse Button) anytime to start the Remote.
+The Visualizer. You may run and use this independently without the Remote. The Microsoft D3DX9 helper is bundled beside the executable. The installer presents its terms; portable users must review and accept DirectX-Redistribution.txt on first launch. You can press F8 (or Right+Middle Mouse Button) anytime to start the Remote.
 
 MilkwaveRemote.exe: 
 The program to remotely control the Visualizer. When you start this, Visualizer will be started automatically if it's not already running.

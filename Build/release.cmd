@@ -37,6 +37,12 @@ copy %remoteBuildPath%\NAudio.Wasapi.dll %releasePath%
 copy %remoteBuildPath%\NAudio.Midi.dll %releasePath%
 copy %remoteBuildPath%\runtimes\win\lib\net8.0\System.Management.dll %releasePath%
 copy %visualizerBuildPath%\MilkwaveVisualizer.exe %releasePath%
+if not exist %visualizerSourcePath%\Redist\DirectX\d3dx9_43.dll (
+  echo ERROR: Missing bundled DirectX helper Visualizer\Redist\DirectX\d3dx9_43.dll
+  exit /b 1
+)
+copy /y %visualizerSourcePath%\Redist\DirectX\d3dx9_43.dll %releasePath%
+if errorlevel 1 exit /b 1
 
 copy %visualizerSourcePath%\resources\sprites\cover.png %releasePath%\resources\sprites\cover.png
 

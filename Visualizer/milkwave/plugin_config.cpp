@@ -608,7 +608,6 @@ void CPlugin::MyReadConfig() {
   m_ShowLockSymbol = GetPrivateProfileBoolW(L"Milkwave", L"ShowLockSymbol", m_ShowLockSymbol, pIni);
   m_ShaderCaching = GetPrivateProfileBoolW(L"Milkwave", L"ShaderCaching", m_ShaderCaching, pIni);
   m_ShaderPrecompileOnStartup = GetPrivateProfileBoolW(L"Milkwave", L"ShaderPrecompileOnStartup", m_ShaderPrecompileOnStartup, pIni);
-  m_CheckDirectXOnStartup = GetPrivateProfileBoolW(L"Milkwave", L"CheckDirectXOnStartup", m_CheckDirectXOnStartup, pIni);
   m_LogLevel = GetPrivateProfileIntW(L"Milkwave", L"LogLevel", m_LogLevel, pIni);
 
   m_blackmode = GetPrivateProfileBoolW(L"Milkwave", L"BlackMode", m_blackmode, pIni);
@@ -826,8 +825,6 @@ void CPlugin::MyWriteConfig() {
   WritePrivateProfileIntW(m_ShowTabWave, L"ShowTabWave", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_ShowTabShader, L"ShowTabShader", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_blackmode, L"BlackMode", pIni, L"Milkwave");
-  WritePrivateProfileIntW(m_CheckDirectXOnStartup, L"CheckDirectXOnStartup", pIni, L"Milkwave");
-
   WritePrivateProfileIntW(m_lyricsDisplayEnabled, L"LyricsEnabled", pIni, L"Lyrics");
   WritePrivateProfileIntW(m_bLyricsAutoLoad, L"LyricsAutoLoad", pIni, L"Lyrics");
   WritePrivateProfileIntW(m_lyricsAutoScale, L"LyricsAutoScale", pIni, L"Lyrics");

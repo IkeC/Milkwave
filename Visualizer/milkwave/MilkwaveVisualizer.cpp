@@ -3205,20 +3205,8 @@ int StartThreads(HINSTANCE instance) {
     milkwave.LogInfo(L"Visualizer startup: Version=" + GetApplicationVersion() +
              L" LogLevel=" + std::to_wstring(milkwave.logLevel) + L" BaseDir=" + g_plugin.m_szBaseDir);
 
-    if (g_plugin.m_CheckDirectXOnStartup) {
-      if (!g_plugin.CheckForDirectX9c()) {
-        milkwave.LogInfo(L"DirectX 9 DLL not in registry, exiting");
-        return -1;
-      }
-
-      // if we made it here, skip this (legacy registry) check in the future
-      g_plugin.m_CheckDirectXOnStartup = false;
-    }
-
-    // D3DX9_43.dll is delay-loaded (see DelayLoadDLLs in plugin.vcxproj), so the
-    // executable starts even when the DirectX End-User Runtime is missing. It is
-    // still a hard requirement: verify it before the first D3DX call, otherwise
-    // the delay-load helper would raise an exception at that call site.
+    // D3DX9_43.dll is delay-loaded, so load and retain the app-local copy before
+    // the first D3DX call. CheckDX9DLL also falls back to an installed runtime.
     if (!g_plugin.CheckDX9DLL()) {
       milkwave.LogInfo(L"DirectX 9 DLL (d3dx9_43.dll) not found, exiting");
       return -1;
