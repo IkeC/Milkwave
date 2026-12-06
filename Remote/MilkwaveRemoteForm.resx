@@ -583,7 +583,7 @@ Click: Set 1
 Hold Alt while changing value: Set increment to 0.05</value>
   </data>
   <data name="cboSettingsCover.ToolTip" xml:space="preserve">
-    <value>Cover: three corner sizes, Fullscreen fit with a 5% border (taskbar-safe in Desktop Mode), Fullscreen Zoom, or DVD Video (medium/large covers bouncing off screen edges at half speed). Press C to cycle styles.</value>
+    <value>Cover: three corner sizes, Fullscreen fit with a 5% border (taskbar-safe in Desktop Mode), Fullscreen (Move), or DVD Video (medium/large covers bouncing off screen edges at half speed). Press C to cycle styles.</value>
   </data>
   <data name="txtShaderGLSL.Text" xml:space="preserve">
     <value>/*

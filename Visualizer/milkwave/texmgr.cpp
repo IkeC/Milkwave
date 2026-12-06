@@ -33,7 +33,17 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "plugin.h"
 #include "utility.h"
 
-texmgr::texmgr() {}
+#include <random>
+
+texmgr::texmgr() {
+  // Random but session-stable phases for the cover drift (see m_fCoverPanPhase*).
+  std::mt19937 rng((unsigned int)GetTickCount());
+  std::uniform_real_distribution<float> phase(0.0f, 6.2831853f);
+  m_fCoverPanPhaseX1 = phase(rng);
+  m_fCoverPanPhaseX2 = phase(rng);
+  m_fCoverPanPhaseY1 = phase(rng);
+  m_fCoverPanPhaseY2 = phase(rng);
+}
 
 texmgr::~texmgr() {
   // DO NOT RELEASE OR DELETE m_lpDD; CLIENT SHOULD DO THIS!
@@ -252,6 +262,11 @@ bool texmgr::RunInitCode(int iSlot, char* szInitCode) {
   *(m_tex[iSlot].var_aspect) = (double)m_fAspect;
   *(m_tex[iSlot].var_cover_style) = (double)m_fCoverStyle;
   *(m_tex[iSlot].var_cover_always) = (double)m_fCoverAlways;
+  *(m_tex[iSlot].var_cover_opacity) = (double)m_fCoverOpacity;
+  *(m_tex[iSlot].var_cover_pan_phase_x1) = (double)m_fCoverPanPhaseX1;
+  *(m_tex[iSlot].var_cover_pan_phase_x2) = (double)m_fCoverPanPhaseX2;
+  *(m_tex[iSlot].var_cover_pan_phase_y1) = (double)m_fCoverPanPhaseY1;
+  *(m_tex[iSlot].var_cover_pan_phase_y2) = (double)m_fCoverPanPhaseY2;
   *(m_tex[iSlot].var_taskbar) = (double)m_fTaskbar;
   *(m_tex[iSlot].var_img_aspect) = (m_tex[iSlot].img_w > 0) ? (double)m_tex[iSlot].img_h / (double)m_tex[iSlot].img_w : 1.0;
 
@@ -339,6 +354,11 @@ void texmgr::RegisterBuiltInVariables(int iSlot) {
   m_tex[iSlot].var_aspect = NSEEL_VM_regvar(eel_ctx, "aspect");
   m_tex[iSlot].var_cover_style = NSEEL_VM_regvar(eel_ctx, "cover_style");
   m_tex[iSlot].var_cover_always = NSEEL_VM_regvar(eel_ctx, "cover_always");
+  m_tex[iSlot].var_cover_opacity = NSEEL_VM_regvar(eel_ctx, "cover_opacity");
+  m_tex[iSlot].var_cover_pan_phase_x1 = NSEEL_VM_regvar(eel_ctx, "cover_pan_phase_x1");
+  m_tex[iSlot].var_cover_pan_phase_x2 = NSEEL_VM_regvar(eel_ctx, "cover_pan_phase_x2");
+  m_tex[iSlot].var_cover_pan_phase_y1 = NSEEL_VM_regvar(eel_ctx, "cover_pan_phase_y1");
+  m_tex[iSlot].var_cover_pan_phase_y2 = NSEEL_VM_regvar(eel_ctx, "cover_pan_phase_y2");
   m_tex[iSlot].var_taskbar = NSEEL_VM_regvar(eel_ctx, "taskbar");
   m_tex[iSlot].var_img_aspect = NSEEL_VM_regvar(eel_ctx, "img_aspect");
 

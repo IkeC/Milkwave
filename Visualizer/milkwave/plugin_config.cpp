@@ -540,6 +540,9 @@ void CPlugin::MyReadConfig() {
   m_CoverStyle = GetPrivateProfileIntW(L"Milkwave", L"CoverStyle", m_CoverStyle, pIni);
   if (m_CoverStyle < 0) m_CoverStyle = 0;
   if (m_CoverStyle > 6) m_CoverStyle = 6;
+  m_CoverOpacity = GetPrivateProfileIntW(L"Milkwave", L"CoverOpacity", m_CoverOpacity, pIni);
+  if (m_CoverOpacity < 1) m_CoverOpacity = 1;
+  if (m_CoverOpacity > 100) m_CoverOpacity = 100;
   m_InvertPresetOutput = GetPrivateProfileBoolW(L"Milkwave", L"InvertPresetOutput", m_InvertPresetOutput, pIni);
   m_DisplayCoverAlways = GetPrivateProfileBoolW(L"Milkwave", L"DisplayCoverWhenPressingB", m_DisplayCoverAlways, pIni);
   m_bPresetInfoOnChange = GetPrivateProfileBoolW(L"Milkwave", L"PresetInfoOnChange", m_bPresetInfoOnChange, pIni);
@@ -807,6 +810,7 @@ void CPlugin::MyWriteConfig() {
   WritePrivateProfileIntW(m_ChangePresetWithSong, L"ChangePresetWithSong", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_DisplayCover, L"DisplayCover", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_CoverStyle, L"CoverStyle", pIni, L"Milkwave");
+  WritePrivateProfileIntW(m_CoverOpacity, L"CoverOpacity", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_bPresetInfoOnChange, L"PresetInfoOnChange", pIni, L"Milkwave");
   WritePrivateProfileFloatW(m_PresetInfoOnChangeSeconds, L"PresetInfoOnChangeSeconds", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_textBorder, L"TextBorder", pIni, L"Milkwave");

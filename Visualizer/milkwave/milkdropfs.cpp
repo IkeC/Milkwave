@@ -4436,6 +4436,11 @@ lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTFP_LINEAR );
       *(m_texmgr.m_tex[iSlot].var_aspect) = (double)m_texmgr.m_fAspect;
       *(m_texmgr.m_tex[iSlot].var_cover_style) = (double)m_texmgr.m_fCoverStyle;
       *(m_texmgr.m_tex[iSlot].var_cover_always) = (double)m_texmgr.m_fCoverAlways;
+      *(m_texmgr.m_tex[iSlot].var_cover_opacity) = (double)m_texmgr.m_fCoverOpacity;
+      *(m_texmgr.m_tex[iSlot].var_cover_pan_phase_x1) = (double)m_texmgr.m_fCoverPanPhaseX1;
+      *(m_texmgr.m_tex[iSlot].var_cover_pan_phase_x2) = (double)m_texmgr.m_fCoverPanPhaseX2;
+      *(m_texmgr.m_tex[iSlot].var_cover_pan_phase_y1) = (double)m_texmgr.m_fCoverPanPhaseY1;
+      *(m_texmgr.m_tex[iSlot].var_cover_pan_phase_y2) = (double)m_texmgr.m_fCoverPanPhaseY2;
       *(m_texmgr.m_tex[iSlot].var_taskbar) = (double)m_texmgr.m_fTaskbar;
       // the drawing code below squashes the sprite to the image's own aspect ratio, so let the
       // sprite code know it too (a 16:9 video thumbnail is not square like album art)

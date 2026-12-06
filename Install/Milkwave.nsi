@@ -128,6 +128,12 @@ Section "Milkwave" SecMilkwave
   File "${RELDIR}messages-editor.html"
   SetOverwrite on
 
+  ; Precompiled shader cache shipped with the release (Build\regen-release-cache.ps1). The folder
+  ; is cleared first so an upgrade does not keep cache files that no shipped preset uses anymore.
+  RMDir /r "$INSTDIR\cache"
+  SetOutPath "$INSTDIR\cache"
+  File /r "${RELDIR}cache\*"
+
   SetOutPath $INSTDIR
 
   ;Store installation folder
@@ -219,6 +225,7 @@ FunctionEnd
 Section Uninstall
     
   RMDir /r "$INSTDIR\resources"
+  RMDir /r "$INSTDIR\cache"
   RMDir /r "$INSTDIR\backup"
   RMDir /r "$INSTDIR\log"
   RMDir /r "$INSTDIR\runtimes"

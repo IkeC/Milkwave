@@ -3,9 +3,12 @@
   - Fixed "preset not found" error when changing presets very fast
   - Fixed messages and song titles not showing when the render quality is below 100%
   - Fixed the album cover being pixelated when the render quality is below 100%
-  - Added medium and large DVD Video cover modes that bounce off screen edges at half the original speed; Fullscreen fit avoids the Desktop Mode taskbar and comes before Fullscreen Zoom in the C-key cycle
+  - Added medium and large DVD Video cover modes that bounce off screen edges at half the original speed; Fullscreen fit avoids the Desktop Mode taskbar and comes before Fullscreen (Move) in the C-key cycle
+  - Fullscreen (Move) cover now starts completely filling the screen and drifts randomly in x and y while slowly zooming in and out, so no part of the preset shows through; in Always mode a new cover replaces the old one in place without restarting the motion
   - Taskbar thumbnail opacity buttons halve/double the window opacity instead of stepping by 5%
   - Desktop Mode (Ctrl+F9) can cover a specific monitor; Shift+F9 cycles all monitors, the primary monitor and each connected monitor
+  - Watermark Mode (Ctrl+Shift+F9) leaves Desktop Mode first, so switching from Desktop Mode to Watermark Mode works instead of leaving a broken window
+  - Releases ship the precompiled shader cache of the slowest presets, so they start without the compile delay on first use
   - Animation time can be slowed down or sped up (Ctrl+T / Ctrl+Shift+T, 0–4x) and reset to normal speed (Ctrl+Alt+T), without jumps in the running animation; `SET_TIME` sets the animation clock directly and the N-key monitor shows the speed factor
   - Viusalizer HDR output (Ctrl+Alt+H)
 
@@ -20,7 +23,8 @@
   - Tab scroll arrows follow the dark theme instead of staying light
   - HDR Active and Config controls; calibration applies immediately and saves to the Visualizer's `settings.ini`
   - Preset row: "Song" moved before the lock toggle, which is now "Time"; "Time" and "Song" are mutually exclusive (both unchecked = preset locked) and the interval number box sits right next to "Time" without the "After" label
-  - Cover style selector moved from the Settings tab to the bottom-right of the Preset tab, labelled "Style" next to the "Cover" display dropdown
+  - Cover style selector moved from the Settings tab to the bottom-right of the Preset tab, next to the "Cover" display dropdown
+  - Cover opacity number box next to the style selector dims the cover in the Visualizer (1–100%, settings.ini:CoverOpacity)
 
 * TODO
   - No Remote icon

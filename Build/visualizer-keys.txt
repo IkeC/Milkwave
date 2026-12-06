@@ -42,7 +42,7 @@ CTRL + SPACE            show track info + preset info
 
 CTRL + A                toggle next preset when track changes
 CTRL + B                cycle song info display mode (Always / Song Change / Off)
-C                       cycle cover style (Corner small / medium / large / Fullscreen / Fullscreen Zoom / DVD Video (medium) / DVD Video (large))
+C                       cycle cover style (Corner small / medium / large / Fullscreen / Fullscreen (Move) / DVD Video (medium) / DVD Video (large))
 CTRL + C                cycle cover display mode (Always / Song Change / Off)
 CTRL + X                save screenshot to /capture folder
 

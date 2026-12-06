@@ -138,6 +138,9 @@ static bool desktopModePreviousColorKey = false;  // Transparency Mode (colour k
 // Set when the taskbar jump list's "Toggle Desktop Mode" task starts this process
 // because no running visualizer answered on the old instance's pipe.
 static bool startInDesktopModeFromJumpList = false;
+// A Watermark Mode request that had to leave Desktop Mode first is remembered until the
+// restored window is shown again (see ToggleWatermarkMode and IDT_DESKTOP_MODE_RESHOW).
+static bool pendingWatermarkMode = false;
 // Set when the taskbar jump list's "Flash Info" task has no running instance to signal.
 static bool startWithFlashInfoFromJumpList = false;
 
@@ -1808,6 +1811,30 @@ static void ToggleDesktopMode(HWND hWnd, bool updatePersistedState = true) {
   }
 }
 
+// Watermark Mode is a top-level borderless fullscreen state, so it cannot be entered while
+// Desktop Mode has the render window parented into the desktop as a hidden, non-activatable
+// child. Leave Desktop Mode first and run the switch once the window is back: leaving it is
+// not finished before IDT_DESKTOP_MODE_RESHOW shows the restored window again.
+static void ToggleWatermarkMode(HWND hWnd) {
+  if (pendingWatermarkMode) {
+    // A switch is already waiting for the window to come back from Desktop Mode; a second
+    // request cancels it, so the window stays a normal window.
+    pendingWatermarkMode = false;
+    return;
+  }
+  if (g_plugin.m_bDesktopMode) {
+    pendingWatermarkMode = true;
+    ToggleDesktopMode(hWnd);
+    if (g_plugin.m_bDesktopMode) {
+      // Desktop Mode could not be left (no desktop host window); do not stack the
+      // fullscreen switch on top of it.
+      pendingWatermarkMode = false;
+    }
+    return;
+  }
+  ToggleBorderlessFullscreen(hWnd, true);
+}
+
 HRESULT GetDefaultAudioDeviceName(IMMDevice** ppMMDevice, std::wstring* m_szAudioDeviceDisplayName) {
   HRESULT hr = S_OK;
   IMMDeviceEnumerator* pMMDeviceEnumerator;
@@ -1944,6 +1971,14 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         if (!g_plugin.m_bDesktopMode) {
           DestroyDesktopControllerWindow();
         }
+        // A Watermark Mode request that had to leave Desktop Mode first runs only now: the
+        // restored window is a normal top-level window again.
+        if (pendingWatermarkMode) {
+          pendingWatermarkMode = false;
+          if (!g_plugin.m_bDesktopMode) {
+            ToggleBorderlessFullscreen(hWnd, true);
+          }
+        }
         return 0;
       }
       break;
@@ -2035,7 +2070,7 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         bool isShiftPressed = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
         if (isCtrlPressed) {
           if (isShiftPressed) {
-            ToggleBorderlessFullscreen(hWnd, true);  // watermark mode
+            ToggleWatermarkMode(hWnd);  // watermark mode
           } else {
             ToggleDesktopMode(hWnd);
           }
@@ -2350,7 +2385,7 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
       return 0;
 
     case WM_USER + 161:  // SIGNAL|WATERMARK
-      ToggleBorderlessFullscreen(hWnd, true);
+      ToggleWatermarkMode(hWnd);
       return 0;
 
     case WM_USER + 162:  // SIGNAL|BORDERLESS_FS

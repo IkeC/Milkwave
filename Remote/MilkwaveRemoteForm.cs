@@ -224,6 +224,7 @@ namespace MilkwaveRemote {
       CoverDisplayMode,
       PresetDisplayMode,
       CoverStyle,
+      CoverOpacity,
       TransitionMode,
       InvertPreset,
       Amplify,
@@ -1292,6 +1293,13 @@ namespace MilkwaveRemote {
       }
       numPresetChange.Value = Math.Clamp(timeBetweenPresets, numPresetChange.Minimum, numPresetChange.Maximum);
 
+      string coverOpacity = RemoteHelper.GetIniValue("Milkwave", "CoverOpacity", "100");
+      if (decimal.TryParse(coverOpacity, NumberStyles.Integer, CultureInfo.InvariantCulture, out decimal coverOpacityValue)) {
+        updatingSettingsParams = true;
+        numCoverOpacity.Value = Math.Clamp(coverOpacityValue, numCoverOpacity.Minimum, numCoverOpacity.Maximum);
+        updatingSettingsParams = false;
+      }
+
       // "Time"/"Song" both unchecked means the preset is locked; the visualizer's
       // SETTINGS reply corrects these as soon as it arrives.
       visualizerPresetLocked = RemoteHelper.GetIniValue("Settings", "bPresetLockOnAtStartup", "0") == "1";
@@ -2208,6 +2216,10 @@ namespace MilkwaveRemote {
                       cboSettingsCover.SelectedIndex = index;
                     }
                   }
+                } else if (key.Equals("COVEROPACITY", StringComparison.OrdinalIgnoreCase)) {
+                  if (decimal.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out decimal coverOpacity)) {
+                    numCoverOpacity.Value = Math.Clamp(coverOpacity, numCoverOpacity.Minimum, numCoverOpacity.Maximum);
+                  }
                 } else if (key.Equals("SONGINFOPOLLING", StringComparison.OrdinalIgnoreCase)) {
                   cboDisplaySong.SelectedIndex = value.Equals("1", StringComparison.OrdinalIgnoreCase) ? 1 : 2;
                 } else if (key.Equals("SONGDISPLAYMODE", StringComparison.OrdinalIgnoreCase)) {
@@ -2745,7 +2757,11 @@ namespace MilkwaveRemote {
                 coverStyle = 3;
               }
               message = "COVER_STYLE=" + coverStyle;
-              statusMessage = "Cover: " + (coverStyle == 0 ? "corner (small)" : coverStyle == 1 ? "corner (medium)" : coverStyle == 2 ? "corner (large)" : coverStyle == 3 ? "fullscreen zoom" : coverStyle == 4 ? "fullscreen fit" : coverStyle == 5 ? "DVD Video (medium)" : "DVD Video (large)");
+              statusMessage = "Cover: " + (coverStyle == 0 ? "corner (small)" : coverStyle == 1 ? "corner (medium)" : coverStyle == 2 ? "corner (large)" : coverStyle == 3 ? "fullscreen (move)" : coverStyle == 4 ? "fullscreen fit" : coverStyle == 5 ? "DVD Video (medium)" : "DVD Video (large)");
+            } else if (type == MessageType.CoverOpacity) {
+              int coverOpacity = Math.Clamp((int)numCoverOpacity.Value, 1, 100);
+              message = "COVER_OPACITY=" + coverOpacity.ToString(CultureInfo.InvariantCulture);
+              statusMessage = $"Cover opacity: {coverOpacity}%";
             } else if (type == MessageType.TransitionMode) {
               int transitionType = cboTransitionMode.SelectedIndex <= 0 ? -1 : cboTransitionMode.SelectedIndex - 1;
               message = "MIXTYPE=" + transitionType.ToString(CultureInfo.InvariantCulture);
@@ -8000,6 +8016,12 @@ namespace MilkwaveRemote {
       // Applies the selected cover style to the visualizer; the value comes back in SETTINGS| as COVERSTYLE.
       if (updatingSettingsParams) return;
       SendToMilkwaveVisualizer("", MessageType.CoverStyle);
+    }
+
+    private void numCoverOpacity_ValueChanged(object sender, EventArgs e) {
+      // Applies the cover opacity to the visualizer; the value comes back in SETTINGS| as COVEROPACITY.
+      if (updatingSettingsParams) return;
+      SendToMilkwaveVisualizer("", MessageType.CoverOpacity);
     }
 
     private void cboTransitionMode_SelectedIndexChanged(object sender, EventArgs e) {

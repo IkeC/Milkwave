@@ -388,9 +388,22 @@ void CPlugin::SetCoverStyle(int style) {
   AddNotification(style == 0 ? L"Cover: Corner (small)" :
                   style == 1 ? L"Cover: Corner (medium)" :
                   style == 2 ? L"Cover: Corner (large)" :
-                  style == 3 ? L"Cover: Fullscreen Zoom" :
+                  style == 3 ? L"Cover: Fullscreen (Move)" :
                   style == 4 ? L"Cover: Fullscreen" :
                   style == 5 ? L"Cover: DVD Video (medium)" : L"Cover: DVD Video (large)");
+  SendSettingsInfoToMilkwaveRemote();
+}
+
+void CPlugin::SetCoverOpacity(int opacity) {
+  if (opacity < 1) opacity = 1;
+  if (opacity > 100) opacity = 100;
+  if (opacity == m_CoverOpacity)
+    return;
+
+  m_CoverOpacity = opacity;
+  m_texmgr.m_fCoverOpacity = opacity / 100.0f;
+  // Sprite code reads cover_opacity every frame, so the change applies without relaunching.
+  WritePrivateProfileIntW(opacity, L"CoverOpacity", GetConfigIniFile(), L"Milkwave");
   SendSettingsInfoToMilkwaveRemote();
 }
 
@@ -826,9 +839,13 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
     const int nextMode = (sMessage[13] == L'=') ? (sMessage[14] == L'1' ? 0 : 2) : (currentMode + 1) % 3;
     g_plugin.SetCoverDisplayMode(nextMode);
   } else if (wcsncmp(sMessage, L"COVER_STYLE=", 12) == 0) {
-    // "COVER_STYLE=0..6": corner sizes, fullscreen zoom, fullscreen fit, DVD Video medium/large.
+    // "COVER_STYLE=0..6": corner sizes, fullscreen move, fullscreen fit, DVD Video medium/large.
     std::wstring styleValue(sMessage + 12);
     SetCoverStyle(_wtoi(styleValue.c_str()));
+  } else if (wcsncmp(sMessage, L"COVER_OPACITY=", 14) == 0) {
+    // "COVER_OPACITY=1..100": cover sprite alpha in percent.
+    std::wstring opacityValue(sMessage + 14);
+    SetCoverOpacity(_wtoi(opacityValue.c_str()));
   } else if (wcsncmp(sMessage, L"SONGINFO_POLLING", 16) == 0) {
     // "SONGINFO_POLLING=1/0" sets the state (Remote checkbox), the bare
     // "SONGINFO_POLLING" (command buttons / scripts) toggles it like Ctrl+B.

@@ -21,6 +21,13 @@ for %%F in (MDropDX12.exe settings.ini messages.ini sprites.ini) do (
   )
 )
 
+if not exist "%RELEASE_DIR%\cache\compiled.txt" (
+  echo ERROR: Missing Release\cache\compiled.txt
+  echo Run /regen-release-cache ^(Build\regen-release-cache.ps1^) before creating the zip.
+  pause
+  exit /b 1
+)
+
 if exist "%OUTPUT%" del /f /q "%OUTPUT%" 2>nul
 
 pushd "%RELEASE_DIR%"
@@ -31,7 +38,6 @@ echo Creating base archive (excluding all textures)...
  -x!*error.txt ^
  -xr!log ^
  -xr!backup ^
- -xr!cache ^
  -xr!capture ^
  -x!resources\*.json ^
  -xr!resources\lyrics\* ^

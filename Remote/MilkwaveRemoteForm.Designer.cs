@@ -280,7 +280,6 @@ namespace MilkwaveRemote
       numLyricsOutlineAmount = new NumericUpDown();
       label16 = new Label();
       pnlSettingTextborder = new Panel();
-      label17 = new Label();
       cboSettingsCover = new ComboBox();
       cboTransitionMode = new ComboBox();
       label18 = new Label();
@@ -476,6 +475,7 @@ namespace MilkwaveRemote
       panShadertoyLocal = new Panel();
       picShaderError = new PictureBox();
       splitContainerShader = new SplitContainer();
+      numCoverOpacity = new NumericUpDown();
       statusStrip1.SuspendLayout();
       ((System.ComponentModel.ISupportInitialize)numSize).BeginInit();
       ((System.ComponentModel.ISupportInitialize)numBPM).BeginInit();
@@ -560,6 +560,7 @@ namespace MilkwaveRemote
       splitContainerShader.Panel1.SuspendLayout();
       splitContainerShader.Panel2.SuspendLayout();
       splitContainerShader.SuspendLayout();
+      ((System.ComponentModel.ISupportInitialize)numCoverOpacity).BeginInit();
       SuspendLayout();
       // 
       // statusStrip1
@@ -3611,16 +3612,6 @@ namespace MilkwaveRemote
       toolTip1.SetToolTip(pnlSettingTextborder, "Outline color for messages and notifications (settings.ini: TextBorderColorR/G/B)");
       pnlSettingTextborder.Click += pnlSettingTextborder_Click;
       // 
-      // label17
-      // 
-      label17.Location = new Point(469, 152);
-      label17.Name = "label17";
-      label17.Size = new Size(42, 23);
-      label17.TabIndex = 226;
-      label17.Text = "Style";
-      label17.TextAlign = ContentAlignment.MiddleRight;
-      toolTip1.SetToolTip(label17, "Cover display style and position");
-      // 
       // cboSettingsCover
       // 
       cboSettingsCover.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
@@ -3629,10 +3620,10 @@ namespace MilkwaveRemote
       cboSettingsCover.DropDownStyle = ComboBoxStyle.DropDownList;
       cboSettingsCover.DropDownWidth = 180;
       cboSettingsCover.FormattingEnabled = true;
-      cboSettingsCover.Items.AddRange(new object[] { "Corner (small)", "Corner (medium)", "Corner (large)", "Fullscreen", "Fullscreen Zoom", "DVD Video (medium)", "DVD Video (large)" });
-      cboSettingsCover.Location = new Point(515, 152);
+      cboSettingsCover.Items.AddRange(new object[] { "Corner (small)", "Corner (medium)", "Corner (large)", "Fullscreen", "Fullscreen (Move)", "DVD Video (medium)", "DVD Video (large)" });
+      cboSettingsCover.Location = new Point(473, 152);
       cboSettingsCover.Name = "cboSettingsCover";
-      cboSettingsCover.Size = new Size(113, 23);
+      cboSettingsCover.Size = new Size(97, 23);
       cboSettingsCover.TabIndex = 227;
       toolTip1.SetToolTip(cboSettingsCover, resources.GetString("cboSettingsCover.ToolTip"));
       cboSettingsCover.SelectedIndexChanged += cboSettingsCover_SelectedIndexChanged;
@@ -4671,12 +4662,12 @@ namespace MilkwaveRemote
       // 
       tabPreset.BackColor = SystemColors.ControlLight;
       tabPreset.BorderStyle = BorderStyle.FixedSingle;
+      tabPreset.Controls.Add(numCoverOpacity);
       tabPreset.Controls.Add(cboDisplaySong);
       tabPreset.Controls.Add(label23);
       tabPreset.Controls.Add(cboDisplayCover);
       tabPreset.Controls.Add(label22);
       tabPreset.Controls.Add(cboDisplayPreset);
-      tabPreset.Controls.Add(label17);
       tabPreset.Controls.Add(cboSettingsCover);
       tabPreset.Controls.Add(chkPresetChangeWithSong);
       tabPreset.Controls.Add(lblMostUsed);
@@ -6338,6 +6329,20 @@ namespace MilkwaveRemote
       splitContainerShader.SplitterDistance = 294;
       splitContainerShader.TabIndex = 31;
       // 
+      // numCoverOpacity
+      // 
+      numCoverOpacity.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+      numCoverOpacity.Location = new Point(576, 153);
+      numCoverOpacity.Margin = new Padding(3, 2, 3, 2);
+      numCoverOpacity.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
+      numCoverOpacity.Name = "numCoverOpacity";
+      numCoverOpacity.Size = new Size(50, 23);
+      numCoverOpacity.TabIndex = 228;
+      numCoverOpacity.TextAlign = HorizontalAlignment.Center;
+      toolTip1.SetToolTip(numCoverOpacity, "Cover opacity in percent (100 = fully opaque)");
+      numCoverOpacity.Value = new decimal(new int[] { 100, 0, 0, 0 });
+      numCoverOpacity.ValueChanged += numCoverOpacity_ValueChanged;
+      // 
       // MilkwaveRemoteForm
       // 
       AutoScaleDimensions = new SizeF(96F, 96F);
@@ -6447,6 +6452,7 @@ namespace MilkwaveRemote
       splitContainerShader.Panel2.PerformLayout();
       ((System.ComponentModel.ISupportInitialize)splitContainerShader).EndInit();
       splitContainerShader.ResumeLayout(false);
+      ((System.ComponentModel.ISupportInitialize)numCoverOpacity).EndInit();
       ResumeLayout(false);
       PerformLayout();
     }
@@ -6890,7 +6896,6 @@ namespace MilkwaveRemote
     private Label label16;
     private Panel pnlSettingTextborder;
     private ComboBox cboSettingsCover;
-    private Label label17;
     private ComboBox cboTransitionMode;
     private Label label18;
     private ComboBox cboDesktopMode;
@@ -6904,5 +6909,6 @@ namespace MilkwaveRemote
     private ComboBox cboDisplayCover;
     private Label label22;
     private Label lblOutput;
+    private NumericUpDown numCoverOpacity;
   }
 }

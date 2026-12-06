@@ -473,9 +473,11 @@ class CPlugin : public CPluginShell {
   bool m_DisplayCover = true;
   bool m_DisplayCoverAlways = true;
   bool m_bCoverSpriteNeedsRestore = false;
-  // Album cover: 0-2 = lower-right thumbnails, 3 = fullscreen zoom, 4 = fullscreen fit, 5-6 = DVD Video.
+  // Album cover: 0-2 = lower-right thumbnails, 3 = fullscreen move, 4 = fullscreen fit, 5-6 = DVD Video.
   // Exposed to sprite code as "cover_style" so [img00] in sprites.ini can choose the behaviour.
   int m_CoverStyle = 1;
+  // Cover opacity in percent (1..100), exposed to sprite code as "cover_opacity".
+  int m_CoverOpacity = 100;
   // Show the preset info for PresetInfoOnChangeSeconds seconds on every preset
   // change while it is not shown permanently (F4). Toggle with Ctrl+F4.
   bool m_bPresetInfoOnChange = true;
@@ -1049,6 +1051,7 @@ class CPlugin : public CPluginShell {
   void SetSongDisplayMode(int mode);
   void SetCoverDisplayMode(int mode);
   void SetCoverStyle(int style);
+  void SetCoverOpacity(int opacity);
   void SetPresetDisplayMode(int mode);
   void SendPresetChangedInfoToMilkwaveRemote();
   void SendPresetWaveInfoToMilkwaveRemote();
