@@ -366,8 +366,7 @@ void CPlugin::SetCoverDisplayMode(int mode) {
   } else {
     ::milkwave.doPollCoverExplicit = false;
   }
-  WritePrivateProfileIntW(m_DisplayCover, L"DisplayCover", GetConfigIniFile(), L"Milkwave");
-  WritePrivateProfileIntW(m_DisplayCoverAlways, L"DisplayCoverWhenPressingB", GetConfigIniFile(), L"Milkwave");
+  WritePrivateProfileIntW(mode, L"CoverDisplayMode", GetConfigIniFile(), L"Milkwave");
   AddNotification(mode == 0 ? L"Cover display: always" :
                   mode == 1 ? L"Cover display: on song change" : L"Cover display: off");
   SendSettingsInfoToMilkwaveRemote();
@@ -835,7 +834,7 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
   } else if (wcsncmp(sMessage, L"DISPLAY_COVER", 13) == 0) {
     // "DISPLAY_COVER=1/0" sets the state (Remote checkbox), the bare
     // "DISPLAY_COVER" (command buttons / scripts) cycles the cover display modes like Ctrl+C.
-    const int currentMode = !g_plugin.m_DisplayCover ? 2 : g_plugin.m_DisplayCoverAlways ? 0 : 1;
+    const int currentMode = g_plugin.GetCoverDisplayMode();
     const int nextMode = (sMessage[13] == L'=') ? (sMessage[14] == L'1' ? 0 : 2) : (currentMode + 1) % 3;
     g_plugin.SetCoverDisplayMode(nextMode);
   } else if (wcsncmp(sMessage, L"COVER_STYLE=", 12) == 0) {

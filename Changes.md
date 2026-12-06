@@ -14,6 +14,7 @@
   - Lyrics search picks the best LRCLIB match (synced over plain lyrics, then closest duration and matching album) instead of the first search result
   - Fixed blurry messages, song titles and lyrics with HDR output enabled at a render quality below 100%
   - Ctrl+Alt+C cycles the cover style (Corner small/medium/large, Fullscreen, Fullscreen (Move), DVD Video medium/large), like C does
+  - The album cover display mode (Always / Song Change / Off) is one settings.ini key, `CoverDisplayMode`; the obsolete `DisplayCover` / `DisplayCoverWhenPressingB` switches are migrated automatically and the default is "Song Change"
 
 * Remote
   - Startup UI Optimization

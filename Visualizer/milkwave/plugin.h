@@ -471,7 +471,7 @@ class CPlugin : public CPluginShell {
   float m_SongInfoDisplaySeconds = 5.0f;
   bool m_bShowSongInfo = false;  // "Always" song display mode (persisted)
   bool m_DisplayCover = true;
-  bool m_DisplayCoverAlways = true;
+  bool m_DisplayCoverAlways = false;
   bool m_bCoverSpriteNeedsRestore = false;
   // Album cover: 0-2 = lower-right thumbnails, 3 = fullscreen move, 4 = fullscreen fit, 5-6 = DVD Video.
   // Exposed to sprite code as "cover_style" so [img00] in sprites.ini can choose the behaviour.
@@ -1050,6 +1050,8 @@ class CPlugin : public CPluginShell {
   void LaunchMessage(wchar_t* sMessage);
   void SetSongDisplayMode(int mode);
   void SetCoverDisplayMode(int mode);
+  // Album cover display mode: 0 = always, 1 = on song change, 2 = off.
+  int GetCoverDisplayMode() const { return !m_DisplayCover ? 2 : m_DisplayCoverAlways ? 0 : 1; }
   void SetCoverStyle(int style);
   void SetCoverOpacity(int opacity);
   void SetPresetDisplayMode(int mode);

@@ -536,7 +536,17 @@ void CPlugin::MyReadConfig() {
   m_ChangePresetWithSong = GetPrivateProfileBoolW(L"Milkwave", L"ChangePresetWithSong", m_ChangePresetWithSong, pIni);
   m_SongInfoDisplaySeconds = GetPrivateProfileFloatW(L"Milkwave", L"SongInfoDisplaySeconds", m_SongInfoDisplaySeconds, pIni);
   m_bShowSongInfo = GetPrivateProfileBoolW(L"Milkwave", L"ShowSongInfo", m_bShowSongInfo, pIni);
-  m_DisplayCover = GetPrivateProfileBoolW(L"Milkwave", L"DisplayCover", m_DisplayCover, pIni);
+  // Album cover display: 0 = always, 1 = on song change, 2 = off. Versions before 4.3 kept this
+  // in two switches (DisplayCover / DisplayCoverWhenPressingB); convert those if the key is missing.
+  int coverDisplayMode = GetPrivateProfileIntW(L"Milkwave", L"CoverDisplayMode", -1, pIni);
+  if (coverDisplayMode < 0) {
+    const bool legacyDisplayCover = GetPrivateProfileBoolW(L"Milkwave", L"DisplayCover", m_DisplayCover, pIni);
+    const bool legacyDisplayCoverAlways = GetPrivateProfileBoolW(L"Milkwave", L"DisplayCoverWhenPressingB", m_DisplayCoverAlways, pIni);
+    coverDisplayMode = !legacyDisplayCover ? 2 : legacyDisplayCoverAlways ? 0 : 1;
+  }
+  if (coverDisplayMode > 2) coverDisplayMode = 2;
+  m_DisplayCover = coverDisplayMode != 2;
+  m_DisplayCoverAlways = coverDisplayMode == 0;
   m_CoverStyle = GetPrivateProfileIntW(L"Milkwave", L"CoverStyle", m_CoverStyle, pIni);
   if (m_CoverStyle < 0) m_CoverStyle = 0;
   if (m_CoverStyle > 6) m_CoverStyle = 6;
@@ -544,7 +554,6 @@ void CPlugin::MyReadConfig() {
   if (m_CoverOpacity < 1) m_CoverOpacity = 1;
   if (m_CoverOpacity > 100) m_CoverOpacity = 100;
   m_InvertPresetOutput = GetPrivateProfileBoolW(L"Milkwave", L"InvertPresetOutput", m_InvertPresetOutput, pIni);
-  m_DisplayCoverAlways = GetPrivateProfileBoolW(L"Milkwave", L"DisplayCoverWhenPressingB", m_DisplayCoverAlways, pIni);
   m_bPresetInfoOnChange = GetPrivateProfileBoolW(L"Milkwave", L"PresetInfoOnChange", m_bPresetInfoOnChange, pIni);
   m_PresetInfoOnChangeSeconds = GetPrivateProfileFloatW(L"Milkwave", L"PresetInfoOnChangeSeconds", m_PresetInfoOnChangeSeconds, pIni);
   m_HideNotificationsWhenRemoteActive = GetPrivateProfileBoolW(L"Milkwave", L"HideNotificationsWhenRemoteActive", m_HideNotificationsWhenRemoteActive, pIni);
@@ -808,7 +817,7 @@ void CPlugin::MyWriteConfig() {
   WritePrivateProfileIntW(m_SongInfoDisplayCorner, L"SongInfoDisplayCorner", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_bShowSongInfo, L"ShowSongInfo", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_ChangePresetWithSong, L"ChangePresetWithSong", pIni, L"Milkwave");
-  WritePrivateProfileIntW(m_DisplayCover, L"DisplayCover", pIni, L"Milkwave");
+  WritePrivateProfileIntW(GetCoverDisplayMode(), L"CoverDisplayMode", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_CoverStyle, L"CoverStyle", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_CoverOpacity, L"CoverOpacity", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_bPresetInfoOnChange, L"PresetInfoOnChange", pIni, L"Milkwave");
@@ -818,7 +827,6 @@ void CPlugin::MyWriteConfig() {
   WritePrivateProfileIntW(m_textBorderColorG, L"TextBorderColorG", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_textBorderColorB, L"TextBorderColorB", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_InvertPresetOutput, L"InvertPresetOutput", pIni, L"Milkwave");
-  // WritePrivateProfileIntW(m_DisplayCoverAlways, L"mDisplayCoverAlways", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_ShowTabPreset, L"ShowTabPreset", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_ShowTabMessage, L"ShowTabMessage", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_ShowTabInOut, L"ShowTabInOut", pIni, L"Milkwave");

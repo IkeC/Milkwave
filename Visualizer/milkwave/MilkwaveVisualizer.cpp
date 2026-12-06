@@ -2103,7 +2103,7 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         const bool ctrlHeld = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
         const bool altHeld = (GetKeyState(VK_MENU) & 0x8000) != 0;
         if (ctrlHeld && !altHeld) {
-          const int currentMode = !g_plugin.m_DisplayCover ? 2 : g_plugin.m_DisplayCoverAlways ? 0 : 1;
+          const int currentMode = g_plugin.GetCoverDisplayMode();
           g_plugin.SetCoverDisplayMode((currentMode + 1) % 3);
         } else {
           // C and Ctrl+Alt+C change the style; with Alt held the key normally arrives as
