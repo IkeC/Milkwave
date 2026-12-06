@@ -1344,6 +1344,18 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
             // Any media players force stops the track without fading (Ex: AIMP) - so I think I don't need this.
           }
           break;
+        case 'B':
+          if (m_UI_mode == UI_REGULAR) {
+            if ((GetKeyState(VK_CONTROL) & mask) == 0) {
+              // B flashes the song info like Ctrl+Space. Ctrl+B (song info display mode) is
+              // handled by MilkwaveVisualizer.cpp.
+              if (milkwave)
+                milkwave->doPollExplicit = true;
+              FlashPresetInfo();
+              return 0;  // we processed (or absorbed) the key
+            }
+          }
+          break;
         case 'V':
           if (m_UI_mode == UI_REGULAR) {
             if (bCtrlHeldDown) {

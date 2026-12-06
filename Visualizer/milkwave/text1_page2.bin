@@ -6,6 +6,7 @@ DOWN ARROW / X          play/pause track
 UP ARROW / C            stop track
 CTRL + L/R ARROW        fast forward/rewind track (5 seconds)
 CTRL + SPACE / MMB      show track and preset info
+B                       show track and preset info
 
 CTRL + A                toggle next preset when track changes
 CTRL + B                set track info display type

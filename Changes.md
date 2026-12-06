@@ -3,7 +3,7 @@
   - Fixed "preset not found" error when changing presets very fast
   - Fixed messages and song titles not showing when the render quality is below 100%
   - Fixed the album cover being pixelated when the render quality is below 100%
-  - Added medium and large DVD Video cover modes that bounce off screen edges at half the original speed; Fullscreen fit avoids the Desktop Mode taskbar and comes before Fullscreen (Move) in the C-key cycle
+  - Added medium and large DVD Video cover modes that bounce off screen edges at a reduced speed; Fullscreen fit avoids the Desktop Mode taskbar and comes before Fullscreen (Move) in the C-key cycle
   - Fullscreen (Move) cover now starts completely filling the screen and drifts randomly in x and y while slowly zooming in and out, so no part of the preset shows through; in Always mode a new cover replaces the old one in place without restarting the motion
   - Taskbar thumbnail opacity buttons halve/double the window opacity instead of stepping by 5%
   - Desktop Mode (Ctrl+F9) can cover a specific monitor; Shift+F9 cycles all monitors, the primary monitor and each connected monitor
@@ -15,6 +15,8 @@
   - Fixed blurry messages, song titles and lyrics with HDR output enabled at a render quality below 100%
   - Ctrl+Alt+C cycles the cover style (Corner small/medium/large, Fullscreen, Fullscreen (Move), DVD Video medium/large), like C does
   - The album cover display mode (Always / Song Change / Off) is one settings.ini key, `CoverDisplayMode`; the obsolete `DisplayCover` / `DisplayCoverWhenPressingB` switches are migrated automatically and the default is "Song Change"
+  - B shows the song info again, like Ctrl+Space, and re-shows the cover unless the cover display is off; Ctrl+B still cycles the song info display mode
+  - The DVD Video cover styles move 30% faster
 
 * Remote
   - Startup UI Optimization

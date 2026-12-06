@@ -291,6 +291,7 @@ namespace MilkwaveRemote
       lblPresetInfo = new Label();
       label23 = new Label();
       label22 = new Label();
+      numCoverOpacity = new NumericUpDown();
       label21 = new Label();
       label20 = new Label();
       btnSpace = new Button();
@@ -476,7 +477,6 @@ namespace MilkwaveRemote
       panShadertoyLocal = new Panel();
       picShaderError = new PictureBox();
       splitContainerShader = new SplitContainer();
-      numCoverOpacity = new NumericUpDown();
       statusStrip1.SuspendLayout();
       ((System.ComponentModel.ISupportInitialize)numSize).BeginInit();
       ((System.ComponentModel.ISupportInitialize)numBPM).BeginInit();
@@ -511,6 +511,7 @@ namespace MilkwaveRemote
       ((System.ComponentModel.ISupportInitialize)numLyricsBurntime).BeginInit();
       ((System.ComponentModel.ISupportInitialize)numLyricsTimeOffset).BeginInit();
       ((System.ComponentModel.ISupportInitialize)numLyricsOutlineAmount).BeginInit();
+      ((System.ComponentModel.ISupportInitialize)numCoverOpacity).BeginInit();
       ((System.ComponentModel.ISupportInitialize)numInputMixOpacity).BeginInit();
       ((System.ComponentModel.ISupportInitialize)numLumaThreshold).BeginInit();
       ((System.ComponentModel.ISupportInitialize)numLumaSoftness).BeginInit();
@@ -526,6 +527,7 @@ namespace MilkwaveRemote
       splitContainer1.SuspendLayout();
       tabControl.SuspendLayout();
       tabPreset.SuspendLayout();
+      pnlQuickTags.SuspendLayout();
       ((System.ComponentModel.ISupportInitialize)numPresetChange).BeginInit();
       tabMessage.SuspendLayout();
       tabInOut.SuspendLayout();
@@ -561,7 +563,6 @@ namespace MilkwaveRemote
       splitContainerShader.Panel1.SuspendLayout();
       splitContainerShader.Panel2.SuspendLayout();
       splitContainerShader.SuspendLayout();
-      ((System.ComponentModel.ISupportInitialize)numCoverOpacity).BeginInit();
       SuspendLayout();
       // 
       // statusStrip1
@@ -1124,9 +1125,9 @@ namespace MilkwaveRemote
       // 
       // lblPreset
       // 
-      lblPreset.Location = new Point(1, 6);
+      lblPreset.Location = new Point(4, 6);
       lblPreset.Name = "lblPreset";
-      lblPreset.Size = new Size(67, 24);
+      lblPreset.Size = new Size(61, 24);
       lblPreset.TabIndex = 98;
       lblPreset.Text = "Preset";
       lblPreset.TextAlign = ContentAlignment.MiddleRight;
@@ -1177,10 +1178,10 @@ namespace MilkwaveRemote
       // txtVisRunning
       // 
       txtVisRunning.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-      txtVisRunning.Location = new Point(71, 36);
+      txtVisRunning.Location = new Point(69, 36);
       txtVisRunning.Name = "txtVisRunning";
       txtVisRunning.ReadOnly = true;
-      txtVisRunning.Size = new Size(405, 23);
+      txtVisRunning.Size = new Size(407, 23);
       txtVisRunning.TabIndex = 96;
       toolTip1.SetToolTip(txtVisRunning, "Currently running Visualizer preset");
       // 
@@ -1191,9 +1192,9 @@ namespace MilkwaveRemote
       cboPresets.AutoCompleteSource = AutoCompleteSource.ListItems;
       cboPresets.DropDownStyle = ComboBoxStyle.DropDownList;
       cboPresets.FormattingEnabled = true;
-      cboPresets.Location = new Point(71, 7);
+      cboPresets.Location = new Point(69, 7);
       cboPresets.Name = "cboPresets";
-      cboPresets.Size = new Size(329, 23);
+      cboPresets.Size = new Size(331, 23);
       cboPresets.TabIndex = 22;
       toolTip1.SetToolTip(cboPresets, "Alt+Mousewheel: Send to Visualizer");
       cboPresets.SelectedIndexChanged += cboPresets_SelectedIndexChanged;
@@ -1230,9 +1231,9 @@ namespace MilkwaveRemote
       // 
       // lblCurrentPreset
       // 
-      lblCurrentPreset.Location = new Point(1, 34);
+      lblCurrentPreset.Location = new Point(4, 34);
       lblCurrentPreset.Name = "lblCurrentPreset";
-      lblCurrentPreset.Size = new Size(67, 23);
+      lblCurrentPreset.Size = new Size(61, 23);
       lblCurrentPreset.TabIndex = 95;
       lblCurrentPreset.Text = "Running";
       lblCurrentPreset.TextAlign = ContentAlignment.MiddleRight;
@@ -1391,9 +1392,9 @@ namespace MilkwaveRemote
       // txtTags
       // 
       txtTags.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-      txtTags.Location = new Point(71, 95);
+      txtTags.Location = new Point(69, 95);
       txtTags.Name = "txtTags";
-      txtTags.Size = new Size(405, 23);
+      txtTags.Size = new Size(407, 23);
       txtTags.TabIndex = 123;
       toolTip1.SetToolTip(txtTags, "Enter: Save\r\nCtrl+Enter: Save and select next preset");
       txtTags.Enter += txtTags_Enter;
@@ -1499,9 +1500,9 @@ namespace MilkwaveRemote
       // 
       // lblLoad
       // 
-      lblLoad.Location = new Point(1, 64);
+      lblLoad.Location = new Point(4, 64);
       lblLoad.Name = "lblLoad";
-      lblLoad.Size = new Size(67, 24);
+      lblLoad.Size = new Size(61, 24);
       lblLoad.TabIndex = 116;
       lblLoad.Text = "Load";
       lblLoad.TextAlign = ContentAlignment.MiddleRight;
@@ -1511,9 +1512,9 @@ namespace MilkwaveRemote
       // 
       // lblTags
       // 
-      lblTags.Location = new Point(1, 94);
+      lblTags.Location = new Point(4, 94);
       lblTags.Name = "lblTags";
-      lblTags.Size = new Size(67, 23);
+      lblTags.Size = new Size(61, 23);
       lblTags.TabIndex = 122;
       lblTags.Text = "Tags";
       lblTags.TextAlign = ContentAlignment.MiddleRight;
@@ -1724,18 +1725,18 @@ namespace MilkwaveRemote
       // cboTagsFilter
       // 
       cboTagsFilter.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-      cboTagsFilter.Location = new Point(71, 65);
+      cboTagsFilter.Location = new Point(69, 65);
       cboTagsFilter.Name = "cboTagsFilter";
-      cboTagsFilter.Size = new Size(253, 23);
+      cboTagsFilter.Size = new Size(255, 23);
       cboTagsFilter.TabIndex = 137;
       toolTip1.SetToolTip(cboTagsFilter, "Tags filter");
       cboTagsFilter.KeyDown += cboDirOrTagsFilter_KeyDown;
       // 
       // lblMostUsed
       // 
-      lblMostUsed.Location = new Point(1, 123);
+      lblMostUsed.Location = new Point(4, 123);
       lblMostUsed.Name = "lblMostUsed";
-      lblMostUsed.Size = new Size(67, 23);
+      lblMostUsed.Size = new Size(61, 23);
       lblMostUsed.TabIndex = 136;
       lblMostUsed.Text = "Favorite";
       lblMostUsed.TextAlign = ContentAlignment.MiddleRight;
@@ -3622,9 +3623,9 @@ namespace MilkwaveRemote
       cboSettingsCover.DropDownWidth = 180;
       cboSettingsCover.FormattingEnabled = true;
       cboSettingsCover.Items.AddRange(new object[] { "Corner (small)", "Corner (medium)", "Corner (large)", "Fullscreen", "Fullscreen (Move)", "DVD Video (medium)", "DVD Video (large)" });
-      cboSettingsCover.Location = new Point(473, 152);
+      cboSettingsCover.Location = new Point(470, 152);
       cboSettingsCover.Name = "cboSettingsCover";
-      cboSettingsCover.Size = new Size(97, 23);
+      cboSettingsCover.Size = new Size(100, 23);
       cboSettingsCover.TabIndex = 227;
       toolTip1.SetToolTip(cboSettingsCover, resources.GetString("cboSettingsCover.ToolTip"));
       cboSettingsCover.SelectedIndexChanged += cboSettingsCover_SelectedIndexChanged;
@@ -3686,7 +3687,7 @@ namespace MilkwaveRemote
       cboDisplayPreset.DropDownStyle = ComboBoxStyle.DropDownList;
       cboDisplayPreset.FormattingEnabled = true;
       cboDisplayPreset.Items.AddRange(new object[] { "Always", "Song Change", "Off" });
-      cboDisplayPreset.Location = new Point(221, 152);
+      cboDisplayPreset.Location = new Point(219, 152);
       cboDisplayPreset.Name = "cboDisplayPreset";
       cboDisplayPreset.Size = new Size(97, 23);
       cboDisplayPreset.TabIndex = 188;
@@ -3700,7 +3701,7 @@ namespace MilkwaveRemote
       cboDisplayCover.DropDownStyle = ComboBoxStyle.DropDownList;
       cboDisplayCover.FormattingEnabled = true;
       cboDisplayCover.Items.AddRange(new object[] { "Always", "Song Change", "Off" });
-      cboDisplayCover.Location = new Point(370, 152);
+      cboDisplayCover.Location = new Point(368, 152);
       cboDisplayCover.Name = "cboDisplayCover";
       cboDisplayCover.Size = new Size(97, 23);
       cboDisplayCover.TabIndex = 190;
@@ -3714,7 +3715,7 @@ namespace MilkwaveRemote
       cboDisplaySong.DropDownStyle = ComboBoxStyle.DropDownList;
       cboDisplaySong.FormattingEnabled = true;
       cboDisplaySong.Items.AddRange(new object[] { "Always", "Song Change", "Off" });
-      cboDisplaySong.Location = new Point(71, 152);
+      cboDisplaySong.Location = new Point(69, 152);
       cboDisplaySong.Name = "cboDisplaySong";
       cboDisplaySong.Size = new Size(97, 23);
       cboDisplaySong.TabIndex = 192;
@@ -3723,7 +3724,7 @@ namespace MilkwaveRemote
       // 
       // lblPresetInfo
       // 
-      lblPresetInfo.Location = new Point(172, 152);
+      lblPresetInfo.Location = new Point(170, 152);
       lblPresetInfo.Name = "lblPresetInfo";
       lblPresetInfo.Size = new Size(45, 23);
       lblPresetInfo.TabIndex = 181;
@@ -3733,9 +3734,9 @@ namespace MilkwaveRemote
       // 
       // label23
       // 
-      label23.Location = new Point(23, 152);
+      label23.Location = new Point(4, 152);
       label23.Name = "label23";
-      label23.Size = new Size(44, 23);
+      label23.Size = new Size(60, 23);
       label23.TabIndex = 191;
       label23.Text = "Song";
       label23.TextAlign = ContentAlignment.MiddleRight;
@@ -3743,13 +3744,28 @@ namespace MilkwaveRemote
       // 
       // label22
       // 
-      label22.Location = new Point(322, 152);
+      label22.Location = new Point(320, 152);
       label22.Name = "label22";
       label22.Size = new Size(44, 23);
       label22.TabIndex = 189;
       label22.Text = "Cover";
       label22.TextAlign = ContentAlignment.MiddleRight;
       toolTip1.SetToolTip(label22, "Cover display");
+      // 
+      // numCoverOpacity
+      // 
+      numCoverOpacity.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+      numCoverOpacity.Increment = new decimal(new int[] { 2, 0, 0, 0 });
+      numCoverOpacity.Location = new Point(576, 153);
+      numCoverOpacity.Margin = new Padding(3, 2, 3, 2);
+      numCoverOpacity.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
+      numCoverOpacity.Name = "numCoverOpacity";
+      numCoverOpacity.Size = new Size(50, 23);
+      numCoverOpacity.TabIndex = 228;
+      numCoverOpacity.TextAlign = HorizontalAlignment.Center;
+      toolTip1.SetToolTip(numCoverOpacity, "Cover opacity in percent (100 = fully opaque)");
+      numCoverOpacity.Value = new decimal(new int[] { 100, 0, 0, 0 });
+      numCoverOpacity.ValueChanged += numCoverOpacity_ValueChanged;
       // 
       // label21
       // 
@@ -4710,11 +4726,10 @@ namespace MilkwaveRemote
       pnlQuickTags.Controls.Add(btnTag2);
       pnlQuickTags.Controls.Add(btnTag3);
       pnlQuickTags.Controls.Add(btnTag1);
-      pnlQuickTags.Location = new Point(69, 122);
+      pnlQuickTags.Location = new Point(67, 122);
       pnlQuickTags.Name = "pnlQuickTags";
-      pnlQuickTags.Size = new Size(231, 25);
+      pnlQuickTags.Size = new Size(228, 25);
       pnlQuickTags.TabIndex = 125;
-      pnlQuickTags.TabStop = false;
       // 
       // btnTag5
       // 
@@ -6339,20 +6354,6 @@ namespace MilkwaveRemote
       splitContainerShader.SplitterDistance = 294;
       splitContainerShader.TabIndex = 31;
       // 
-      // numCoverOpacity
-      // 
-      numCoverOpacity.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      numCoverOpacity.Location = new Point(576, 153);
-      numCoverOpacity.Margin = new Padding(3, 2, 3, 2);
-      numCoverOpacity.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
-      numCoverOpacity.Name = "numCoverOpacity";
-      numCoverOpacity.Size = new Size(50, 23);
-      numCoverOpacity.TabIndex = 228;
-      numCoverOpacity.TextAlign = HorizontalAlignment.Center;
-      toolTip1.SetToolTip(numCoverOpacity, "Cover opacity in percent (100 = fully opaque)");
-      numCoverOpacity.Value = new decimal(new int[] { 100, 0, 0, 0 });
-      numCoverOpacity.ValueChanged += numCoverOpacity_ValueChanged;
-      // 
       // MilkwaveRemoteForm
       // 
       AutoScaleDimensions = new SizeF(96F, 96F);
@@ -6404,6 +6405,7 @@ namespace MilkwaveRemote
       ((System.ComponentModel.ISupportInitialize)numLyricsBurntime).EndInit();
       ((System.ComponentModel.ISupportInitialize)numLyricsTimeOffset).EndInit();
       ((System.ComponentModel.ISupportInitialize)numLyricsOutlineAmount).EndInit();
+      ((System.ComponentModel.ISupportInitialize)numCoverOpacity).EndInit();
       ((System.ComponentModel.ISupportInitialize)numInputMixOpacity).EndInit();
       ((System.ComponentModel.ISupportInitialize)numLumaThreshold).EndInit();
       ((System.ComponentModel.ISupportInitialize)numLumaSoftness).EndInit();
@@ -6420,6 +6422,7 @@ namespace MilkwaveRemote
       tabControl.ResumeLayout(false);
       tabPreset.ResumeLayout(false);
       tabPreset.PerformLayout();
+      pnlQuickTags.ResumeLayout(false);
       ((System.ComponentModel.ISupportInitialize)numPresetChange).EndInit();
       tabMessage.ResumeLayout(false);
       tabMessage.PerformLayout();
@@ -6462,7 +6465,6 @@ namespace MilkwaveRemote
       splitContainerShader.Panel2.PerformLayout();
       ((System.ComponentModel.ISupportInitialize)splitContainerShader).EndInit();
       splitContainerShader.ResumeLayout(false);
-      ((System.ComponentModel.ISupportInitialize)numCoverOpacity).EndInit();
       ResumeLayout(false);
       PerformLayout();
     }

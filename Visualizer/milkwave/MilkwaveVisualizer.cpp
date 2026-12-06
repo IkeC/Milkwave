@@ -2451,8 +2451,11 @@ void RenderFrame() {
     g_plugin.LaunchSprite(0, -1);
   }
 
+  // An explicit poll (B, Ctrl+Space, middle mouse) shows the cover again whenever the cover
+  // display is not off - also in "Song Change" mode, where it would otherwise only appear on
+  // a track change.
   if (g_plugin.m_DisplayCover && milkwave.HasCurrentTrack()) {
-    if (explicitPoll && g_plugin.m_DisplayCoverAlways) {
+    if (explicitPoll) {
       g_plugin.LaunchSprite(0, -1);
     } else if (explicitCoverPoll && coverUpdated && !milkwave.doPollCoverExplicit) {
       g_plugin.LaunchSprite(0, -1);
