@@ -1661,16 +1661,28 @@ void CPluginShell::ReleaseFullResTextOverlay() {
   m_nFullResOverlayWidth = 0;
   m_nFullResOverlayHeight = 0;
   m_bFullResTextOverlayActive = false;
+  m_bHdrFullResTextOverlay = false;
 }
 
 void CPluginShell::EnsureFullResTextOverlay() {
-  const bool wanted = !g_plugin.m_bHdrEnabled && !m_vj_mode && !IsSpoutActiveAndFixed() &&
+  const bool wanted = !m_vj_mode && !IsSpoutActiveAndFixed() &&
                       GetEffectiveRenderQuality(GetWidth(), GetHeight()) < 0.999f;
   if (!wanted) {
     ReleaseFullResTextOverlay();
     m_bFullResOverlayCreationFailed = false;
     return;
   }
+
+  if (g_plugin.m_bHdrEnabled) {
+    // HDR composites the frame itself: the reduced preset scene is stretched into the
+    // display-sized surface and the texts are drawn there, so the extra presentation
+    // swap chain is not used.
+    ReleaseFullResTextOverlay();
+    m_bFullResOverlayCreationFailed = false;
+    m_bHdrFullResTextOverlay = g_plugin.m_hdr.NeedsFullResOverlay();
+    return;
+  }
+  m_bHdrFullResTextOverlay = false;
 
   const int width = m_lpDX->m_client_width;
   const int height = m_lpDX->m_client_height;
@@ -1721,7 +1733,19 @@ void CPluginShell::EnsureFullResTextOverlay() {
 }
 
 void CPluginShell::CopyBackBufferToFullResOverlay() {
-  if (!m_bFullResTextOverlayActive || !m_lpFullResOverlaySwapChain || !m_lpDX || !m_lpDX->m_lpDevice) {
+  if (!m_lpDX || !m_lpDX->m_lpDevice) {
+    return;
+  }
+
+  if (g_plugin.m_bHdrEnabled) {
+    // HDR owns the presentation surface; snapshot the clean preset frame for its
+    // full-resolution text pass instead.
+    if (m_bHdrFullResTextOverlay)
+      g_plugin.m_hdr.CaptureFullResOverlay(m_lpDX->m_lpDevice);
+    return;
+  }
+
+  if (!m_bFullResTextOverlayActive || !m_lpFullResOverlaySwapChain) {
     return;
   }
 
@@ -1755,6 +1779,34 @@ void CPluginShell::PresentFullResTextOverlay() {
   } else {
     m_lpFullResOverlaySwapChain->Present(NULL, NULL, NULL, NULL, 0);
   }
+}
+
+void CPluginShell::RenderFullResTextOverlays() {
+  const int fullLeft = TEXT_MARGIN + GetCanvasMarginX();
+  const int fullRight = GetWidth() - TEXT_MARGIN - GetCanvasMarginX();
+  const int fullTop = TEXT_MARGIN + GetCanvasMarginY();
+  const int fullBottom = GetHeight() - TEXT_MARGIN - GetCanvasMarginY();
+
+  m_upper_left_corner_y = fullTop;
+  m_upper_right_corner_y = fullTop;
+  m_lower_left_corner_y = fullBottom;
+  m_lower_right_corner_y = fullBottom;
+  m_left_edge = fullLeft;
+  m_right_edge = fullRight;
+
+  PrepareFor2DDrawing_B(GetDevice(), GetWidth(), GetHeight());
+
+  m_bRenderFullResText = true;
+  RenderFullResOverlayExtras(GetWidth(), GetHeight());
+  RenderBuiltInTextMsgs();
+  MyRenderUI(&m_upper_left_corner_y, &m_upper_right_corner_y,
+             &m_lower_left_corner_y, &m_lower_right_corner_y,
+             m_left_edge, m_right_edge);
+  RenderPlaylist();
+  m_text.DrawNowOverlay();
+  if (m_show_help > 0)
+    RenderHelpScreen();
+  m_bRenderFullResText = false;
 }
 
 void CPluginShell::DrawAndDisplay(int redraw) {
@@ -1841,39 +1893,26 @@ void CPluginShell::DrawAndDisplay(int redraw) {
     if (!m_vjd3d9_device && m_show_help > 0)
       RenderHelpScreen();
 
-    if (m_bFullResTextOverlayActive && !m_vjd3d9_device && m_lpFullResOverlaySwapChain) {
+    // Full-resolution text pass. SDR presents it through an extra swap chain; HDR draws it into
+    // the display-sized composition surface that is presented instead of the reduced frame.
+    const bool hdrOverlay = m_bHdrFullResTextOverlay && hdrFrameStarted;
+    if ((hdrOverlay || (m_bFullResTextOverlayActive && m_lpFullResOverlaySwapChain)) && !m_vjd3d9_device) {
       IDirect3DSurface9* pMainTarget = NULL;
       IDirect3DSurface9* pOverlayTarget = NULL;
-      if (SUCCEEDED(m_lpDX->m_lpDevice->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pMainTarget)) &&
-          SUCCEEDED(m_lpFullResOverlaySwapChain->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &pOverlayTarget)) &&
-          SUCCEEDED(m_lpDX->m_lpDevice->SetRenderTarget(0, pOverlayTarget))) {
-        const int fullLeft = TEXT_MARGIN + GetCanvasMarginX();
-        const int fullRight = GetWidth() - TEXT_MARGIN - GetCanvasMarginX();
-        const int fullTop = TEXT_MARGIN + GetCanvasMarginY();
-        const int fullBottom = GetHeight() - TEXT_MARGIN - GetCanvasMarginY();
+      bool overlayReady = false;
+      if (hdrOverlay) {
+        overlayReady = g_plugin.m_hdr.BeginFullResOverlay(pDevice);
+      } else if (SUCCEEDED(m_lpDX->m_lpDevice->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pMainTarget)) &&
+                 SUCCEEDED(m_lpFullResOverlaySwapChain->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &pOverlayTarget)) &&
+                 SUCCEEDED(m_lpDX->m_lpDevice->SetRenderTarget(0, pOverlayTarget))) {
+        overlayReady = true;
+      }
+      if (overlayReady) {
+        RenderFullResTextOverlays();
 
-        m_upper_left_corner_y = fullTop;
-        m_upper_right_corner_y = fullTop;
-        m_lower_left_corner_y = fullBottom;
-        m_lower_right_corner_y = fullBottom;
-        m_left_edge = fullLeft;
-        m_right_edge = fullRight;
-
-        PrepareFor2DDrawing_B(GetDevice(), GetWidth(), GetHeight());
-
-        m_bRenderFullResText = true;
-        RenderFullResOverlayExtras(GetWidth(), GetHeight());
-        RenderBuiltInTextMsgs();
-        MyRenderUI(&m_upper_left_corner_y, &m_upper_right_corner_y,
-                   &m_lower_left_corner_y, &m_lower_right_corner_y,
-                   m_left_edge, m_right_edge);
-        RenderPlaylist();
-        m_text.DrawNowOverlay();
-        if (m_show_help > 0)
-          RenderHelpScreen();
-        m_bRenderFullResText = false;
-
-        if (pMainTarget) {
+        if (hdrOverlay) {
+          g_plugin.m_hdr.EndFullResOverlay(pDevice);
+        } else if (pMainTarget) {
           m_lpDX->m_lpDevice->SetRenderTarget(0, pMainTarget);
         }
       }
@@ -3162,6 +3201,9 @@ void CPluginShell::ResetBufferAndFonts() {
   // A device Reset invalidates additional swap-chain back buffers, so the
   // full-resolution text overlay must be recreated afterwards.
   ResetFullResTextOverlay();
+  // The HDR presenter owns default-pool textures and a swap chain that the
+  // Reset would invalidate.
+  g_plugin.m_hdr.Reset();
 
   LPDIRECT3DDEVICE9EX pDevice = GetDevice();
   if (pDevice) {

@@ -115,7 +115,7 @@ class CPluginShell {
   LPD3DXFONT GetItalicFont();
   int GetItalicFontHeight();
   int GetFontHeight(eFontIndex idx);  // returns the height of the font, in pixels; see shell_defines.h for the definition of the 'eFontIndex' enum.
-  bool IsFullResTextOverlayActive() const { return m_bFullResTextOverlayActive; }
+  bool IsFullResTextOverlayActive() const { return m_bFullResTextOverlayActive || m_bHdrFullResTextOverlay; }
   void CopyBackBufferToFullResOverlay();
   void ResetFullResTextOverlay();
   CTextManager m_text;
@@ -240,10 +240,12 @@ class CPluginShell {
   int m_nFullResOverlayWidth = 0;
   int m_nFullResOverlayHeight = 0;
   bool m_bFullResTextOverlayActive = false;
+  bool m_bHdrFullResTextOverlay = false;
   bool m_bFullResOverlayCreationFailed = false;
   void EnsureFullResTextOverlay();
   void ReleaseFullResTextOverlay();
   void PresentFullResTextOverlay();
+  void RenderFullResTextOverlays();
 
   // PRIVATE CONFIG PANEL SETTINGS
   D3DMULTISAMPLE_TYPE m_multisample_fullscreen;

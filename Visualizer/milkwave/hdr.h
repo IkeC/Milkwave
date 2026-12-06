@@ -31,6 +31,13 @@ public:
     bool ExpandPresetHighlights(IDirect3DDevice9* source); // inside scene, before overlays
     bool CaptureSdrExport(IDirect3DDevice9* source); // inside the scene, after overlays
     bool GetSdrExport(IDirect3DSurface9** surface) const; // caller releases
+    // True when the preset renders below the display resolution, so the screen texts have to
+    // be composed on the display-sized surface instead of being upscaled with the frame.
+    bool NeedsFullResOverlay() const;
+    // Snapshots the finished preset frame (before any text is drawn) for the overlay pass.
+    void CaptureFullResOverlay(IDirect3DDevice9* source); // inside the scene, before the texts
+    bool BeginFullResOverlay(IDirect3DDevice9* source); // inside the scene, before the screen texts
+    void EndFullResOverlay(IDirect3DDevice9* source);
     HdrSettings settings;
     // Display text only; refuses feedback/title burn-in render targets.
     bool BindTextShader(IDirect3DDevice9* source, bool brighten = true,

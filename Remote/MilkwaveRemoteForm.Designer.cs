@@ -364,6 +364,7 @@ namespace MilkwaveRemote
       splitContainer1 = new SplitContainer();
       tabControl = new FlatTabControl();
       tabPreset = new TabPage();
+      pnlQuickTags = new Panel();
       btnTag5 = new Button();
       btnTag4 = new Button();
       btnTag2 = new Button();
@@ -4662,6 +4663,7 @@ namespace MilkwaveRemote
       // 
       tabPreset.BackColor = SystemColors.ControlLight;
       tabPreset.BorderStyle = BorderStyle.FixedSingle;
+      tabPreset.Controls.Add(pnlQuickTags);
       tabPreset.Controls.Add(numCoverOpacity);
       tabPreset.Controls.Add(cboDisplaySong);
       tabPreset.Controls.Add(label23);
@@ -4679,11 +4681,6 @@ namespace MilkwaveRemote
       tabPreset.Controls.Add(txtFilterTags);
       tabPreset.Controls.Add(cboTagsFilter);
       tabPreset.Controls.Add(btnTagsSave);
-      tabPreset.Controls.Add(btnTag5);
-      tabPreset.Controls.Add(btnTag4);
-      tabPreset.Controls.Add(btnTag2);
-      tabPreset.Controls.Add(btnTag3);
-      tabPreset.Controls.Add(btnTag1);
       tabPreset.Controls.Add(chkTagsFromRunning);
       tabPreset.Controls.Add(txtTags);
       tabPreset.Controls.Add(btnPresetLoadTags);
@@ -4706,10 +4703,23 @@ namespace MilkwaveRemote
       tabPreset.TabIndex = 1;
       tabPreset.Text = "Preset";
       // 
+      // pnlQuickTags
+      // 
+      pnlQuickTags.Controls.Add(btnTag5);
+      pnlQuickTags.Controls.Add(btnTag4);
+      pnlQuickTags.Controls.Add(btnTag2);
+      pnlQuickTags.Controls.Add(btnTag3);
+      pnlQuickTags.Controls.Add(btnTag1);
+      pnlQuickTags.Location = new Point(69, 122);
+      pnlQuickTags.Name = "pnlQuickTags";
+      pnlQuickTags.Size = new Size(231, 25);
+      pnlQuickTags.TabIndex = 125;
+      pnlQuickTags.TabStop = false;
+      // 
       // btnTag5
       // 
       btnTag5.FlatStyle = FlatStyle.System;
-      btnTag5.Location = new Point(255, 123);
+      btnTag5.Location = new Point(186, 1);
       btnTag5.Name = "btnTag5";
       btnTag5.Size = new Size(40, 23);
       btnTag5.TabIndex = 130;
@@ -4719,7 +4729,7 @@ namespace MilkwaveRemote
       // btnTag4
       // 
       btnTag4.FlatStyle = FlatStyle.System;
-      btnTag4.Location = new Point(209, 123);
+      btnTag4.Location = new Point(140, 1);
       btnTag4.Name = "btnTag4";
       btnTag4.Size = new Size(40, 23);
       btnTag4.TabIndex = 129;
@@ -4729,7 +4739,7 @@ namespace MilkwaveRemote
       // btnTag2
       // 
       btnTag2.FlatStyle = FlatStyle.System;
-      btnTag2.Location = new Point(117, 123);
+      btnTag2.Location = new Point(48, 1);
       btnTag2.Name = "btnTag2";
       btnTag2.Size = new Size(40, 23);
       btnTag2.TabIndex = 128;
@@ -4739,7 +4749,7 @@ namespace MilkwaveRemote
       // btnTag3
       // 
       btnTag3.FlatStyle = FlatStyle.System;
-      btnTag3.Location = new Point(163, 123);
+      btnTag3.Location = new Point(94, 1);
       btnTag3.Name = "btnTag3";
       btnTag3.Size = new Size(40, 23);
       btnTag3.TabIndex = 127;
@@ -4749,7 +4759,7 @@ namespace MilkwaveRemote
       // btnTag1
       // 
       btnTag1.FlatStyle = FlatStyle.System;
-      btnTag1.Location = new Point(71, 123);
+      btnTag1.Location = new Point(2, 1);
       btnTag1.Name = "btnTag1";
       btnTag1.Size = new Size(40, 23);
       btnTag1.TabIndex = 126;
@@ -6584,6 +6594,7 @@ namespace MilkwaveRemote
     private NumericUpDown numWaveAlpha;
     private Label lblWavemode;
     private Button btnTag5;
+    private Panel pnlQuickTags;
     private Button btnTag4;
     private CheckBox chkWaveLink;
     private Label lblRGB;

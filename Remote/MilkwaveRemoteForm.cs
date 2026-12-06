@@ -1057,6 +1057,13 @@ namespace MilkwaveRemote {
       // is created after the window (see TaskbarIcon).
       taskbarIcon = new TaskbarIcon(this);
 
+      // The quick-tag buttons sit in a borderless panel that shields them from the preset tab's
+      // right-anchored controls in a narrow window. A Panel is themed with the generic background,
+      // so follow the tab page instead: the dark mode helper repaints the page color on every tab
+      // draw, which would otherwise leave a differently colored rectangle around the buttons.
+      pnlQuickTags.BackColor = tabPreset.BackColor;
+      tabPreset.BackColorChanged += (s, e) => pnlQuickTags.BackColor = tabPreset.BackColor;
+
       updatingSettingsParams = true;
       cboTransitionMode.Items.AddRange(TransitionModeNames);
       cboTransitionMode.SelectedIndex = 0;

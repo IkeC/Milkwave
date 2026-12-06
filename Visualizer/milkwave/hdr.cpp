@@ -250,6 +250,7 @@ struct HdrPresenter::Impl {
     ComPtr<ID3D11PixelShader> ps;
     ComPtr<ID3D11Buffer> levels;
     ComPtr<IDirect3DTexture9> shared9;
+    ComPtr<IDirect3DTexture9> scene9; // preset render target when the back buffer is smaller
     ComPtr<IDirect3DTexture9> cleanSdr;
     ComPtr<IDirect3DTexture9> presetDisplay;
     LegacyComposite9 legacy;
@@ -267,17 +268,25 @@ struct HdrPresenter::Impl {
     float whiteNits=80;
     std::chrono::steady_clock::time_point nextWhiteRead;
     HWND child=nullptr, parent=nullptr;
-    UINT width=0,height=0;
+    UINT width=0,height=0;            // display (client) size, also the presentation size
+    UINT sceneWidth=0,sceneHeight=0;  // preset render size, the size of the D3D9 back buffer
     UINT syncInterval=1;
     bool frameReady=false;
+    bool fullResCaptured=false;
     ComPtr<IDirect3DSurface9> originalTarget;
+    // The preset scene always renders into this texture; scene9 only exists when the back
+    // buffer is smaller than the display.
+    IDirect3DTexture9* SceneTexture() const { return scene9?scene9.Get():shared9.Get(); }
     ~Impl() { if(originalTarget&&sourceDevice) sourceDevice->SetRenderTarget(0,originalTarget.Get()); if(context) {context->ClearState();context->Flush();} if(child && IsWindow(child)) DestroyWindow(child); }
     bool Initialize(IDirect3DDevice9* source,HWND window) {
         sourceDevice=source; parent=window;
         ComPtr<IDirect3DSurface9> back;
         D3DSURFACE_DESC desc={};
         if(FAILED(source->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back))||FAILED(back->GetDesc(&desc)))return false;
-        width=desc.Width;height=desc.Height;
+        sceneWidth=desc.Width;sceneHeight=desc.Height;
+        RECT client={};
+        if(!GetClientRect(window,&client)||client.right<=0||client.bottom<=0)return false;
+        width=static_cast<UINT>(client.right);height=static_cast<UINT>(client.bottom);
         ComPtr<IDirect3DSwapChain9> swap9;D3DPRESENT_PARAMETERS present9={};
         if(FAILED(source->GetSwapChain(0,&swap9))||FAILED(swap9->GetPresentParameters(&present9))||!present9.Windowed)return false;
         if(!d3d.Load(L"d3d11.dll")||!dxgi.Load(L"dxgi.dll")||!compiler.Load(L"d3dcompiler_47.dll"))return false;
@@ -327,7 +336,11 @@ struct HdrPresenter::Impl {
             FAILED(source->CreatePixelShader(static_cast<DWORD*>(exportCode->GetBufferPointer()),&sdrExport))) return false;
         HANDLE shared=nullptr;
         if(FAILED(source->CreateTexture(width,height,1,D3DUSAGE_RENDERTARGET,D3DFMT_A16B16G16R16F,D3DPOOL_DEFAULT,&shared9,&shared)))return false;
-        if(FAILED(source->CreateTexture(width,height,1,D3DUSAGE_RENDERTARGET,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,&cleanSdr,nullptr)))return false;
+        // A reduced render quality keeps the preset scene at back buffer size. The scene is
+        // stretched once into shared9 so the screen texts can still be drawn at display size.
+        if((sceneWidth!=width||sceneHeight!=height) &&
+            FAILED(source->CreateTexture(sceneWidth,sceneHeight,1,D3DUSAGE_RENDERTARGET,D3DFMT_A16B16G16R16F,D3DPOOL_DEFAULT,&scene9,nullptr)))return false;
+        if(FAILED(source->CreateTexture(sceneWidth,sceneHeight,1,D3DUSAGE_RENDERTARGET,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,&cleanSdr,nullptr)))return false;
         ComPtr<ID3D11Texture2D> texture;
         if(FAILED(device->OpenSharedResource(shared,__uuidof(ID3D11Texture2D),reinterpret_cast<void**>(texture.GetAddressOf())))||FAILED(device->CreateShaderResourceView(texture.Get(),nullptr,&shared11)))return false;
         ComPtr<ID3DBlob> v,pixel,error;
@@ -361,7 +374,10 @@ bool HdrPresenter::Prepare(IDirect3DDevice9* source,HWND window,std::wstring& re
     reason.clear();
     ComPtr<IDirect3DSurface9> back;D3DSURFACE_DESC desc={};
     if(!source||!IsWindow(window)||FAILED(source->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back))||FAILED(back->GetDesc(&desc))){reason=L"HDR source is unavailable. SDR output restored.";Reset();return false;}
-    if(p&&(p->sourceDevice.Get()!=source||p->parent!=window||p->width!=desc.Width||p->height!=desc.Height))Reset();
+    RECT client={};
+    const bool clientKnown=GetClientRect(window,&client)!=0;
+    if(p&&(p->sourceDevice.Get()!=source||p->parent!=window||p->sceneWidth!=desc.Width||p->sceneHeight!=desc.Height||
+        !clientKnown||p->width!=static_cast<UINT>(client.right)||p->height!=static_cast<UINT>(client.bottom)))Reset();
     if(!p){auto next=std::make_unique<Impl>();if(!next->Initialize(source,window)){reason=L"HDR unavailable. Enable Windows HDR on a compatible display; SDR output retained.";return false;}p=std::move(next);}
     // DXGI outputs can become stale after display configuration changes.
     // Do not query a stale output or keep using its old luminance metadata.
@@ -377,13 +393,14 @@ bool HdrPresenter::Prepare(IDirect3DDevice9* source,HWND window,std::wstring& re
 bool HdrPresenter::BeginFrame(IDirect3DDevice9* source){
     if(!p||source!=p->sourceDevice.Get()||p->originalTarget)return false;
     p->exportReady=false;
+    p->fullResCaptured=false;
     auto now=std::chrono::steady_clock::now();
     if (now>=p->nextWhiteRead) {
         p->whiteNits=SdrWhite(p->displayInfo.Monitor);
         p->nextWhiteRead=now+std::chrono::seconds(1);
     }
     ComPtr<IDirect3DSurface9> target;
-    if(FAILED(source->GetRenderTarget(0,&p->originalTarget))||FAILED(p->shared9->GetSurfaceLevel(0,&target)))return false;
+    if(FAILED(source->GetRenderTarget(0,&p->originalTarget))||FAILED(p->SceneTexture()->GetSurfaceLevel(0,&target)))return false;
     if(FAILED(source->SetRenderTarget(0,target.Get())))return false;
     p->frameReady=SUCCEEDED(source->Clear(0,nullptr,D3DCLEAR_TARGET,0,1,0));
     return p->frameReady;
@@ -391,7 +408,7 @@ bool HdrPresenter::BeginFrame(IDirect3DDevice9* source){
 bool HdrPresenter::BindTextShader(IDirect3DDevice9* source,bool brighten,bool lyrics) {
     if (!p || !p->originalTarget || source!=p->sourceDevice.Get()) return false;
     ComPtr<IDirect3DSurface9> current,display;
-    if (FAILED(source->GetRenderTarget(0,&current)) || FAILED(p->shared9->GetSurfaceLevel(0,&display)) || current.Get()!=display.Get()) return false;
+    if (FAILED(source->GetRenderTarget(0,&current)) || FAILED(p->SceneTexture()->GetSurfaceLevel(0,&display)) || current.Get()!=display.Get()) return false;
     float requested=lyrics?settings.lyricsBrightness:settings.titleBrightness;
     float gain=brighten?requested:1.0f;
     const float values[]={gain,0,0,0};
@@ -428,13 +445,13 @@ bool HdrPresenter::EndLegacyComposite(IDirect3DDevice9* source,bool expandHighli
 bool HdrPresenter::ExpandPresetHighlights(IDirect3DDevice9* source) {
     if(!p||source!=p->sourceDevice.Get()||!p->originalTarget)return false;
     ComPtr<IDirect3DSurface9> display,current;
-    if(FAILED(p->shared9->GetSurfaceLevel(0,&display))||FAILED(source->GetRenderTarget(0,&current))||current.Get()!=display.Get())return false;
+    if(FAILED(p->SceneTexture()->GetSurfaceLevel(0,&display))||FAILED(source->GetRenderTarget(0,&current))||current.Get()!=display.Get())return false;
     const float white=settings.paperWhite>0?settings.paperWhite:p->whiteNits;
     const float peak=settings.peak>0?settings.peak:p->displayInfo.MaxLuminance;
     if(settings.highlights<=0||!(peak>white))return true;
-    if(!p->presetDisplay && FAILED(source->CreateTexture(p->width,p->height,1,D3DUSAGE_RENDERTARGET,D3DFMT_A16B16G16R16F,D3DPOOL_DEFAULT,&p->presetDisplay,nullptr)))return false;
+    if(!p->presetDisplay && FAILED(source->CreateTexture(p->sceneWidth,p->sceneHeight,1,D3DUSAGE_RENDERTARGET,D3DFMT_A16B16G16R16F,D3DPOOL_DEFAULT,&p->presetDisplay,nullptr)))return false;
     ComPtr<IDirect3DSurface9> temporary;
-    if(FAILED(p->presetDisplay->GetSurfaceLevel(0,&temporary))||!CopyHdrTexture9(source,p->shared9.Get(),temporary.Get(),p->copyShader.Get(),true))return false;
+    if(FAILED(p->presetDisplay->GetSurfaceLevel(0,&temporary))||!CopyHdrTexture9(source,p->SceneTexture(),temporary.Get(),p->copyShader.Get(),true))return false;
     const float values[]={settings.highlights,0,0,0};
     float saved[4];source->GetPixelShaderConstantF(0,saved,1);
     source->SetPixelShaderConstantF(0,values,1);
@@ -445,12 +462,12 @@ bool HdrPresenter::CaptureSdrExport(IDirect3DDevice9* source) {
     if(!p||!p->originalTarget||source!=p->sourceDevice.Get())return false;
     p->exportReady=false;
     ComPtr<IDirect3DSurface9> current,display,destination;
-    if(FAILED(source->GetRenderTarget(0,&current))||FAILED(p->shared9->GetSurfaceLevel(0,&display))||current.Get()!=display.Get()||FAILED(p->cleanSdr->GetSurfaceLevel(0,&destination)))return false;
+    if(FAILED(source->GetRenderTarget(0,&current))||FAILED(p->SceneTexture()->GetSurfaceLevel(0,&display))||current.Get()!=display.Get()||FAILED(p->cleanSdr->GetSurfaceLevel(0,&destination)))return false;
     const float white=settings.paperWhite>0?settings.paperWhite:p->whiteNits;
     float report=std::isfinite(p->displayInfo.MaxLuminance)?p->displayInfo.MaxLuminance:white;
     float values[]={white,(std::max)(white,settings.peak>0?settings.peak:report),settings.highlights,settings.compression},saved[4];
     source->GetPixelShaderConstantF(0,saved,1);source->SetPixelShaderConstantF(0,values,1);
-    p->exportReady=CopyHdrTexture9(source,p->shared9.Get(),destination.Get(),p->sdrExport.Get(),true);
+    p->exportReady=CopyHdrTexture9(source,p->SceneTexture(),destination.Get(),p->sdrExport.Get(),true);
     source->SetPixelShaderConstantF(0,saved,1);return p->exportReady;
 }
 bool HdrPresenter::GetSdrExport(IDirect3DSurface9** surface) const {
@@ -465,10 +482,37 @@ bool HdrPresenter::EndFrame(IDirect3DDevice9* source){
     // Copy helper captures/restores state; constants must be isolated too.
     float saved[4];source->GetPixelShaderConstantF(0,saved,1);
     source->SetPixelShaderConstantF(0,values,1);
-    const bool ok=CopyHdrTexture9(source,p->shared9.Get(),p->originalTarget.Get(),p->sdrExport.Get());
+    const bool ok=CopyHdrTexture9(source,p->SceneTexture(),p->originalTarget.Get(),p->sdrExport.Get());
     source->SetPixelShaderConstantF(0,saved,1);
     source->SetRenderTarget(0,p->originalTarget.Get());
     p->originalTarget.Reset();p->frameReady=ok;return ok;
+}
+
+bool HdrPresenter::NeedsFullResOverlay() const {
+    return p && p->chain && p->scene9;
+}
+void HdrPresenter::CaptureFullResOverlay(IDirect3DDevice9* source) {
+    // The preset scene is smaller than the display, so the presenter upscales the frame. Text
+    // drawn into the scene would be upscaled (blurred) with it, so snapshot the clean preset
+    // frame once with point sampling; the screen texts are then drawn on top at display size.
+    if(!p||source!=p->sourceDevice.Get()||!p->originalTarget||!p->scene9)return;
+    ComPtr<IDirect3DSurface9> composition;
+    p->fullResCaptured=SUCCEEDED(p->shared9->GetSurfaceLevel(0,&composition))&&
+        CopyHdrTexture9(source,p->scene9.Get(),composition.Get(),p->copyShader.Get(),true);
+}
+bool HdrPresenter::BeginFullResOverlay(IDirect3DDevice9* source) {
+    if(!p||source!=p->sourceDevice.Get()||!p->scene9)return false;
+    // Normally the snapshot was taken before the reduced texts were drawn.
+    if(!p->fullResCaptured)CaptureFullResOverlay(source);
+    p->fullResCaptured=false;
+    ComPtr<IDirect3DSurface9> composition;
+    if(FAILED(p->shared9->GetSurfaceLevel(0,&composition)))return false;
+    return SUCCEEDED(source->SetRenderTarget(0,composition.Get()));
+}
+void HdrPresenter::EndFullResOverlay(IDirect3DDevice9* source) {
+    if(!p||source!=p->sourceDevice.Get()||!p->scene9)return;
+    ComPtr<IDirect3DSurface9> scene;
+    if(SUCCEEDED(p->scene9->GetSurfaceLevel(0,&scene)))source->SetRenderTarget(0,scene.Get());
 }
 
 bool HdrPresenter::Present(IDirect3DDevice9* source,std::wstring& reason){

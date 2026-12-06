@@ -12,6 +12,8 @@
   - Animation time can be slowed down or sped up (Ctrl+T / Ctrl+Shift+T, 0–4x) and reset to normal speed (Ctrl+Alt+T), without jumps in the running animation; `SET_TIME` sets the animation clock directly and the N-key monitor shows the speed factor
   - Viusalizer HDR output (Ctrl+Alt+H)
   - Lyrics search picks the best LRCLIB match (synced over plain lyrics, then closest duration and matching album) instead of the first search result
+  - Fixed blurry messages, song titles and lyrics with HDR output enabled at a render quality below 100%
+  - Ctrl+Alt+C cycles the cover style (Corner small/medium/large, Fullscreen, Fullscreen (Move), DVD Video medium/large), like C does
 
 * Remote
   - Startup UI Optimization
@@ -26,6 +28,7 @@
   - Preset row: "Song" moved before the lock toggle, which is now "Time"; "Time" and "Song" are mutually exclusive (both unchecked = preset locked) and the interval number box sits right next to "Time" without the "After" label
   - Cover style selector moved from the Settings tab to the bottom-right of the Preset tab, next to the "Cover" display dropdown
   - Cover opacity number box next to the style selector dims the cover in the Visualizer (1–100%, settings.ini:CoverOpacity)
+  - The quick tag buttons sit in their own borderless panel, so the right-aligned controls of the Preset tab ("Change", "Song", "Time", interval) are no longer drawn between them in a narrow window
 
 * TODO
   - No Remote icon

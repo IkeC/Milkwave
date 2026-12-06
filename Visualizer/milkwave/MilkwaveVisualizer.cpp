@@ -1907,6 +1907,17 @@ void ShowAudioDeviceName() {
   g_plugin.AddNotification(g_plugin.m_szAudioDeviceDisplayName);
 }
 
+// C and Ctrl+Alt+C cycle the cover style: corner sizes, fullscreen, DVD Video.
+static void CycleCoverStyle() {
+  const int nextStyle = g_plugin.m_CoverStyle == 2 ? 4 :
+                        g_plugin.m_CoverStyle == 4 ? 3 :
+                        g_plugin.m_CoverStyle == 3 ? 5 :
+                        g_plugin.m_CoverStyle == 5 ? 6 :
+                        g_plugin.m_CoverStyle == 6 ? 0 :
+                        g_plugin.m_CoverStyle + 1;
+  g_plugin.SetCoverStyle(nextStyle);
+}
+
 LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
   static bool rightMouseButtonHeld = false;  // Track the state of the right mouse button
   static bool rightMouseInteractionActive = false;
@@ -2089,17 +2100,15 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         g_plugin.SetSongDisplayMode((currentMode + 1) % 3);
         return 0;
       } else if (wParam == VK_C) {
-        if (GetKeyState(VK_CONTROL) & 0x8000) {  // Check if Ctrl is pressed
+        const bool ctrlHeld = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+        const bool altHeld = (GetKeyState(VK_MENU) & 0x8000) != 0;
+        if (ctrlHeld && !altHeld) {
           const int currentMode = !g_plugin.m_DisplayCover ? 2 : g_plugin.m_DisplayCoverAlways ? 0 : 1;
           g_plugin.SetCoverDisplayMode((currentMode + 1) % 3);
         } else {
-          const int nextStyle = g_plugin.m_CoverStyle == 2 ? 4 :
-                                g_plugin.m_CoverStyle == 4 ? 3 :
-                                g_plugin.m_CoverStyle == 3 ? 5 :
-                                g_plugin.m_CoverStyle == 5 ? 6 :
-                                g_plugin.m_CoverStyle == 6 ? 0 :
-                                g_plugin.m_CoverStyle + 1;
-          g_plugin.SetCoverStyle(nextStyle);
+          // C and Ctrl+Alt+C change the style; with Alt held the key normally arrives as
+          // WM_SYSKEYDOWN instead, which repeats this from its own branch below.
+          CycleCoverStyle();
         }
         return 0;
       } else if (wParam == VK_P && (GetKeyState(VK_CONTROL) & 0x8000) != 0) {
@@ -2239,6 +2248,8 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         PostQuitMessage(0);
       } else if (wParam == 'S' || wParam == 's') {
         ToggleStretch(hWnd);
+      } else if (wParam == VK_C && (GetKeyState(VK_CONTROL) & 0x8000) != 0) {
+        CycleCoverStyle();  // Ctrl+Alt+C
       } else if (wParam == VK_RETURN) {
         // Ctrl+Alt+Enter toggles borderless fullscreen; Alt+Enter the exclusive fullscreen.
         if (GetKeyState(VK_CONTROL) & 0x8000) {
