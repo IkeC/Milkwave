@@ -1882,6 +1882,7 @@ void ShowAudioDeviceName() {
 
 LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
   static bool rightMouseButtonHeld = false;  // Track the state of the right mouse button
+  static bool rightMouseInteractionActive = false;
 
   if (taskbarButtonCreatedMessage != 0 && uMsg == taskbarButtonCreatedMessage) {
     AddTaskbarThumbnailButtons(hWnd);
@@ -2220,7 +2221,9 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
     case WM_NCRBUTTONDOWN:  // Right mouse button pressed
       // If plugin-level mouse interaction is enabled, let the plugin handle the event.
       rightMouseButtonHeld = true;
+      rightMouseInteractionActive = uMsg == WM_RBUTTONDOWN && g_plugin.m_bEnableMouseInteraction;
       if (g_plugin.m_bEnableMouseInteraction) {
+        SetCapture(hWnd);
         return g_plugin.PluginShellWindowProc(hWnd, uMsg, wParam, lParam);
       }
       break;
@@ -2228,8 +2231,26 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
     case WM_RBUTTONUP:
     case WM_NCRBUTTONUP:  // Right mouse button released
       rightMouseButtonHeld = false;
-      if (g_plugin.m_bEnableMouseInteraction) {
+      if (GetCapture() == hWnd) {
+        ReleaseCapture();
+      }
+      if (g_plugin.m_bEnableMouseInteraction || rightMouseInteractionActive) {
+        rightMouseInteractionActive = false;
         return g_plugin.PluginShellWindowProc(hWnd, uMsg, wParam, lParam);
+      }
+      break;
+
+    case WM_CAPTURECHANGED:
+    case WM_CANCELMODE:
+      if (rightMouseButtonHeld) {
+        rightMouseButtonHeld = false;
+        if (rightMouseInteractionActive) {
+          rightMouseInteractionActive = false;
+          g_plugin.PluginShellWindowProc(hWnd, WM_RBUTTONUP, 0, 0);
+        }
+      }
+      if (uMsg == WM_CANCELMODE && GetCapture() == hWnd) {
+        ReleaseCapture();
       }
       break;
 

@@ -10,21 +10,19 @@ Turns one Shadertoy shader into a shipped Milkwave preset. A preset is a `.milk`
 `comp_1..N=` lines hold HLSL; the engine wraps that code with
 `Visualizer\resources\data\include.fx` and compiles it as `ps_3_0`.
 
-## Destinations
+## Destination
 
-| Purpose | Path |
-| --- | --- |
-| Git-tracked deliverable | `Visualizer\resources\presets\Milkwave\Conv\` |
-| Live copy for the running Visualizer (`Release\*` is gitignored) | `Release\resources\presets\Milkwave\Conv\` |
+Put the preset only in `Release\resources\presets\Milkwave\Conv\`.
+Do not create or update a copy under `Visualizer\resources\presets\Milkwave\Conv\`.
 
-File name: `<author> + IkeC - <shader name>.milk`. Create the `Conv` folder on first use.
+File name: `<author> + IkeC - <shader name>.milk`. Create the live `Conv` folder on first use.
 
 ## Candidate tracker
 
 The source-of-truth list is [references/presets.md](./references/presets.md). Keep one row per
-source shader, using only these statuses: `candidate`, `in progress`, `converted`, or `skipped`.
-The date is when the row entered its current status; update it whenever the status changes. Record
-a short reason in Notes when a conversion is skipped.
+source shader, using these statuses: `candidate`, `in progress`, `complete`, `converted` (legacy
+entries), or `skipped`. The date is when the row entered its current status; update it whenever the
+status changes. Record a short reason in Notes when a conversion is skipped.
 
 - If invoked without a Shadertoy URL or ID, select the candidate with the newest Date (topmost row
   wins a date tie), and change it to `in progress` with today's date **before** starting the
@@ -33,7 +31,7 @@ a short reason in Notes when a conversion is skipped.
   today's date before starting. If it is already listed, move it to `in progress` and update its
   date before starting (including when explicitly re-running a converted or skipped source).
 - After successful delivery, leave the row `in progress` with today's date until the user
-  explicitly confirms the preset is accepted; only then set it to `converted` and update the date.
+  explicitly confirms the preset is accepted; only then set it to `complete` and update the date.
   If screening, licensing, compilation, or verification means it will not be converted, set it to
   `skipped`, set the date, and record the reason. Keep the row and its source link in either case.
 - If there is no candidate to select, ask the user for a source rather than guessing.
@@ -45,8 +43,9 @@ a short reason in Notes when a conversion is skipped.
   `conv\` (GLSL→HLSL), `check\` (compile checker), `convert.ps1`, `compcode.ps1`, `fixup.ps1`,
   `render-test.ps1`, `stats.ps1`, `analyze-capture.ps1`, `ipc-send.ps1`, `iterate.ps1`
   (set code → 60 s check → load → wait → capture → stats, the fast edit/render loop),
-  `audio-verify.ps1` (silent, reproducible audio-reactivity check via the `AUDIO_TEST` pipe hook)
-  and `audio-sim.ps1` (audible deterministic WAV, only for presets that read `get_fft`).
+  `audio-verify.ps1` (silent, reproducible audio-reactivity check via the `AUDIO_TEST` pipe hook),
+  `mouse-gate.ps1` (freeze + `WM_RBUTTONDOWN`/`UP` gate for the mouse reaction) and
+  `audio-sim.ps1` (audible deterministic WAV, only for presets that read `get_fft`).
 - `Build\audio-test.txt`: the commented band sequence played by the Remote's
   Settings → Audio → Test button. It is the human-readable counterpart to
   `audio-verify.ps1 -Bands`: use it for a quick manual reaction check, then confirm with the
@@ -221,8 +220,12 @@ a short reason in Notes when a conversion is skipped.
      default on; `settings.ini` → `bEnableMouseInteraction=1`). The pointer position is polled
      every frame, so it needs no mouse messages, but the button state does.
    - Verify with window messages, **not** `mouse_event` (injected clicks are unreliable and may
-     not reach the window). Freeze the frame first (`VAR_TIME=0`, `AUDIO_TEST=1,1,1`,
-     `HUE_AUTO=0`, `COL_HUE=0`), make the window topmost, place the pointer with `SetCursorPos`,
+     not reach the window). `.local\shader-tools\mouse-gate.ps1 -Preset "<abs .milk>"
+     [-LoadWaitSeconds 20]` does the whole gate (freeze, topmost + `SetForegroundWindow`, pointer
+     placement, `WM_RBUTTONDOWN`/`WM_RBUTTONUP`, four MD5 captures, topmost/pointer restore) and
+     prints `left != right` and `released == baseline`. Freeze the frame first
+     (`VAR_TIME=0`, `AUDIO_TEST=1,1,1`, `HUE_AUTO=0`, `COL_HUE=0`), make the window topmost, place
+     the pointer with `SetCursorPos`,
      then use a small P/Invoke class (`GetWindowRect`, `SetWindowPos`, `SetCursorPos`,
      `SendMessage`) with `$h` = `MainWindowHandle`, `$r` = window rect, `$w` = its width and
      `$cx`/`$cy` = its centre:

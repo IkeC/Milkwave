@@ -119,6 +119,12 @@ shader_body {
   `r=1` in `Eye of Phi`) must sit `H/(2*SCALE)` px from the centre — 24 px in a 381 px-high view.
 - Different window aspect ratios legitimately show a different horizontal extent, because the
   mapping normalizes by height; compare vertical feature sizes, not the whole frame.
+- **`fragCoord = uv` is not a pixel coordinate.** Some conversions emit `shader_body { float2 uv
+  ...; gl_FragCoord-like }` and then divide by the resolution, which crushes the picture into the
+  bottom-left corner of a near-black frame (`Electric Eel Universe` first rendered mean
+  2.8/0.0/26.0). The engine's `uv` is `[0,1]`, so start with
+  `float2 fragCoord = uv * texsize.xy; fragCoord.y = texsize.y - fragCoord.y;` before any
+  `fragCoord / txsize` maths, and check the mean/`stddev` from `stats.ps1` rises to double digits.
 
 ## Integer maths: `uint` and bitwise operators are not supported
 

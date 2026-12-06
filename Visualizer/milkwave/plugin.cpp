@@ -2653,7 +2653,8 @@ bool CPlugin::CheckDX9DLL() {
         GetPluginWindow(),
         L"Milkwave includes Microsoft's DirectX D3DX9 runtime component.\n\n"
         L"By choosing Yes, you confirm that you have read and agree to the applicable Microsoft "
-        L"terms summarized in DirectX-Redistribution.txt. Use this component only as part of "
+        L"terms summarized in DirectX-Redistribution.txt.\n\n"
+        L"Use this component only as part of "
         L"Milkwave on Windows; do not redistribute it separately, alter its notices, or imply "
         L"Microsoft endorsement.\n\n"
         L"Choose No to exit without using the component.",

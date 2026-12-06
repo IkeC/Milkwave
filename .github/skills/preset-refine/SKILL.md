@@ -25,15 +25,13 @@ The conversion contract, code shapes, pitfalls and harness details live in the c
 - If the request is ambiguous, state the interpretation you will implement, then do it — the
   gates below prove whether it works.
 
-## Both copies, always
+## Live preset only
 
-| Purpose | Path |
-| --- | --- |
-| Git-tracked deliverable | `Visualizer\resources\presets\<collection>\<file>.milk` |
-| Live copy for the running Visualizer (`Release\*` is gitignored) | `Release\resources\presets\<collection>\<file>.milk` |
+Edit the preset in `Release\resources\presets\<collection>\<file>.milk`.
+Do not create or update a copy under `Visualizer\resources\presets\`.
 
-Edit the tracked copy, then copy it over the live one; both must end up byte-identical, BOM-free
-(`4D 49 4C 4B`), `comp_1..N=` sequential, no trailing newline.
+The live file must remain BOM-free (`4D 49 4C 4B`), with `comp_1..N=` sequential and no trailing
+newline.
 
 ## Procedure
 
@@ -41,7 +39,7 @@ Edit the tracked copy, then copy it over the live one; both must end up byte-ide
    blocks, colour terms, mouse use, zoom/pan). Use the code, not the comments — comments drift.
    ```powershell
    powershell -NoProfile -File C:\Source\Milkwave\.local\shader-tools\compcode.ps1 `
-     -Mode get -Milk "<tracked .milk>" -Txt C:\Source\Milkwave\.local\shadertoy\work\refine.txt
+     -Mode get -Milk "<live .milk>" -Txt C:\Source\Milkwave\.local\shadertoy\work\refine.txt
    ```
 2. **Plan the smallest change** that satisfies the request. Prefer retuning an existing
    parameter over adding a new effect; never add or remove geometry, and never let the base look
@@ -50,7 +48,7 @@ Edit the tracked copy, then copy it over the live one; both must end up byte-ide
    newline and keep the file BOM-free:
    ```powershell
    powershell -NoProfile -File C:\Source\Milkwave\.local\shader-tools\compcode.ps1 `
-     -Mode set -Milk "<tracked .milk>" -Txt C:\Source\Milkwave\.local\shadertoy\work\refine.txt
+     -Mode set -Milk "<live .milk>" -Txt C:\Source\Milkwave\.local\shadertoy\work\refine.txt
    ```
    Never renumber by hand, never `Set-Content -Encoding UTF8`.
 4. **Keep the contract** (details in the preset skill):
@@ -61,7 +59,7 @@ Edit the tracked copy, then copy it over the live one; both must end up byte-ide
 5. **Compile** before rendering anything (60 s limit, kill on `TIMEOUT`):
    ```powershell
    $exe = 'C:\Source\Milkwave\.local\shader-tools\check\bin\Debug\net8.0\shadercheck.exe'
-   $p = Start-Process $exe -ArgumentList @("`"<tracked .milk>`"") -PassThru -NoNewWindow `
+   $p = Start-Process $exe -ArgumentList @("`"<live .milk>`"") -PassThru -NoNewWindow `
           -RedirectStandardOutput "$env:TEMP\sc.out"
    if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; 'TIMEOUT' } else { Get-Content "$env:TEMP\sc.out" }
    ```
@@ -88,8 +86,8 @@ Edit the tracked copy, then copy it over the live one; both must end up byte-ide
    Restore topmost, the clock and the pointer afterwards, and finish with
    `HUE_AUTO=0` — auto-hue must be **off** when the session ends (never send `HUE_AUTO=1` to
    "restore" it; the user expects it off after preset work).
-8. **Deploy and report**: copy the file to the live folder, confirm equal hashes, then report the
-   measured before/after table plus anything you deliberately left alone.
+8. **Report**: confirm the live file is valid and report the measured before/after table plus
+   anything you deliberately left alone.
 
 ## Calibration defaults (the fixes that keep coming up)
 
@@ -137,6 +135,19 @@ Edit the tracked copy, then copy it over the live one; both must end up byte-ide
   "n x faster" rather than for absolute numbers. Keep the debug-only parts (grid, pointer overlay)
   behind `mouse.z > 0.0`. The frozen-clock mouse gate still applies unchanged: with `VAR_TIME=0`
   the drift is constant, so `released` == `baseline`.
+- **"audio should affect <thing>, and the current size is the maximum"** — the house
+  `aFac = (1 - aRng*0.5 + smoothstep(0,2,band)*aRng)` form is centred on `1` at *mid* level, so it
+  reaches its maximum at half volume and then clamps: useless for a "swells up to the current look"
+  request. Map the band directly instead and keep the contract in the tail:
+  `float sz = saturate((0.50 + 0.50*smoothstep(0,2,band)) * vis_intensity + vis_shift);` — `0.5` at
+  silence, exactly `1.0` (the untouched preset) at `band >= 2`, and the mid range still moves. For
+  a glow that falls off as `1/theta^2` (`baseCol/(1.00001 + dot(rd, l))` in the eel shader),
+  multiplying the amplitude by `sz*sz` scales the visible radius by `sz`, so the "sun" keeps its
+  shape instead of just dimming; the static branch is the plain `1*vis_intensity+vis_shift` tail,
+  which makes version 3 bit-identical to the pre-refinement preset.
+- **v1, v2 and v3 all report nearly the same spread** — before touching the shader, suspect a stale
+  frame: re-run the gate. One `-Version 3` run here reported B spread 19.38 (same as v1/v2) while a
+  repeat on the identical file gave one MD5 and spread 0.
 - **"still reacts at version 3"** — a second audio block without the `> 2` branch, or an audio
   term used outside the guard.
 - **Know which line family you are widening.** In `Eye of Phi`-style shaders the picture has two:
@@ -147,10 +158,10 @@ Edit the tracked copy, then copy it over the live one; both must end up byte-ide
 
 ## Guardrails
 
-- Never edit only one of the two copies, and never change the attribution/license header.
+- Never create or update a Visualizer copy, and never change the attribution/license header.
 - Do not touch `.vscode\tasks.json`, `settings.ini`, `precompile.txt`, or other preset folders.
-- Keep the previous look recoverable: git holds the tracked version, and for a large rewrite keep
-  a numbered copy (`… 2.milk`) until the user has seen the result.
+- For a large rewrite, keep a numbered copy in the live preset folder (`… 2.milk`) until the user
+  has seen the result.
 - A big reaction change is not a licence to change the composition; compare a capture before and
   after with `render-test.ps1` + `stats.ps1`.
 - After 5 failed attempts on the same symptom, stop and report what was tried.
