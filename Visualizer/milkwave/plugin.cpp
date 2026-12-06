@@ -2652,12 +2652,12 @@ bool CPlugin::CheckDX9DLL() {
     const int response = MessageBoxW(
         GetPluginWindow(),
         L"Milkwave includes Microsoft's DirectX D3DX9 runtime component.\n\n"
-        L"By choosing Yes, you confirm that you have read and agree to the applicable Microsoft "
+        L"By choosing YES, you confirm that you have read and agree to the applicable Microsoft "
         L"terms summarized in DirectX-Redistribution.txt.\n\n"
         L"Use this component only as part of "
         L"Milkwave on Windows; do not redistribute it separately, alter its notices, or imply "
         L"Microsoft endorsement.\n\n"
-        L"Choose No to exit without using the component.",
+        L"Choose NO to exit without using the component.",
         L"Microsoft DirectX Component Terms",
         MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST);
     if (response != IDYES) {

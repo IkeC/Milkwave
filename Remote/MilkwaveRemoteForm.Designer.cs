@@ -216,7 +216,6 @@ namespace MilkwaveRemote
       btnFontGlobalMinus = new Button();
       numSettingsHueAuto = new NumericUpDown();
       chkHueAuto = new CheckBox();
-      lblChangePreset = new Label();
       chkPresetLocked = new CheckBox();
       chkVideoMix = new CheckBox();
       chkSpoutMix = new CheckBox();
@@ -382,6 +381,7 @@ namespace MilkwaveRemote
       btnVideoInputScan = new Button();
       cboVideoInput = new ComboBox();
       tabSettings = new TabPage();
+      lblOutput = new Label();
       numSettingTextborder = new NumericUpDown();
       label12 = new Label();
       numFFTBoost = new NumericUpDown();
@@ -1402,7 +1402,7 @@ namespace MilkwaveRemote
       // 
       btnTagsSave.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       btnTagsSave.FlatStyle = FlatStyle.System;
-      btnTagsSave.Location = new Point(406, 124);
+      btnTagsSave.Location = new Point(558, 94);
       btnTagsSave.Name = "btnTagsSave";
       btnTagsSave.Size = new Size(70, 23);
       btnTagsSave.TabIndex = 124;
@@ -1418,7 +1418,7 @@ namespace MilkwaveRemote
       chkTagsFromRunning.Checked = true;
       chkTagsFromRunning.CheckState = CheckState.Checked;
       chkTagsFromRunning.FlatStyle = FlatStyle.System;
-      chkTagsFromRunning.Location = new Point(330, 123);
+      chkTagsFromRunning.Location = new Point(482, 94);
       chkTagsFromRunning.Margin = new Padding(3, 2, 3, 2);
       chkTagsFromRunning.Name = "chkTagsFromRunning";
       chkTagsFromRunning.Size = new Size(70, 23);
@@ -1735,7 +1735,7 @@ namespace MilkwaveRemote
       lblMostUsed.Name = "lblMostUsed";
       lblMostUsed.Size = new Size(67, 23);
       lblMostUsed.TabIndex = 136;
-      lblMostUsed.Text = "Most used";
+      lblMostUsed.Text = "Favorite";
       lblMostUsed.TextAlign = ContentAlignment.MiddleRight;
       toolTip1.SetToolTip(lblMostUsed, "Double-click: Show tag statistics");
       lblMostUsed.DoubleClick += lblMostUsed_DoubleClick;
@@ -2754,28 +2754,19 @@ namespace MilkwaveRemote
       chkHueAuto.UseVisualStyleBackColor = true;
       chkHueAuto.CheckedChanged += chkHueAuto_CheckedChanged;
       // 
-      // lblChangePreset
-      // 
-      lblChangePreset.Location = new Point(310, 151);
-      lblChangePreset.Name = "lblChangePreset";
-      lblChangePreset.Size = new Size(34, 23);
-      lblChangePreset.TabIndex = 176;
-      lblChangePreset.Text = "After";
-      lblChangePreset.TextAlign = ContentAlignment.MiddleRight;
-      toolTip1.SetToolTip(lblChangePreset, "Next Preset after this many seconds (unless locked)\r\nNote that fBlendTimeAuto and 0..fTimeBetweenPresetsRand are added to determine the actual duration (see settings.ini)");
-      // 
       // chkPresetLocked
       // 
+      chkPresetLocked.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkPresetLocked.Appearance = Appearance.Button;
       chkPresetLocked.FlatStyle = FlatStyle.System;
-      chkPresetLocked.Location = new Point(146, 152);
+      chkPresetLocked.Location = new Point(500, 123);
       chkPresetLocked.Name = "chkPresetLocked";
-      chkPresetLocked.Size = new Size(72, 23);
+      chkPresetLocked.Size = new Size(70, 23);
       chkPresetLocked.TabIndex = 177;
-      chkPresetLocked.Text = "Locked";
+      chkPresetLocked.Text = "Time";
       chkPresetLocked.TextAlign = ContentAlignment.MiddleCenter;
       chkPresetLocked.TextImageRelation = TextImageRelation.ImageAboveText;
-      toolTip1.SetToolTip(chkPresetLocked, "Lock/Unlock Preset\r\n(same as pressing ~ in Visualizer)");
+      toolTip1.SetToolTip(chkPresetLocked, "Checked: change preset automatically after the set time (preset unlocked)\r\nUnchecked together with \"Song\": preset is locked\r\n(same as pressing ~ in Visualizer)");
       chkPresetLocked.UseVisualStyleBackColor = true;
       chkPresetLocked.CheckedChanged += chkPresetLocked_CheckedChanged;
       // 
@@ -2924,11 +2915,12 @@ namespace MilkwaveRemote
       // 
       // chkSettingsPresetRandom
       // 
+      chkSettingsPresetRandom.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkSettingsPresetRandom.Appearance = Appearance.Button;
       chkSettingsPresetRandom.FlatStyle = FlatStyle.System;
-      chkSettingsPresetRandom.Location = new Point(71, 152);
+      chkSettingsPresetRandom.Location = new Point(352, 123);
       chkSettingsPresetRandom.Name = "chkSettingsPresetRandom";
-      chkSettingsPresetRandom.Size = new Size(72, 23);
+      chkSettingsPresetRandom.Size = new Size(70, 23);
       chkSettingsPresetRandom.TabIndex = 179;
       chkSettingsPresetRandom.Text = "Random";
       chkSettingsPresetRandom.TextAlign = ContentAlignment.MiddleCenter;
@@ -3517,16 +3509,17 @@ namespace MilkwaveRemote
       // 
       // chkPresetChangeWithSong
       // 
+      chkPresetChangeWithSong.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       chkPresetChangeWithSong.Appearance = Appearance.Button;
       chkPresetChangeWithSong.FlatStyle = FlatStyle.System;
-      chkPresetChangeWithSong.Location = new Point(222, 152);
+      chkPresetChangeWithSong.Location = new Point(426, 123);
       chkPresetChangeWithSong.Name = "chkPresetChangeWithSong";
-      chkPresetChangeWithSong.Size = new Size(72, 23);
+      chkPresetChangeWithSong.Size = new Size(70, 23);
       chkPresetChangeWithSong.TabIndex = 180;
       chkPresetChangeWithSong.Text = "Song";
       chkPresetChangeWithSong.TextAlign = ContentAlignment.MiddleCenter;
       chkPresetChangeWithSong.TextImageRelation = TextImageRelation.ImageAboveText;
-      toolTip1.SetToolTip(chkPresetChangeWithSong, "Select next Preset when song changes\r\n(same as pressing Ctrl+A in Visualizer)");
+      toolTip1.SetToolTip(chkPresetChangeWithSong, "Select next Preset when song changes\r\n(same as pressing Ctrl+A in Visualizer)\r\nUnlocks the preset and turns off \"Time\"");
       chkPresetChangeWithSong.UseVisualStyleBackColor = true;
       chkPresetChangeWithSong.CheckedChanged += chkPresetChangeWithSong_CheckedChanged;
       // 
@@ -3534,7 +3527,7 @@ namespace MilkwaveRemote
       // 
       chkInvert.Appearance = Appearance.Button;
       chkInvert.FlatStyle = FlatStyle.System;
-      chkInvert.Location = new Point(477, 65);
+      chkInvert.Location = new Point(205, 94);
       chkInvert.Name = "chkInvert";
       chkInvert.Size = new Size(56, 23);
       chkInvert.TabIndex = 192;
@@ -3620,25 +3613,26 @@ namespace MilkwaveRemote
       // 
       // label17
       // 
-      label17.Location = new Point(141, 92);
+      label17.Location = new Point(469, 152);
       label17.Name = "label17";
-      label17.Size = new Size(58, 23);
+      label17.Size = new Size(42, 23);
       label17.TabIndex = 226;
-      label17.Text = "Cover";
+      label17.Text = "Style";
       label17.TextAlign = ContentAlignment.MiddleRight;
       toolTip1.SetToolTip(label17, "Cover display style and position");
       // 
       // cboSettingsCover
       // 
+      cboSettingsCover.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
       cboSettingsCover.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
       cboSettingsCover.AutoCompleteSource = AutoCompleteSource.ListItems;
       cboSettingsCover.DropDownStyle = ComboBoxStyle.DropDownList;
       cboSettingsCover.DropDownWidth = 180;
       cboSettingsCover.FormattingEnabled = true;
       cboSettingsCover.Items.AddRange(new object[] { "Corner (small)", "Corner (medium)", "Corner (large)", "Fullscreen", "Fullscreen Zoom", "DVD Video (medium)", "DVD Video (large)" });
-      cboSettingsCover.Location = new Point(205, 94);
+      cboSettingsCover.Location = new Point(515, 152);
       cboSettingsCover.Name = "cboSettingsCover";
-      cboSettingsCover.Size = new Size(132, 23);
+      cboSettingsCover.Size = new Size(113, 23);
       cboSettingsCover.TabIndex = 227;
       toolTip1.SetToolTip(cboSettingsCover, resources.GetString("cboSettingsCover.ToolTip"));
       cboSettingsCover.SelectedIndexChanged += cboSettingsCover_SelectedIndexChanged;
@@ -3649,7 +3643,7 @@ namespace MilkwaveRemote
       cboTransitionMode.AutoCompleteSource = AutoCompleteSource.ListItems;
       cboTransitionMode.DropDownStyle = ComboBoxStyle.DropDownList;
       cboTransitionMode.FormattingEnabled = true;
-      cboTransitionMode.Location = new Point(410, 94);
+      cboTransitionMode.Location = new Point(343, 94);
       cboTransitionMode.Name = "cboTransitionMode";
       cboTransitionMode.Size = new Size(123, 23);
       cboTransitionMode.TabIndex = 185;
@@ -3658,7 +3652,7 @@ namespace MilkwaveRemote
       // 
       // label18
       // 
-      label18.Location = new Point(341, 93);
+      label18.Location = new Point(275, 92);
       label18.Name = "label18";
       label18.Size = new Size(62, 23);
       label18.TabIndex = 186;
@@ -3695,13 +3689,12 @@ namespace MilkwaveRemote
       // 
       // cboDisplayPreset
       // 
-      cboDisplayPreset.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       cboDisplayPreset.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
       cboDisplayPreset.AutoCompleteSource = AutoCompleteSource.ListItems;
       cboDisplayPreset.DropDownStyle = ComboBoxStyle.DropDownList;
       cboDisplayPreset.FormattingEnabled = true;
       cboDisplayPreset.Items.AddRange(new object[] { "Always", "Song Change", "Off" });
-      cboDisplayPreset.Location = new Point(531, 94);
+      cboDisplayPreset.Location = new Point(221, 152);
       cboDisplayPreset.Name = "cboDisplayPreset";
       cboDisplayPreset.Size = new Size(97, 23);
       cboDisplayPreset.TabIndex = 188;
@@ -3710,13 +3703,12 @@ namespace MilkwaveRemote
       // 
       // cboDisplayCover
       // 
-      cboDisplayCover.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       cboDisplayCover.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
       cboDisplayCover.AutoCompleteSource = AutoCompleteSource.ListItems;
       cboDisplayCover.DropDownStyle = ComboBoxStyle.DropDownList;
       cboDisplayCover.FormattingEnabled = true;
       cboDisplayCover.Items.AddRange(new object[] { "Always", "Song Change", "Off" });
-      cboDisplayCover.Location = new Point(531, 152);
+      cboDisplayCover.Location = new Point(370, 152);
       cboDisplayCover.Name = "cboDisplayCover";
       cboDisplayCover.Size = new Size(97, 23);
       cboDisplayCover.TabIndex = 190;
@@ -3725,13 +3717,12 @@ namespace MilkwaveRemote
       // 
       // cboDisplaySong
       // 
-      cboDisplaySong.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       cboDisplaySong.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
       cboDisplaySong.AutoCompleteSource = AutoCompleteSource.ListItems;
       cboDisplaySong.DropDownStyle = ComboBoxStyle.DropDownList;
       cboDisplaySong.FormattingEnabled = true;
       cboDisplaySong.Items.AddRange(new object[] { "Always", "Song Change", "Off" });
-      cboDisplaySong.Location = new Point(531, 123);
+      cboDisplaySong.Location = new Point(71, 152);
       cboDisplaySong.Name = "cboDisplaySong";
       cboDisplaySong.Size = new Size(97, 23);
       cboDisplaySong.TabIndex = 192;
@@ -3740,8 +3731,7 @@ namespace MilkwaveRemote
       // 
       // lblPresetInfo
       // 
-      lblPresetInfo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      lblPresetInfo.Location = new Point(482, 94);
+      lblPresetInfo.Location = new Point(172, 152);
       lblPresetInfo.Name = "lblPresetInfo";
       lblPresetInfo.Size = new Size(45, 23);
       lblPresetInfo.TabIndex = 181;
@@ -3751,8 +3741,7 @@ namespace MilkwaveRemote
       // 
       // label23
       // 
-      label23.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      label23.Location = new Point(483, 123);
+      label23.Location = new Point(23, 152);
       label23.Name = "label23";
       label23.Size = new Size(44, 23);
       label23.TabIndex = 191;
@@ -3762,10 +3751,9 @@ namespace MilkwaveRemote
       // 
       // label22
       // 
-      label22.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-      label22.Location = new Point(478, 152);
+      label22.Location = new Point(322, 152);
       label22.Name = "label22";
-      label22.Size = new Size(49, 23);
+      label22.Size = new Size(44, 23);
       label22.TabIndex = 189;
       label22.Text = "Cover";
       label22.TextAlign = ContentAlignment.MiddleRight;
@@ -3830,9 +3818,10 @@ namespace MilkwaveRemote
       // 
       // lblPresetSettings
       // 
-      lblPresetSettings.Location = new Point(6, 152);
+      lblPresetSettings.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+      lblPresetSettings.Location = new Point(301, 123);
       lblPresetSettings.Name = "lblPresetSettings";
-      lblPresetSettings.Size = new Size(62, 23);
+      lblPresetSettings.Size = new Size(49, 23);
       lblPresetSettings.TabIndex = 178;
       lblPresetSettings.Text = "Change";
       lblPresetSettings.TextAlign = ContentAlignment.MiddleRight;
@@ -4687,6 +4676,8 @@ namespace MilkwaveRemote
       tabPreset.Controls.Add(cboDisplayCover);
       tabPreset.Controls.Add(label22);
       tabPreset.Controls.Add(cboDisplayPreset);
+      tabPreset.Controls.Add(label17);
+      tabPreset.Controls.Add(cboSettingsCover);
       tabPreset.Controls.Add(chkPresetChangeWithSong);
       tabPreset.Controls.Add(lblMostUsed);
       tabPreset.Controls.Add(lblTags);
@@ -4716,7 +4707,6 @@ namespace MilkwaveRemote
       tabPreset.Controls.Add(lblPresetSettings);
       tabPreset.Controls.Add(chkPresetLocked);
       tabPreset.Controls.Add(numPresetChange);
-      tabPreset.Controls.Add(lblChangePreset);
       tabPreset.Controls.Add(lblPresetInfo);
       tabPreset.Location = new Point(4, 24);
       tabPreset.Margin = new Padding(0);
@@ -4777,8 +4767,9 @@ namespace MilkwaveRemote
       // 
       // numPresetChange
       // 
+      numPresetChange.Anchor = AnchorStyles.Top | AnchorStyles.Right;
       numPresetChange.Increment = new decimal(new int[] { 5, 0, 0, 0 });
-      numPresetChange.Location = new Point(348, 152);
+      numPresetChange.Location = new Point(576, 124);
       numPresetChange.Margin = new Padding(3, 2, 3, 2);
       numPresetChange.Maximum = new decimal(new int[] { 999, 0, 0, 0 });
       numPresetChange.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
@@ -4968,8 +4959,7 @@ namespace MilkwaveRemote
       // 
       tabSettings.BackColor = SystemColors.ControlLight;
       tabSettings.BorderStyle = BorderStyle.FixedSingle;
-      tabSettings.Controls.Add(cboSettingsCover);
-      tabSettings.Controls.Add(label17);
+      tabSettings.Controls.Add(lblOutput);
       tabSettings.Controls.Add(pnlSettingTextborder);
       tabSettings.Controls.Add(numSettingTextborder);
       tabSettings.Controls.Add(label16);
@@ -5018,6 +5008,15 @@ namespace MilkwaveRemote
       tabSettings.Size = new Size(637, 183);
       tabSettings.TabIndex = 4;
       tabSettings.Text = "Settings";
+      // 
+      // lblOutput
+      // 
+      lblOutput.Location = new Point(141, 92);
+      lblOutput.Name = "lblOutput";
+      lblOutput.Size = new Size(58, 23);
+      lblOutput.TabIndex = 226;
+      lblOutput.Text = "Output";
+      lblOutput.TextAlign = ContentAlignment.MiddleRight;
       // 
       // numSettingTextborder
       // 
@@ -6784,7 +6783,6 @@ namespace MilkwaveRemote
     private NumericUpDown numSettingsHueAuto;
     private CheckBox chkHueAuto;
     private NumericUpDown numPresetChange;
-    private Label lblChangePreset;
     private CheckBox chkPresetLocked;
     private TabPage tabInOut;
     private ComboBox cboVideoInput;
@@ -6905,5 +6903,6 @@ namespace MilkwaveRemote
     private Label label23;
     private ComboBox cboDisplayCover;
     private Label label22;
+    private Label lblOutput;
   }
 }

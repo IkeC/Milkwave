@@ -37,6 +37,11 @@ namespace MilkwaveRemote {
 
     private bool updatingWaveParams = false;
     private bool updatingSettingsParams = false;
+    // "Time" and "Song" are mutually exclusive preset-change modes; with both unchecked
+    // the preset is locked. These mirror the visualizer's LOCKED/CHANGEWITHSONG state.
+    private bool visualizerPresetLocked;
+    private bool visualizerChangeWithSong;
+    private bool presetChangeModeSync;
     // Desktop Mode scope last reported by the visualizer ("all", "primary" or a monitor's GDI
     // device name; empty = not reported yet), so the Desktop Mode button only has to send the
     // combo value when it changed.
@@ -1287,6 +1292,13 @@ namespace MilkwaveRemote {
       }
       numPresetChange.Value = Math.Clamp(timeBetweenPresets, numPresetChange.Minimum, numPresetChange.Maximum);
 
+      // "Time"/"Song" both unchecked means the preset is locked; the visualizer's
+      // SETTINGS reply corrects these as soon as it arrives.
+      visualizerPresetLocked = RemoteHelper.GetIniValue("Settings", "bPresetLockOnAtStartup", "0") == "1";
+      visualizerChangeWithSong = RemoteHelper.GetIniValue("Milkwave", "ChangePresetWithSong", "1") == "1";
+      SyncPresetChangeModeControls();
+      UpdatePresetDependentControls();
+
       string mixTypeValue = RemoteHelper.GetIniValue("Settings", "Mixtype", "-1");
       if (int.TryParse(mixTypeValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out int mixType)) {
         updatingSettingsParams = true;
@@ -2166,7 +2178,7 @@ namespace MilkwaveRemote {
                     numSettingsHue.Value = Math.Clamp(parsedHue, numSettingsHue.Minimum, numSettingsHue.Maximum);
                   }
                 } else if (key.Equals("LOCKED", StringComparison.OrdinalIgnoreCase)) {
-                  chkPresetLocked.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                  visualizerPresetLocked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
                 } else if (key.Equals("RANDOM", StringComparison.OrdinalIgnoreCase)) {
                   chkSettingsPresetRandom.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
                 } else if (key.Equals("MIXTYPE", StringComparison.OrdinalIgnoreCase)) {
@@ -2177,7 +2189,7 @@ namespace MilkwaveRemote {
                     }
                   }
                 } else if (key.Equals("CHANGEWITHSONG", StringComparison.OrdinalIgnoreCase)) {
-                  chkPresetChangeWithSong.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                  visualizerChangeWithSong = value.Equals("1", StringComparison.OrdinalIgnoreCase);
                 } else if (key.Equals("DISPLAYCOVER", StringComparison.OrdinalIgnoreCase)) {
                   cboDisplayCover.SelectedIndex = value.Equals("1", StringComparison.OrdinalIgnoreCase) ? 1 : 2;
                 } else if (key.Equals("COVERDISPLAYMODE", StringComparison.OrdinalIgnoreCase)) {
@@ -2328,8 +2340,9 @@ namespace MilkwaveRemote {
             }
           }
           updatingSettingsParams = false;
-          // Re-evaluate state-dependent controls ("After" vs "Song" vs "Locked") once
-          // the whole reply has been applied, regardless of key order.
+          // Re-evaluate the mutually exclusive "Time"/"Song" mode and the state-dependent
+          // interval control once the whole reply has been applied, regardless of key order.
+          SyncPresetChangeModeControls();
           UpdatePresetDependentControls();
         }
       } catch (Exception ex) {
@@ -7863,11 +7876,8 @@ namespace MilkwaveRemote {
     }
 
     private void chkPresetLocked_CheckedChanged(object sender, EventArgs e) {
-      // Runs before the guard below so the dependent Preset-tab controls are also
-      // updated while the lock state is being synced from the visualizer.
-      UpdatePresetDependentControls();
-      if (updatingSettingsParams) return;
-      SendUnicodeChars("~");
+      if (presetChangeModeSync || updatingSettingsParams) return;
+      ApplyPresetChangeMode(timeClicked: true);
     }
 
     private void chkSettingsPresetRandom_CheckedChanged(object sender, EventArgs e) {
@@ -7876,36 +7886,75 @@ namespace MilkwaveRemote {
     }
 
     private void chkPresetChangeWithSong_CheckedChanged(object sender, EventArgs e) {
-      // Runs before the guard below so the dependent "After" control also follows
-      // the "Song" state while it is being synced from the visualizer's SETTINGS.
-      UpdatePresetDependentControls();
-      if (updatingSettingsParams) return;
-      SendToMilkwaveVisualizer("", MessageType.PresetChangeWithSong);
+      if (presetChangeModeSync || updatingSettingsParams) return;
+      ApplyPresetChangeMode(timeClicked: false);
     }
 
-    // Some Preset-tab controls have no effect in certain states, so disable them and
-    // explain why in their tooltips instead of leaving them looking active:
-    //   - enabling "Song" (change with song) automatically unlocks a locked preset.
-    //     The "After" numeric is unavailable while the preset is locked.
-    //   - "Song" (change with song) enabled: the visualizer follows the song instead of
-    //     the "After" interval, so the "After" numeric is unavailable.
-    // The "After" label stays enabled - only its numeric is disabled.
+    // "Time" and "Song" are mutually exclusive preset-change modes:
+    //   "Time" checked -> preset unlocked, changes after the set interval
+    //   "Song" checked -> preset unlocked, changes with the song
+    //   both unchecked -> preset locked, no automatic preset changes
+    private void ApplyPresetChangeMode(bool timeClicked) {
+      presetChangeModeSync = true;
+      try {
+        // Turning one on turns the other off.
+        if (timeClicked) {
+          chkPresetChangeWithSong.Checked = false;
+        } else {
+          chkPresetLocked.Checked = false;
+        }
+      } finally {
+        presetChangeModeSync = false;
+      }
+
+      bool timeOn = chkPresetLocked.Checked;
+      bool songOn = chkPresetChangeWithSong.Checked;
+      bool wantLocked = !timeOn && !songOn;
+
+      if (songOn != visualizerChangeWithSong) {
+        SendToMilkwaveVisualizer("", MessageType.PresetChangeWithSong);
+        visualizerChangeWithSong = songOn;
+        // The visualizer unlocks the preset when "change with song" is enabled.
+        if (songOn) visualizerPresetLocked = false;
+      }
+      if (wantLocked != visualizerPresetLocked) {
+        SendUnicodeChars("~");
+        visualizerPresetLocked = wantLocked;
+      }
+
+      UpdatePresetDependentControls();
+    }
+
+    // Maps the visualizer's LOCKED/CHANGEWITHSONG state onto the mutually exclusive
+    // "Time"/"Song" buttons: "Time" = time changes, "Song" = song changes, none = locked.
+    private void SyncPresetChangeModeControls() {
+      presetChangeModeSync = true;
+      try {
+        chkPresetLocked.Checked = !visualizerPresetLocked && !visualizerChangeWithSong;
+        chkPresetChangeWithSong.Checked = visualizerChangeWithSong && !visualizerPresetLocked;
+      } finally {
+        presetChangeModeSync = false;
+      }
+    }
+
+    // Controls that have no effect in the current mode are disabled and explain why in
+    // their tooltips instead of leaving them looking active: the interval numeric is only
+    // available while "Time" is checked (locked and "Song" modes have no interval).
     private void UpdatePresetDependentControls() {
-      bool locked = chkPresetLocked.Checked;
-      bool changeWithSong = chkPresetChangeWithSong.Checked;
+      bool timeOn = chkPresetLocked.Checked;
 
       // "Change with song" (Ctrl+A)
       chkPresetChangeWithSong.Enabled = true;
       toolTip1.SetToolTip(chkPresetChangeWithSong,
-        "Select next Preset when song changes\r\n(same as pressing Ctrl+A in Visualizer)\r\nEnabling this automatically unlocks a locked preset.\r\nReplaces the \"After\" interval while enabled.");
+        "Select next Preset when song changes\r\n(same as pressing Ctrl+A in Visualizer)\r\nTurns off \"Time\" and unlocks the preset.");
 
-      // "After" interval (fTimeBetweenPresets)
-      numPresetChange.Enabled = !locked && !changeWithSong;
-      string afterToolTip = locked
-        ? "Unavailable while the preset is locked (~)\r\nThe automatic preset change is skipped until the preset is unlocked."
-        : changeWithSong
+      // Preset change interval (fTimeBetweenPresets)
+      numPresetChange.Enabled = timeOn;
+      string afterToolTip = timeOn
+        ? "Next Preset after this many seconds\r\nNote that fBlendTimeAuto and 0..fTimeBetweenPresetsRand are added to determine the actual duration (see settings.ini)"
+        : chkPresetChangeWithSong.Checked
           ? "Unavailable while \"Song\" is enabled\r\nPresets change with the song instead of after this many seconds."
-          : "Next Preset after this many seconds\r\nNote that fBlendTimeAuto and 0..fTimeBetweenPresetsRand are added to determine the actual duration (see settings.ini)";
+          : "Unavailable while the preset is locked (~)\r\nTurn on \"Time\" to unlock it; the automatic preset change is skipped until then.";
       toolTip1.SetToolTip(numPresetChange, afterToolTip);
 
       // State changed - drop any manually shown disabled-state tooltip so it cannot go

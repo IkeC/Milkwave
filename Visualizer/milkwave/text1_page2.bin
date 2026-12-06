@@ -5,13 +5,11 @@ RIGHT ARROW / V         next track
 DOWN ARROW / X          play/pause track
 UP ARROW / C            stop track
 CTRL + L/R ARROW        fast forward/rewind track (5 seconds)
-B                       toggle track info (always visible on/off)
-M MOUSEBUTTON           show track info + preset info
-CTRL + SPACE            show track info + preset info
+CTRL + SPACE / MMB      show track and preset info
 
 CTRL + A                toggle next preset when track changes
-CTRL + B                toggle track info polling
-CTRL + C                toggle cover display when track changes
+CTRL + B                set track info display type
+CTRL + C                set cover display type
 CTRL + X                save screenshot to /capture folder
 
 SPACE / H               Soft / hard cut to next preset

@@ -19,6 +19,8 @@
   - "Reset Time", "Slow Down Time", "Speed Up Time" and "Normal Time Speed" commands (Ctrl+T / Ctrl+Shift+T / Ctrl+Alt+T); Ctrl+T no longer saves tags
   - Tab scroll arrows follow the dark theme instead of staying light
   - HDR Active and Config controls; calibration applies immediately and saves to the Visualizer's `settings.ini`
+  - Preset row: "Song" moved before the lock toggle, which is now "Time"; "Time" and "Song" are mutually exclusive (both unchecked = preset locked) and the interval number box sits right next to "Time" without the "After" label
+  - Cover style selector moved from the Settings tab to the bottom-right of the Preset tab, labelled "Style" next to the "Cover" display dropdown
 
 * TODO
   - No Remote icon
