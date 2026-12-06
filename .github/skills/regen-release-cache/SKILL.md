@@ -1,7 +1,7 @@
 ---
 name: regen-release-cache
-description: 'Regenerate the precompiled shader cache that ships in Release\cache: clear the cache, compile every preset under Release\resources\presets\Milkwave (recursively), and keep only the cache files whose preset took more than 0.5 s to compile. Use when preparing a release, after presets or resources\data\include.fx changed, or when asked to regenerate/refresh/prune the release shader cache.'
-argument-hint: '[optional minimum compile time in ms, default 500]'
+description: 'Regenerate the precompiled shader cache that ships in Release\cache: clear the cache, compile every preset under Release\resources\presets\Milkwave (recursively), and keep only the cache files whose preset took more than 0.3 s to compile. Use when preparing a release, after presets or resources\data\include.fx changed, or when asked to regenerate/refresh/prune the release shader cache.'
+argument-hint: '[optional minimum compile time in ms, default 300]'
 ---
 
 # Regenerate the release shader cache
@@ -23,6 +23,15 @@ entries whose profile or checksum does not match are simply recompiled there. Ed
 `include.fx` invalidates its entries, which is why the cache is regenerated per release.
 `cache\compiled.txt` is both a log and the marker that stops the Visualizer from precompiling on
 startup, so it must ship with the cache.
+
+## Exclusion list
+
+[Build/cache-exclusions.txt](../../../Build/cache-exclusions.txt) lists the presets that are known to
+compile in 300 ms or less; the script skips them completely, so they are neither compiled nor
+measured again. Format: one path per line relative to `Release`, `#` starts a comment, blank lines
+are ignored. New presets are not listed and are always measured, and deleting a line (or the file)
+puts that preset back into the measurement. Only add a preset when a run showed it below the
+threshold; `-ExcludeList <path>` points the script at a different file.
 
 ## Prerequisites
 
@@ -47,9 +56,10 @@ startup, so it must ship with the cache.
    powershell -NoProfile -ExecutionPolicy Bypass -File "$root\Build\regen-release-cache.ps1" -MinCompileMs 1000
    ```
 
-   It takes roughly twice the full compile time (about 15–30 minutes for the Milkwave folder,
-   which currently holds ~285 presets). Run it in the background and poll the shell, do not kill it
-   mid-pass.
+   It takes roughly twice the compile time of the presets that are not in the exclusion list
+   (about 10–20 minutes on this machine). Run it in the background and poll the shell, do not kill
+   it mid-pass. The first lines report how many presets were found and how many the exclusion list
+   skipped.
 
 2. The script does two passes and stops on any inconsistency:
    - **Pass 1** clears `Release\cache`, compiles the whole preset tree through
@@ -80,7 +90,7 @@ startup, so it must ship with the cache.
 ## Report
 
 ```text
-Presets compiled: <n>
+Presets compiled: <n> (<n> found, <n> skipped by the exclusion list)
 Cached presets (><threshold> ms): <n>
 Cache files: <n> (<MB> MB); profiles <ps_3_0=.., vs_3_0=..>
 Slowest: <preset> <ms>, ...
@@ -96,6 +106,8 @@ as it is; they fail when `cache\compiled.txt` is missing, so regenerate the cach
 
 - Do not edit presets, `resources\data\include.fx`, `settings.ini`, or `Build\precompile.txt`.
   Regenerate instead of patching the cache by hand.
+- Add a preset to [Build/cache-exclusions.txt](../../../Build/cache-exclusions.txt) only when a run
+  showed it below the threshold; delete its line to measure it again if it may have become heavy.
 - Do not commit `Release\cache` or `Release\precompile.txt`; `/Release/*` is gitignored, and the
   cache is a release artifact.
 - Do not change the Visualizer sources or the compile flags (`m_dwShaderFlags`) as part of this

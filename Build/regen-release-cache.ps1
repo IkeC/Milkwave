@@ -5,7 +5,7 @@ Regenerates the precompiled shader cache that ships in Release\cache.
 .DESCRIPTION
 Clears the shader cache, compiles every preset under Release\resources\presets\Milkwave
 (recursively) by triggering PRECOMPILE_CACHE, and keeps only the cache files whose preset needed
-more than -MinCompileMs to compile (default 500 ms).
+more than -MinCompileMs to compile (default 300 ms).
 
 The cache file names are <profile>-<flags>-<crc32>.shader, so they cannot be attributed to a
 preset after the fact. The script therefore runs two passes:
@@ -16,6 +16,9 @@ preset after the fact. The script therefore runs two passes:
            in cache\ belongs to those presets, and cache\compiled.txt is rewritten from the
            pass-1 timings so it matches the shipped set.
 
+Presets listed in Build\cache-exclusions.txt (paths relative to the Release folder) are skipped
+entirely: they are known to compile quickly and are neither compiled nor measured again.
+
 Release\precompile.txt is restored from Build\precompile.txt afterwards (that is the file the
 release ships). Running Visualizer instances are closed, because the Debug build shares
 Release\cache, and the Visualizer is left stopped.
@@ -25,7 +28,7 @@ because the shipped settings.ini has ShaderPrecompileOnStartup=0. ShaderCaching=
 caching off the Visualizer neither writes nor reads cache files.
 
 .PARAMETER MinCompileMs
-Keep a preset whose compilation took more than this many milliseconds (default 500).
+Keep a preset whose compilation took more than this many milliseconds (default 300).
 
 .PARAMETER ReleaseDir
 Folder with MilkwaveVisualizer.exe, settings.ini and cache\ (default <repo>\Release).
@@ -33,14 +36,19 @@ Folder with MilkwaveVisualizer.exe, settings.ini and cache\ (default <repo>\Rele
 .PARAMETER PresetRoot
 Folder compiled recursively (default <ReleaseDir>\resources\presets\Milkwave).
 
+.PARAMETER ExcludeList
+File with presets to skip, one path per line relative to the Release folder
+(default <repo>\Build\cache-exclusions.txt).
+
 .PARAMETER TimeoutMinutes
 Timeout for each compile pass (default 30).
 #>
 [CmdletBinding()]
 param(
-  [int]$MinCompileMs = 500,
+  [int]$MinCompileMs = 300,
   [string]$ReleaseDir = '',
   [string]$PresetRoot = '',
+  [string]$ExcludeList = '',
   [int]$TimeoutMinutes = 30
 )
 
@@ -56,6 +64,7 @@ $ReleaseDir = (Resolve-Path $ReleaseDir).Path.TrimEnd('\')
 if (-not $PresetRoot) { $PresetRoot = Join-Path $ReleaseDir 'resources\presets\Milkwave' }
 if (-not (Test-Path $PresetRoot)) { throw "Preset folder not found: $PresetRoot" }
 $PresetRoot = (Resolve-Path $PresetRoot).Path.TrimEnd('\')
+if (-not $ExcludeList) { $ExcludeList = Join-Path $repoRoot 'Build\cache-exclusions.txt' }
 
 $cacheDir = Join-Path $ReleaseDir 'cache'
 $compiledList = Join-Path $cacheDir 'compiled.txt'
@@ -89,6 +98,19 @@ function Get-IniValue([string]$path, [string]$section, [string]$key) {
 function Test-IniFlagOn([string]$value) {
   if ($null -eq $value -or $value -eq '') { return $true }  # absent = default 1
   return -not ($value -eq '0' -or $value -ieq 'false' -or $value -ieq 'no')
+}
+
+function Read-ExcludeList([string]$path) {
+  # Paths are relative to the Release folder, like in compiled.txt; '#' comments and blank
+  # lines are ignored. A missing file simply excludes nothing.
+  $set = @{}
+  if (-not (Test-Path $path)) { return $set }
+  foreach ($line in [System.IO.File]::ReadAllLines($path)) {
+    $t = $line.Trim()
+    if ($t -eq '' -or $t.StartsWith('#')) { continue }
+    $set[$t.TrimStart('\').ToLowerInvariant()] = $true
+  }
+  return $set
 }
 
 function Stop-Visualizer {
@@ -259,9 +281,16 @@ if (-not (Test-IniFlagOn (Get-IniValue $settingsIni 'Milkwave' 'ShaderCaching'))
 
 $presets = @(Get-PresetFiles)
 $relativePaths = @($presets | ForEach-Object { Get-RelativePresetPath $_ })
+$excludedNames = Read-ExcludeList $ExcludeList
+$relativePaths = @($relativePaths | Where-Object { -not $excludedNames.ContainsKey($_.ToLowerInvariant()) })
+$skipped = $presets.Count - $relativePaths.Count
 Write-Host ("Presets under {0}: {1}" -f $PresetRoot, $presets.Count)
+Write-Host ("Skipping {0} preset(s) listed in {1}" -f $skipped, $ExcludeList)
 Write-Host ("Release folder: {0}" -f $ReleaseDir)
 Write-Host ("Keeping presets that compile in more than {0} ms" -f $MinCompileMs)
+if ($relativePaths.Count -eq 0) {
+  throw "Every preset under $PresetRoot is excluded by $ExcludeList; remove lines from that file to compile them again."
+}
 
 $originalPrecompile = $null
 if (Test-Path $precompileList) {
@@ -336,7 +365,7 @@ if ($keep.Count -gt 0 -and $files.Count -eq 0) {
   throw 'The kept presets produced no cache files; check the compilation errors.'
 }
 
-Write-Host ("  presets compiled : {0}" -f $presets.Count)
+Write-Host ("  presets compiled : {0} (of {1}, {2} skipped by the exclusion list)" -f $relativePaths.Count, $presets.Count, $skipped)
 Write-Host ("  cached presets   : {0} (>{1} ms)" -f $keep.Count, $MinCompileMs)
 Write-Host ("  cache files      : {0} ({1} MB)" -f $files.Count, $sizeMb)
 if ($profiles) { Write-Host ("  profiles         : {0}" -f $profiles) }

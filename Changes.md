@@ -11,6 +11,7 @@
   - Releases ship the precompiled shader cache of the slowest presets, so they start without the compile delay on first use
   - Animation time can be slowed down or sped up (Ctrl+T / Ctrl+Shift+T, 0–4x) and reset to normal speed (Ctrl+Alt+T), without jumps in the running animation; `SET_TIME` sets the animation clock directly and the N-key monitor shows the speed factor
   - Viusalizer HDR output (Ctrl+Alt+H)
+  - Lyrics search picks the best LRCLIB match (synced over plain lyrics, then closest duration and matching album) instead of the first search result
 
 * Remote
   - Startup UI Optimization

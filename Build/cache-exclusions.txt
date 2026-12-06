@@ -1,0 +1,244 @@
+# Presets that are known to compile fast (300 ms or less) and stay out of the precompiled
+# release cache: Build\regen-release-cache.ps1 skips every preset listed here, so they are not
+# compiled or measured again.
+#
+# Format: one preset path per line, relative to the Release folder; blank lines and lines
+# starting with # are ignored. Generated from the 2026-12-06 run (303 presets, 67 above
+# 300 ms). New presets are not listed and are always measured. Delete a line to have that
+# preset compiled and measured again.
+resources\presets\Milkwave\11 - IkeC - wave 7.milk
+resources\presets\Milkwave\21 - IkeC - Equalizer.milk
+resources\presets\Milkwave\Aderrasi - Potion of Spirits.milk
+resources\presets\Milkwave\Basic\adiron - dat whirly.milk
+resources\presets\Milkwave\Basic\AI - Grid of circles with patterns.milk
+resources\presets\Milkwave\Basic\AI - Sliding Rose curves.milk
+resources\presets\Milkwave\Basic\aiekick - Flower Pattern Experiment.milk
+resources\presets\Milkwave\Basic\alexandrediasldev - fbm hypnotic sin.milk
+resources\presets\Milkwave\Basic\altera0 - 11. Drive Home 2 - Street Lights.milk
+resources\presets\Milkwave\Basic\alvarobyrne - Sierpinski-5x5 Carpet-fork-fuzz.milk
+resources\presets\Milkwave\Basic\antoinebou12 - Grid Line.milk
+resources\presets\Milkwave\Basic\ArthurSango - fractalskew.milk
+resources\presets\Milkwave\Basic\Ausfragezeichen - pattern4.milk
+resources\presets\Milkwave\Basic\avin - Classical hypnosis.milk
+resources\presets\Milkwave\Basic\avin - Polycolor circles.milk
+resources\presets\Milkwave\Basic\avin - Rainbow cicle.milk
+resources\presets\Milkwave\Basic\avin - RNBW.milk
+resources\presets\Milkwave\Basic\Bhs - Gpt shader 1.milk
+resources\presets\Milkwave\Basic\bjwebb - Swirll.milk
+resources\presets\Milkwave\Basic\brendanluu - aug172024.milk
+resources\presets\Milkwave\Basic\brendanluu - aug22024.milk
+resources\presets\Milkwave\Basic\CelestialGames - Circle Intro.milk
+resources\presets\Milkwave\Basic\Cewein - le parterne de truchet!.milk
+resources\presets\Milkwave\Basic\darknoon - Gentle Rings.milk
+resources\presets\Milkwave\Basic\Del - neontest1.milk
+resources\presets\Milkwave\Basic\dforce - Test 10 lines.milk
+resources\presets\Milkwave\Basic\DJPepino - Nijmeegse Vierdaagse 💚🧡.milk
+resources\presets\Milkwave\Basic\dray - Twisty a-Tan.milk
+resources\presets\Milkwave\Basic\ElSolem - Screening Rings.milk
+resources\presets\Milkwave\Basic\ElSolem - Taste of D. Mini.milk
+resources\presets\Milkwave\Basic\henrmota - Playing with 2d sdfs..milk
+resources\presets\Milkwave\Basic\Hexzeel - BOX RGB.milk
+resources\presets\Milkwave\Basic\iq - Color Grid 2.milk
+resources\presets\Milkwave\Basic\itishappy - Refraction I.milk
+resources\presets\Milkwave\Basic\jarble - Jungle fractal.milk
+resources\presets\Milkwave\Basic\jdc - Hella Unreal mountain.milk
+resources\presets\Milkwave\Basic\jstrom2002 - Tessellation from @kamoshika_vrc.milk
+resources\presets\Milkwave\Basic\kit_spin - fun spiral.milk
+resources\presets\Milkwave\Basic\kotoplakov - Wavefunction.milk
+resources\presets\Milkwave\Basic\krepperrrr - DJeclipseglitchbutpuclac.milk
+resources\presets\Milkwave\Basic\lefthanddrill - Tutorial 006 UV distortion.milk
+resources\presets\Milkwave\Basic\lennyjpg - castle45.milk
+resources\presets\Milkwave\Basic\lennyjpg - cream.milk
+resources\presets\Milkwave\Basic\lennyjpg - okcool2.milk
+resources\presets\Milkwave\Basic\lennyjpg - ping.milk
+resources\presets\Milkwave\Basic\lennyjpg - sölakdfjalöskjdf.milk
+resources\presets\Milkwave\Basic\log22222 - lava waves.milk
+resources\presets\Milkwave\Basic\makesmi - orange planet.milk
+resources\presets\Milkwave\Basic\milesWaugh - Spinning Torus.milk
+resources\presets\Milkwave\Basic\monkeyworks - Simple Wave Shader.milk
+resources\presets\Milkwave\Basic\morisil - alien shield.milk
+resources\presets\Milkwave\Basic\nasana - crumpledWave.milk
+resources\presets\Milkwave\Basic\nayk - chat gpt remake.milk
+resources\presets\Milkwave\Basic\nayk - color caleidoscope.milk
+resources\presets\Milkwave\Basic\netgrind - some simple subtractive plasma.milk
+resources\presets\Milkwave\Basic\newpublicvoid - baz1.milk
+resources\presets\Milkwave\Basic\NikoAnimation - psychedelic checkerboard.milk
+resources\presets\Milkwave\Basic\NikolaErceg - Fork RGB-Tunnel III -NikolaErceg.milk
+resources\presets\Milkwave\Basic\Oggbog - 60's psychedelic wallpaper.milk
+resources\presets\Milkwave\Basic\Oggbog - Alternating waves.milk
+resources\presets\Milkwave\Basic\oneshade - Approaching Darkness.milk
+resources\presets\Milkwave\Basic\oneshade - Koch Snowflake Kaleidoscope.milk
+resources\presets\Milkwave\Basic\oneshade - Pulsing Virus.milk
+resources\presets\Milkwave\Basic\OskarSwierad - Ripples normal map.milk
+resources\presets\Milkwave\Basic\phrz - My Oscilloscope.milk
+resources\presets\Milkwave\Basic\Plento - Party Hat Paradise.milk
+resources\presets\Milkwave\Basic\public_int_i - Light Dance EAS.milk
+resources\presets\Milkwave\Basic\reitermoises - ColorShader_0005.milk
+resources\presets\Milkwave\Basic\Robertico - Badfort Crowding.milk
+resources\presets\Milkwave\Basic\sferrando - GPT 4o Bioluminiscence.milk
+resources\presets\Milkwave\Basic\sin3point14 - Trippy Shitty Waves.milk
+resources\presets\Milkwave\Basic\singularity23 - Chaolotus.milk
+resources\presets\Milkwave\Basic\sirjofri - A Scribble.milk
+resources\presets\Milkwave\Basic\SliweQ - Fork Windows Vi SliweQ 762.milk
+resources\presets\Milkwave\Basic\smit3131 - Glowing Orb of Light.milk
+resources\presets\Milkwave\Basic\smoothstep -  horizon kiss.milk
+resources\presets\Milkwave\Basic\spenceryonce - Multibrot Fractal V2.milk
+resources\presets\Milkwave\Basic\TEttinger - Voronoise (Readability Edit).milk
+resources\presets\Milkwave\Basic\totetmatt - 大龙猫 - Quicky#006.milk
+resources\presets\Milkwave\Basic\totetmatt - 大龙猫 - Quicky#016.milk
+resources\presets\Milkwave\Basic\triggthediscovery - Colorful Dancing Circles.milk
+resources\presets\Milkwave\Basic\trinketMage - Perlin noise fire shader.milk
+resources\presets\Milkwave\Basic\unimend - Unimend_ShaderToy_02.milk
+resources\presets\Milkwave\Basic\Wolfuri - Retro circles.milk
+resources\presets\Milkwave\Basic\X01 - sin cos wave.milk
+resources\presets\Milkwave\Basic\Xe_non - Inverse ripples.milk
+resources\presets\Milkwave\Basic\xvart - shad3r.milk
+resources\presets\Milkwave\Basic\yuzelesss - SimpleFractal.milk
+resources\presets\Milkwave\Basic\yx - Xor Stack.milk
+resources\presets\Milkwave\Basic\zhuo1 - kaleidoscopee.milk
+resources\presets\Milkwave\Basic\zhuo2 - vortex.milk
+resources\presets\Milkwave\Beatdrop2077.006 Isosceles River.milk
+resources\presets\Milkwave\Conv\mrange + IkeC - 4D Beats.milk
+resources\presets\Milkwave\Conv\mrange + IkeC - Another day, another glowmarcher.milk
+resources\presets\Milkwave\Conv\Plento + IkeC - A circle a day.milk
+resources\presets\Milkwave\Cope - strange attractor [flexis let it grow mix] (Jelly 5-56 [volume noise zoom-in]).milk
+resources\presets\Milkwave\Cynos - Glowing Viscous Sustance.milk
+resources\presets\Milkwave\Eo.S. - glowsticks v2 04 music minimal.milk
+resources\presets\Milkwave\Eo.S. - nematodes E daemon.milk
+resources\presets\Milkwave\Eo.S. + Geiss - glowsticks v2 02 (Relief Mix).milk
+resources\presets\Milkwave\Eo.S. + Geiss - glowsticks v2 03 music shifter edit b (water mix).milk
+resources\presets\Milkwave\Eo.S. + Phat - cubetrace - v2.milk
+resources\presets\Milkwave\fiShbRaiN - witchcraft.milk
+resources\presets\Milkwave\fiShbRaiN + Flexi - stitchcraft.milk
+resources\presets\Milkwave\fiShbRaiN + Flexi - witchcraft [graffitti attack].milk
+resources\presets\Milkwave\fiShbRaiN + Flexi - witchcraft 2.0.milk
+resources\presets\Milkwave\Flexi - alien fish pond.milk
+resources\presets\Milkwave\Flexi - bouncing balls [double mindblob neon mix].milk
+resources\presets\Milkwave\Flexi - color strike.milk
+resources\presets\Milkwave\Flexi - gold plated maelstrom of chaos.milk
+resources\presets\Milkwave\Flexi - hue burst.milk
+resources\presets\Milkwave\Flexi - intention focus.milk
+resources\presets\Milkwave\Flexi - jellyfish jam.milk
+resources\presets\Milkwave\Flexi - lorenz attractor.milk
+resources\presets\Milkwave\Flexi - meta4free.milk
+resources\presets\Milkwave\Flexi - predator-prey-spirals.milk
+resources\presets\Milkwave\Flexi - reality tunnel.milk
+resources\presets\Milkwave\Flexi - smashing fractals [acid etching mix].milk
+resources\presets\Milkwave\Flexi - smouldering.milk
+resources\presets\Milkwave\Flexi - splatter effects 04 weaving error factories nz chloe jones.milk
+resources\presets\Milkwave\Flexi - swing out on the spiral.milk
+resources\presets\Milkwave\Flexi - the distant point between.milk
+resources\presets\Milkwave\Flexi - truly soft piece of software - this is generic texturing (Jelly) .milk
+resources\presets\Milkwave\Flexi + amandio c - organic12-3d-2.milk
+resources\presets\Milkwave\Flexi + fiShbRaiN - operation fatcap I.milk
+resources\presets\Milkwave\Flexi + fiShbRaiN - operation fatcap II.milk
+resources\presets\Milkwave\Flexi + Geiss - pogo cubes vs. tokamak vs. game of life.milk
+resources\presets\Milkwave\Flexi + Geiss - pogo-cubes on tokamak matter.milk
+resources\presets\Milkwave\Flexi + Martin - cascading decay swing.milk
+resources\presets\Milkwave\Flexi + stahlregen - jelly showoff parade.milk
+resources\presets\Milkwave\Flexi, fishbrain, Geiss + Martin - tokamak witchery.milk
+resources\presets\Milkwave\Forum collaboration thread - second try #4 [Goody(2), Stahlregen (2)].milk
+resources\presets\Milkwave\Geiss - Cauldron - painterly 2 (saturation remix).milk
+resources\presets\Milkwave\Geiss - Cauldron - painterly 5.milk
+resources\presets\Milkwave\Geiss - Cosmic Dust 2 - Tiny Reaction Diffusion Mix.milk
+resources\presets\Milkwave\Geiss - Cosmic Dust 2 - Trails 5b.milk
+resources\presets\Milkwave\Geiss - Explosion 2.milk
+resources\presets\Milkwave\Geiss - Reaction Diffusion 2.milk
+resources\presets\Milkwave\Geiss - Reaction Diffusion 3 (Lichen Mix).milk
+resources\presets\Milkwave\Geiss - Spiral Artifact.milk
+resources\presets\Milkwave\Geiss + Stahlregen - Reaction Diffusion 3 [Rippling Islands].milk
+resources\presets\Milkwave\Goody - Lights in the Sky.milk
+resources\presets\Milkwave\Goody - Need - Desire remix.milk
+resources\presets\Milkwave\Goody + martin - crystal palace - Aqua Lumens.milk
+resources\presets\Milkwave\Illusion & Rovastar - Clouded Bottle.milk
+resources\presets\Milkwave\Isosceles InferenceIllusionist MilkdropLM 20241204 v1663.milk
+resources\presets\Milkwave\Jian Simanjuntak - Matrix Trails.milk
+resources\presets\Milkwave\Krash & Rovastar - Cerebral Demons - Phat + Eo.S. Killer Death Bunny Remix.milk
+resources\presets\Milkwave\Lactea - Dissolution.milk
+resources\presets\Milkwave\M0Rf30 - Bioluminescent Abyss.milk
+resources\presets\Milkwave\M0Rf30 - Kali Nebula Flythrough.milk
+resources\presets\Milkwave\M0Rf30 - Lightcycle Highway.milk
+resources\presets\Milkwave\M0Rf30 - Neon Sacred Geometry.milk
+resources\presets\Milkwave\martin - a milkdrop edit of XorDevs starship.milk
+resources\presets\Milkwave\martin - axon3.milk
+resources\presets\Milkwave\martin - castle in the air.milk
+resources\presets\Milkwave\martin - chain breaker.milk
+resources\presets\Milkwave\martin - deep blue.milk
+resources\presets\Milkwave\martin - first try.milk
+resources\presets\Milkwave\martin - ghost city.milk
+resources\presets\Milkwave\martin - kings cross.milk
+resources\presets\Milkwave\martin - mandelbox explorer - high speed demo version.milk
+resources\presets\Milkwave\martin - moonlight splash.milk
+resources\presets\Milkwave\martin - push ax.milk
+resources\presets\Milkwave\martin - reflections on black tiles.milk
+resources\presets\Milkwave\martin - starship mystique.milk
+resources\presets\Milkwave\martin - witchcraft reloaded.milk
+resources\presets\Milkwave\Mig_049.milk
+resources\presets\Milkwave\MilkDrop2077 - circle of life.milk
+resources\presets\Milkwave\MilkDrop64-04-spiral-galaxy.milk
+resources\presets\Milkwave\MilkDrop64-14-cube-orbit.milk
+resources\presets\Milkwave\Milksplat - Ebru Tide.milk
+resources\presets\Milkwave\Milksplat - Harmonograph.milk
+resources\presets\Milkwave\Milksplat - Newton Fractal.milk
+resources\presets\Milkwave\Milksplat - Silk Attractor.milk
+resources\presets\Milkwave\MW_new22.milk
+resources\presets\Milkwave\ORB - Dark Omen.milk
+resources\presets\Milkwave\ORB - fireworks - fusion.milk
+resources\presets\Milkwave\ORB - Lazer Ride.milk
+resources\presets\Milkwave\ORB - Noise Maker.milk
+resources\presets\Milkwave\ORB - Planetary Alignment Acid Burn.milk
+resources\presets\Milkwave\ORB - Sandblade.milk
+resources\presets\Milkwave\PieturP - triptrap_(ultimate-trip-mix).milk
+resources\presets\Milkwave\Pithlit - Rainbow Wheel.milk
+resources\presets\Milkwave\Reenen Geiss - Soft Triple Feedback.milk
+resources\presets\Milkwave\Royal - Mashup (113).milk
+resources\presets\Milkwave\Royal - Mashup (13).milk
+resources\presets\Milkwave\Se7enSlasher - Cosmic Iris EQ.milk
+resources\presets\Milkwave\Shader\4rknova + IkeC - The Blob.milk
+resources\presets\Milkwave\Shader\ADOB + IkeC - Waves Remix.milk
+resources\presets\Milkwave\Shader\aiekick + IkeC - Fur Space 3.milk
+resources\presets\Milkwave\Shader\balkhan + IkeC - Tunnel Cylinders.milk
+resources\presets\Milkwave\Shader\bradjamesgrant + IkeC - fractal pyramid.milk
+resources\presets\Milkwave\Shader\diatribes + IkeC - a basic thing.milk
+resources\presets\Milkwave\Shader\diatribes + IkeC - Dark Transit.milk
+resources\presets\Milkwave\Shader\diatribes + IkeC - Dawn Flight.milk
+resources\presets\Milkwave\Shader\diatribes + IkeC - Deep Cloud Mix.milk
+resources\presets\Milkwave\Shader\diatribes + IkeC - Neon Chill.milk
+resources\presets\Milkwave\Shader\diatribes + IkeC - Night Cloud Dance.milk
+resources\presets\Milkwave\Shader\diatribes + IkeC - Starfire1.milk
+resources\presets\Milkwave\Shader\diatribes + IkeC - Vibe Ride.milk
+resources\presets\Milkwave\Shader\kaiware007 + IkeC - Cyber Fuji 2020.milk
+resources\presets\Milkwave\Shader\kasari39 + IkeC - Phantom Star for CineShader.milk
+resources\presets\Milkwave\Shader\kishimisu + IkeC - Shader Art Coding Introduction.milk
+resources\presets\Milkwave\Shader\macbooktall + IkeC - fractal trees gif.milk
+resources\presets\Milkwave\Shader\Marex + IkeC - Shadow Party Shader Jam 2025.milk
+resources\presets\Milkwave\Shader\mrange + IkeC - Clearly a bug.milk
+resources\presets\Milkwave\Shader\mrange + IkeC - Trailing the Twinkling Tunnelwisp.milk
+resources\presets\Milkwave\Shader\nocrex + IkeC - Tunnel of Lights.milk
+resources\presets\Milkwave\Shader\OldEclipse + IkeC - Unimagined.milk
+resources\presets\Milkwave\Shader\paranoidray + IkeC - String Theory 2.milk
+resources\presets\Milkwave\Shader\prattitude + IkeC - Acidic.milk
+resources\presets\Milkwave\Shader\ProSureString + IkeC - cube go spinny.milk
+resources\presets\Milkwave\Shader\rucksack + IkeC - swirly curly braces.milk
+resources\presets\Milkwave\Shader\Shane + IkeC - Apollonian Structure.milk
+resources\presets\Milkwave\Shader\SnoopethDuckDuck + IkeC - Breeze.milk
+resources\presets\Milkwave\Shader\SnoopethDuckDuck + IkeC - Golden Electric Spiral.milk
+resources\presets\Milkwave\Shader\Trixelized + IkeC - Electrocardiogram_Trixy.milk
+resources\presets\Milkwave\Shader\yufengjie + IkeC - sqrt tile.milk
+resources\presets\Milkwave\shifter - dark tides (eo.s+phat_whisps of doom mix).milk
+resources\presets\Milkwave\shifter - digi.milk
+resources\presets\Milkwave\shifter - escape the worm - Eo.S. + Phat - Before_It_Eats_Your_Brain_Mix_v2.milk
+resources\presets\Milkwave\shifter - tumbling cubes (ripples).milk
+resources\presets\Milkwave\shifter - tumbling cubes.milk
+resources\presets\Milkwave\skandar + Se7enSlasher - FruityBubbleGum.milk
+resources\presets\Milkwave\Stahlregen & fishbrain + flexi + geiss - The Machine that conquered the Aether.milk
+resources\presets\Milkwave\Stahlregen & Geiss + TobiasWolfBoi - Space Gelatin (Color Xplosion).milk
+resources\presets\Milkwave\Stahlregen + Flexi - psychotic flower gelatine burst.milk
+resources\presets\Milkwave\suksma - heretical crosscut playpen.milk
+resources\presets\Milkwave\suksma - Hexcollie - Julian Carnival - shimmy dumb grid.milk
+resources\presets\Milkwave\Waltra - Phantom Spectrum 2.milk
+resources\presets\Milkwave\yin - 393 - Artificial Inspiration (music driven - outward).milk
+resources\presets\Milkwave\ZachjuKamashi - Waves of sound.milk
+resources\presets\Milkwave\Zylot - 3d Wave - Another Abstract Wave (Pulse Style).milk
+resources\presets\Milkwave\Zylot - 3d Wave - The Cube-Like.milk
+resources\presets\Milkwave\Zylot - Spiral (Hypnotic)_Phat_Double_Spiral_Mix.milk
