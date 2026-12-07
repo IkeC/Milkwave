@@ -407,7 +407,7 @@ static void ToggleClickThrough(HWND hWnd) {
       style |= WS_EX_LAYERED | WS_EX_TRANSPARENT;
       SetWindowLongPtr(hWnd, GWL_EXSTYLE, style);
       clickthrough = true;
-      SetLayeredWindowAttributes(hWnd, 0, static_cast<BYTE>(g_plugin.fOpacity * 255), LWA_ALPHA);
+      SetLayeredWindowAttributes(hWnd, 0, WindowOpacityToAlphaByte(g_plugin.fOpacity), LWA_ALPHA);
     }
   } catch (const std::exception& e) {
     milkwave.LogException(L"ToggleClickThrough", e, true);

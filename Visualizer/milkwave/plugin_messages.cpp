@@ -406,6 +406,37 @@ void CPlugin::SetCoverOpacity(int opacity) {
   SendSettingsInfoToMilkwaveRemote();
 }
 
+void CPlugin::SetCoverBorder(int width) {
+  if (width < 0) width = 0;
+  if (width > 16) width = 16;
+  if (width == m_CoverBorder)
+    return;
+
+  m_CoverBorder = width;
+  // Drawn together with the cover sprite every frame, so no sprite code change is needed.
+  WritePrivateProfileIntW(width, L"CoverBorder", GetConfigIniFile(), L"Milkwave");
+  SendSettingsInfoToMilkwaveRemote();
+}
+
+void CPlugin::SetCoverBorderColor(int r, int g, int b) {
+  if (r < 0) r = 0;
+  if (r > 255) r = 255;
+  if (g < 0) g = 0;
+  if (g > 255) g = 255;
+  if (b < 0) b = 0;
+  if (b > 255) b = 255;
+  if (r == m_CoverBorderColorR && g == m_CoverBorderColorG && b == m_CoverBorderColorB)
+    return;
+
+  m_CoverBorderColorR = r;
+  m_CoverBorderColorG = g;
+  m_CoverBorderColorB = b;
+  WritePrivateProfileIntW(r, L"CoverBorderColorR", GetConfigIniFile(), L"Milkwave");
+  WritePrivateProfileIntW(g, L"CoverBorderColorG", GetConfigIniFile(), L"Milkwave");
+  WritePrivateProfileIntW(b, L"CoverBorderColorB", GetConfigIniFile(), L"Milkwave");
+  SendSettingsInfoToMilkwaveRemote();
+}
+
 void CPlugin::SetPresetDisplayMode(int mode) {
   if (mode < 0 || mode > 2) {
     AddNotification(L"Invalid preset display mode. Use 0, 1, or 2.");
@@ -429,6 +460,23 @@ void CPlugin::SetPresetDisplayMode(int mode) {
 }
 
 void CPlugin::LaunchMessage(wchar_t* sMessage) {
+  // Cover border commands are handled here instead of in the long else-if chain below,
+  // which is already at the compiler's block-nesting limit.
+  if (wcsncmp(sMessage, L"COVER_BORDER", 12) == 0) {
+    if (wcsncmp(sMessage, L"COVER_BORDER_COLOR=", 19) == 0) {
+      // "COVER_BORDER_COLOR=r,g,b": border color around the cover.
+      int r = 0, g = 0, b = 0;
+      if (swscanf_s(sMessage + 19, L"%d,%d,%d", &r, &g, &b) == 3) {
+        SetCoverBorderColor(r, g, b);
+      }
+    } else if (wcsncmp(sMessage, L"COVER_BORDER=", 13) == 0) {
+      // "COVER_BORDER=0..16": border width around the cover, in pixels (0 = off).
+      std::wstring borderValue(sMessage + 13);
+      SetCoverBorder(_wtoi(borderValue.c_str()));
+    }
+    return;
+  }
+
   if (wcsncmp(sMessage, L"MSG|", 4) == 0) {
     std::wstring message(sMessage + 4);  // Remove "MSG|"
     std::wstringstream ss(message);

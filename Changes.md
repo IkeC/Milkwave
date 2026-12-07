@@ -11,10 +11,16 @@
   - Releases ship the precompiled shader cache of the slowest presets, so they start without the compile delay on first use
   - Animation time can be slowed down or sped up (Ctrl+T / Ctrl+Shift+T, 0–4x) and reset to normal speed (Ctrl+Alt+T), without jumps in the running animation; `SET_TIME` sets the animation clock directly and the N-key monitor shows the speed factor
   - Viusalizer HDR output (Ctrl+Alt+H)
+  - Window opacity now also dims the HDR output in Desktop Mode; Windows ignores the layered window alpha for the HDR presenter's swap chain, so 1% used to stay fully opaque
+  - The HDR presenter's swap chain is kept on the DWM composition path (layered child), so window opacity applies to the live image and not only to screenshots/recordings; Windows could promote the flip-model child to a hardware overlay plane that ignored the alpha
+  - The Desktop Mode HDR fade is applied perceptually (encoded space) like the SDR window's layered alpha, so dimmed HDR no longer keeps its highlights brighter than SDR at the same opacity
+  - Window opacity maps perceptually onto the 8-bit layered-window alpha (1% = alpha byte 1, 2% = alpha byte 2, 100% = 255) instead of the old linear scaling that made 1% already alpha 2
   - Lyrics search picks the best LRCLIB match (synced over plain lyrics, then closest duration and matching album) instead of the first search result
   - Fixed blurry messages, song titles and lyrics with HDR output enabled at a render quality below 100%
   - Ctrl+Alt+C cycles the cover style (Corner small/medium/large, Fullscreen, Fullscreen (Move), DVD Video medium/large), like C does
   - The album cover display mode (Always / Song Change / Off) is one settings.ini key, `CoverDisplayMode`; the obsolete `DisplayCover` / `DisplayCoverWhenPressingB` switches are migrated automatically and the default is "Song Change"
+  - Album cover border: width in pixels (0-16, 1 px by default) and color, drawn around every cover style and fading with the cover opacity (settings.ini: `CoverBorder`, `CoverBorderColorR/G/B`)
+  - The album cover no longer inherits the preset's texture sampler state: it is always drawn filtered and with clamped addressing, so the outer texel row/column stops mixing with the opposite edge (a flickering rim while the cover moves) and point-filtered presets no longer make it crawl
   - B shows the song info again, like Ctrl+Space, and re-shows the cover unless the cover display is off; Ctrl+B still cycles the song info display mode
   - The DVD Video cover styles move 30% faster
 
@@ -31,6 +37,7 @@
   - Preset row: "Song" moved before the lock toggle, which is now "Time"; "Time" and "Song" are mutually exclusive (both unchecked = preset locked) and the interval number box sits right next to "Time" without the "After" label
   - Cover style selector moved from the Settings tab to the bottom-right of the Preset tab, next to the "Cover" display dropdown
   - Cover opacity number box next to the style selector dims the cover in the Visualizer (1–100%, settings.ini:CoverOpacity)
+  - Cover border width and color controls on the Settings tab next to the text border controls (0–16px, 1px by default, settings.ini:CoverBorder/CoverBorderColorR/G/B)
   - The quick tag buttons sit in their own borderless panel, so the right-aligned controls of the Preset tab ("Change", "Song", "Time", interval) are no longer drawn between them in a narrow window
 
 * TODO

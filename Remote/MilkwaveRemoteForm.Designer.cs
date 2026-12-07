@@ -292,6 +292,9 @@ namespace MilkwaveRemote
       label23 = new Label();
       label22 = new Label();
       numCoverOpacity = new NumericUpDown();
+      pnlSettingCoverborder = new Panel();
+      numSettingCoverborder = new NumericUpDown();
+      label10 = new Label();
       label21 = new Label();
       label20 = new Label();
       btnSpace = new Button();
@@ -512,6 +515,7 @@ namespace MilkwaveRemote
       ((System.ComponentModel.ISupportInitialize)numLyricsTimeOffset).BeginInit();
       ((System.ComponentModel.ISupportInitialize)numLyricsOutlineAmount).BeginInit();
       ((System.ComponentModel.ISupportInitialize)numCoverOpacity).BeginInit();
+      ((System.ComponentModel.ISupportInitialize)numSettingCoverborder).BeginInit();
       ((System.ComponentModel.ISupportInitialize)numInputMixOpacity).BeginInit();
       ((System.ComponentModel.ISupportInitialize)numLumaThreshold).BeginInit();
       ((System.ComponentModel.ISupportInitialize)numLumaSoftness).BeginInit();
@@ -2582,7 +2586,7 @@ namespace MilkwaveRemote
       // 
       // lblBrightness
       // 
-      lblBrightness.Location = new Point(405, 34);
+      lblBrightness.Location = new Point(408, 34);
       lblBrightness.Name = "lblBrightness";
       lblBrightness.Size = new Size(66, 23);
       lblBrightness.TabIndex = 169;
@@ -2593,7 +2597,7 @@ namespace MilkwaveRemote
       // 
       // lblSaturation
       // 
-      lblSaturation.Location = new Point(268, 34);
+      lblSaturation.Location = new Point(271, 34);
       lblSaturation.Name = "lblSaturation";
       lblSaturation.Size = new Size(69, 23);
       lblSaturation.TabIndex = 167;
@@ -2604,7 +2608,7 @@ namespace MilkwaveRemote
       // 
       // lblHue
       // 
-      lblHue.Location = new Point(279, 5);
+      lblHue.Location = new Point(282, 5);
       lblHue.Name = "lblHue";
       lblHue.Size = new Size(58, 23);
       lblHue.TabIndex = 165;
@@ -2628,7 +2632,7 @@ namespace MilkwaveRemote
       // 
       chkQualityAuto.Appearance = Appearance.Button;
       chkQualityAuto.FlatStyle = FlatStyle.System;
-      chkQualityAuto.Location = new Point(410, 150);
+      chkQualityAuto.Location = new Point(413, 150);
       chkQualityAuto.Name = "chkQualityAuto";
       chkQualityAuto.Size = new Size(56, 23);
       chkQualityAuto.TabIndex = 172;
@@ -2730,7 +2734,7 @@ namespace MilkwaveRemote
       // 
       numSettingsHueAuto.DecimalPlaces = 2;
       numSettingsHueAuto.Increment = new decimal(new int[] { 1, 0, 0, 131072 });
-      numSettingsHueAuto.Location = new Point(477, 7);
+      numSettingsHueAuto.Location = new Point(480, 7);
       numSettingsHueAuto.Margin = new Padding(3, 2, 3, 2);
       numSettingsHueAuto.Maximum = new decimal(new int[] { 999, 0, 0, 131072 });
       numSettingsHueAuto.Minimum = new decimal(new int[] { 1, 0, 0, 131072 });
@@ -2739,14 +2743,14 @@ namespace MilkwaveRemote
       numSettingsHueAuto.TabIndex = 173;
       numSettingsHueAuto.TextAlign = HorizontalAlignment.Center;
       toolTip1.SetToolTip(numSettingsHueAuto, "When Auto is selected: Seconds until Hue is incremented by 0.01\r\n");
-      numSettingsHueAuto.Value = new decimal(new int[] { 2, 0, 0, 65536 });
+      numSettingsHueAuto.Value = new decimal(new int[] { 25, 0, 0, 131072 });
       numSettingsHueAuto.ValueChanged += numSettingsHueAuto_ValueChanged;
       // 
       // chkHueAuto
       // 
       chkHueAuto.Appearance = Appearance.Button;
       chkHueAuto.FlatStyle = FlatStyle.System;
-      chkHueAuto.Location = new Point(410, 6);
+      chkHueAuto.Location = new Point(413, 6);
       chkHueAuto.Name = "chkHueAuto";
       chkHueAuto.Size = new Size(56, 23);
       chkHueAuto.TabIndex = 174;
@@ -3595,7 +3599,7 @@ namespace MilkwaveRemote
       // 
       // label16
       // 
-      label16.Location = new Point(272, 63);
+      label16.Location = new Point(275, 63);
       label16.Name = "label16";
       label16.Size = new Size(65, 23);
       label16.TabIndex = 197;
@@ -3607,9 +3611,9 @@ namespace MilkwaveRemote
       // 
       pnlSettingTextborder.BackColor = Color.Black;
       pnlSettingTextborder.BorderStyle = BorderStyle.FixedSingle;
-      pnlSettingTextborder.Location = new Point(410, 65);
+      pnlSettingTextborder.Location = new Point(393, 65);
       pnlSettingTextborder.Name = "pnlSettingTextborder";
-      pnlSettingTextborder.Size = new Size(28, 23);
+      pnlSettingTextborder.Size = new Size(30, 23);
       pnlSettingTextborder.TabIndex = 225;
       toolTip1.SetToolTip(pnlSettingTextborder, "Outline color for messages and notifications (settings.ini: TextBorderColorR/G/B)");
       pnlSettingTextborder.Click += pnlSettingTextborder_Click;
@@ -3636,7 +3640,7 @@ namespace MilkwaveRemote
       cboTransitionMode.AutoCompleteSource = AutoCompleteSource.ListItems;
       cboTransitionMode.DropDownStyle = ComboBoxStyle.DropDownList;
       cboTransitionMode.FormattingEnabled = true;
-      cboTransitionMode.Location = new Point(343, 94);
+      cboTransitionMode.Location = new Point(346, 94);
       cboTransitionMode.Name = "cboTransitionMode";
       cboTransitionMode.Size = new Size(123, 23);
       cboTransitionMode.TabIndex = 185;
@@ -3645,7 +3649,7 @@ namespace MilkwaveRemote
       // 
       // label18
       // 
-      label18.Location = new Point(275, 92);
+      label18.Location = new Point(278, 93);
       label18.Name = "label18";
       label18.Size = new Size(62, 23);
       label18.TabIndex = 186;
@@ -3766,6 +3770,40 @@ namespace MilkwaveRemote
       toolTip1.SetToolTip(numCoverOpacity, "Cover opacity in percent (100 = fully opaque)");
       numCoverOpacity.Value = new decimal(new int[] { 100, 0, 0, 0 });
       numCoverOpacity.ValueChanged += numCoverOpacity_ValueChanged;
+      // 
+      // pnlSettingCoverborder
+      // 
+      pnlSettingCoverborder.BackColor = Color.Black;
+      pnlSettingCoverborder.BorderStyle = BorderStyle.FixedSingle;
+      pnlSettingCoverborder.Location = new Point(527, 65);
+      pnlSettingCoverborder.Name = "pnlSettingCoverborder";
+      pnlSettingCoverborder.Size = new Size(30, 23);
+      pnlSettingCoverborder.TabIndex = 229;
+      toolTip1.SetToolTip(pnlSettingCoverborder, "Border color around the album cover (settings.ini: CoverBorderColorR/G/B)\r\nClick to choose the color");
+      pnlSettingCoverborder.Click += pnlSettingCoverborder_Click;
+      // 
+      // numSettingCoverborder
+      // 
+      numSettingCoverborder.Location = new Point(480, 66);
+      numSettingCoverborder.Margin = new Padding(3, 2, 3, 2);
+      numSettingCoverborder.Maximum = new decimal(new int[] { 16, 0, 0, 0 });
+      numSettingCoverborder.Name = "numSettingCoverborder";
+      numSettingCoverborder.Size = new Size(41, 23);
+      numSettingCoverborder.TabIndex = 227;
+      numSettingCoverborder.TextAlign = HorizontalAlignment.Center;
+      toolTip1.SetToolTip(numSettingCoverborder, "Border width around the album cover, in pixels (0 = off, settings.ini: CoverBorder)");
+      numSettingCoverborder.Value = new decimal(new int[] { 1, 0, 0, 0 });
+      numSettingCoverborder.ValueChanged += numSettingCoverborder_ValueChanged;
+      // 
+      // label10
+      // 
+      label10.Location = new Point(423, 64);
+      label10.Name = "label10";
+      label10.Size = new Size(51, 23);
+      label10.TabIndex = 228;
+      label10.Text = "Cover";
+      label10.TextAlign = ContentAlignment.MiddleRight;
+      toolTip1.SetToolTip(label10, "Border around the album cover\r\nWidth in pixels (0 = off), click the swatch to choose the color\r\n");
       // 
       // label21
       // 
@@ -4975,6 +5013,9 @@ namespace MilkwaveRemote
       // 
       tabSettings.BackColor = SystemColors.ControlLight;
       tabSettings.BorderStyle = BorderStyle.FixedSingle;
+      tabSettings.Controls.Add(pnlSettingCoverborder);
+      tabSettings.Controls.Add(numSettingCoverborder);
+      tabSettings.Controls.Add(label10);
       tabSettings.Controls.Add(lblOutput);
       tabSettings.Controls.Add(pnlSettingTextborder);
       tabSettings.Controls.Add(numSettingTextborder);
@@ -5036,11 +5077,11 @@ namespace MilkwaveRemote
       // 
       // numSettingTextborder
       // 
-      numSettingTextborder.Location = new Point(343, 65);
+      numSettingTextborder.Location = new Point(346, 65);
       numSettingTextborder.Margin = new Padding(3, 2, 3, 2);
       numSettingTextborder.Maximum = new decimal(new int[] { 16, 0, 0, 0 });
       numSettingTextborder.Name = "numSettingTextborder";
-      numSettingTextborder.Size = new Size(56, 23);
+      numSettingTextborder.Size = new Size(41, 23);
       numSettingTextborder.TabIndex = 196;
       numSettingTextborder.TextAlign = HorizontalAlignment.Center;
       numSettingTextborder.Value = new decimal(new int[] { 1, 0, 0, 0 });
@@ -5099,7 +5140,7 @@ namespace MilkwaveRemote
       // 
       // btnCacheClear
       // 
-      btnCacheClear.Location = new Point(347, 123);
+      btnCacheClear.Location = new Point(346, 123);
       btnCacheClear.Name = "btnCacheClear";
       btnCacheClear.Size = new Size(56, 23);
       btnCacheClear.TabIndex = 185;
@@ -5109,7 +5150,7 @@ namespace MilkwaveRemote
       // 
       // btnCacheCompile
       // 
-      btnCacheCompile.Location = new Point(410, 123);
+      btnCacheCompile.Location = new Point(413, 123);
       btnCacheCompile.Name = "btnCacheCompile";
       btnCacheCompile.Size = new Size(56, 23);
       btnCacheCompile.TabIndex = 184;
@@ -5119,7 +5160,7 @@ namespace MilkwaveRemote
       // 
       // label19
       // 
-      label19.Location = new Point(286, 123);
+      label19.Location = new Point(289, 123);
       label19.Name = "label19";
       label19.Size = new Size(51, 23);
       label19.TabIndex = 183;
@@ -5130,7 +5171,7 @@ namespace MilkwaveRemote
       // 
       numSettingsBrightness.DecimalPlaces = 2;
       numSettingsBrightness.Increment = new decimal(new int[] { 2, 0, 0, 131072 });
-      numSettingsBrightness.Location = new Point(477, 36);
+      numSettingsBrightness.Location = new Point(480, 36);
       numSettingsBrightness.Margin = new Padding(3, 2, 3, 2);
       numSettingsBrightness.Maximum = new decimal(new int[] { 1, 0, 0, 0 });
       numSettingsBrightness.Minimum = new decimal(new int[] { 1, 0, 0, int.MinValue });
@@ -5144,7 +5185,7 @@ namespace MilkwaveRemote
       // 
       numSettingsSaturation.DecimalPlaces = 2;
       numSettingsSaturation.Increment = new decimal(new int[] { 2, 0, 0, 131072 });
-      numSettingsSaturation.Location = new Point(343, 36);
+      numSettingsSaturation.Location = new Point(346, 36);
       numSettingsSaturation.Margin = new Padding(3, 2, 3, 2);
       numSettingsSaturation.Maximum = new decimal(new int[] { 1, 0, 0, 0 });
       numSettingsSaturation.Minimum = new decimal(new int[] { 1, 0, 0, int.MinValue });
@@ -5158,7 +5199,7 @@ namespace MilkwaveRemote
       // 
       numSettingsHue.DecimalPlaces = 2;
       numSettingsHue.Increment = new decimal(new int[] { 2, 0, 0, 131072 });
-      numSettingsHue.Location = new Point(343, 7);
+      numSettingsHue.Location = new Point(346, 7);
       numSettingsHue.Margin = new Padding(3, 2, 3, 2);
       numSettingsHue.Maximum = new decimal(new int[] { 1, 0, 0, 0 });
       numSettingsHue.Minimum = new decimal(new int[] { 1, 0, 0, int.MinValue });
@@ -5170,9 +5211,9 @@ namespace MilkwaveRemote
       // 
       // btnQualityDouble
       // 
-      btnQualityDouble.Location = new Point(270, 150);
+      btnQualityDouble.Location = new Point(273, 150);
       btnQualityDouble.Name = "btnQualityDouble";
-      btnQualityDouble.Size = new Size(70, 23);
+      btnQualityDouble.Size = new Size(67, 23);
       btnQualityDouble.TabIndex = 163;
       btnQualityDouble.Text = "Double";
       btnQualityDouble.UseVisualStyleBackColor = true;
@@ -5180,7 +5221,7 @@ namespace MilkwaveRemote
       // 
       // btnQualityHalf
       // 
-      btnQualityHalf.Location = new Point(347, 150);
+      btnQualityHalf.Location = new Point(346, 150);
       btnQualityHalf.Name = "btnQualityHalf";
       btnQualityHalf.Size = new Size(56, 23);
       btnQualityHalf.TabIndex = 162;
@@ -6406,6 +6447,7 @@ namespace MilkwaveRemote
       ((System.ComponentModel.ISupportInitialize)numLyricsTimeOffset).EndInit();
       ((System.ComponentModel.ISupportInitialize)numLyricsOutlineAmount).EndInit();
       ((System.ComponentModel.ISupportInitialize)numCoverOpacity).EndInit();
+      ((System.ComponentModel.ISupportInitialize)numSettingCoverborder).EndInit();
       ((System.ComponentModel.ISupportInitialize)numInputMixOpacity).EndInit();
       ((System.ComponentModel.ISupportInitialize)numLumaThreshold).EndInit();
       ((System.ComponentModel.ISupportInitialize)numLumaSoftness).EndInit();
@@ -6923,5 +6965,9 @@ namespace MilkwaveRemote
     private Label label22;
     private Label lblOutput;
     private NumericUpDown numCoverOpacity;
+    private Panel panel1;
+    private Panel pnlSettingCoverborder;
+    private NumericUpDown numSettingCoverborder;
+    private Label label10;
   }
 }

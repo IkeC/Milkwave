@@ -61,6 +61,9 @@ namespace MilkwaveRemote {
     private int textBorderColorR = 0;  // outline color for messages/notifications (TextBorderColorR/G/B)
     private int textBorderColorG = 0;
     private int textBorderColorB = 0;
+    private int coverBorderColorR = 0;  // border color around the album cover (CoverBorderColorR/G/B)
+    private int coverBorderColorG = 0;
+    private int coverBorderColorB = 0;
     private decimal hdrPaperWhiteNits = 0m;
     private decimal hdrPeakNits = 0m;
     private decimal hdrHighlightStrength = 1.0m;
@@ -225,6 +228,8 @@ namespace MilkwaveRemote {
       PresetDisplayMode,
       CoverStyle,
       CoverOpacity,
+      CoverBorder,
+      CoverBorderColor,
       TransitionMode,
       InvertPreset,
       Amplify,
@@ -1307,6 +1312,23 @@ namespace MilkwaveRemote {
         updatingSettingsParams = false;
       }
 
+      string coverBorder = RemoteHelper.GetIniValue("Milkwave", "CoverBorder", "1");
+      if (decimal.TryParse(coverBorder, NumberStyles.Integer, CultureInfo.InvariantCulture, out decimal coverBorderValue)) {
+        updatingSettingsParams = true;
+        numSettingCoverborder.Value = Math.Clamp(coverBorderValue, numSettingCoverborder.Minimum, numSettingCoverborder.Maximum);
+        updatingSettingsParams = false;
+      }
+      if (int.TryParse(RemoteHelper.GetIniValue("Milkwave", "CoverBorderColorR", "0"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int initialCoverBorderR)) {
+        coverBorderColorR = Math.Clamp(initialCoverBorderR, 0, 255);
+      }
+      if (int.TryParse(RemoteHelper.GetIniValue("Milkwave", "CoverBorderColorG", "0"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int initialCoverBorderG)) {
+        coverBorderColorG = Math.Clamp(initialCoverBorderG, 0, 255);
+      }
+      if (int.TryParse(RemoteHelper.GetIniValue("Milkwave", "CoverBorderColorB", "0"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int initialCoverBorderB)) {
+        coverBorderColorB = Math.Clamp(initialCoverBorderB, 0, 255);
+      }
+      ApplyCoverBorderColor();
+
       // "Time"/"Song" both unchecked means the preset is locked; the visualizer's
       // SETTINGS reply corrects these as soon as it arrives.
       visualizerPresetLocked = RemoteHelper.GetIniValue("Settings", "bPresetLockOnAtStartup", "0") == "1";
@@ -2227,6 +2249,17 @@ namespace MilkwaveRemote {
                   if (decimal.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out decimal coverOpacity)) {
                     numCoverOpacity.Value = Math.Clamp(coverOpacity, numCoverOpacity.Minimum, numCoverOpacity.Maximum);
                   }
+                } else if (key.Equals("COVERBORDER", StringComparison.OrdinalIgnoreCase)) {
+                  SetLyricsNumeric(numSettingCoverborder, value);
+                } else if (key.Equals("COVERBORDERCOLORR", StringComparison.OrdinalIgnoreCase)) {
+                  coverBorderColorR = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int coverBorderR) ? Math.Clamp(coverBorderR, 0, 255) : 0;
+                  ApplyCoverBorderColor();
+                } else if (key.Equals("COVERBORDERCOLORG", StringComparison.OrdinalIgnoreCase)) {
+                  coverBorderColorG = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int coverBorderG) ? Math.Clamp(coverBorderG, 0, 255) : 0;
+                  ApplyCoverBorderColor();
+                } else if (key.Equals("COVERBORDERCOLORB", StringComparison.OrdinalIgnoreCase)) {
+                  coverBorderColorB = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int coverBorderB) ? Math.Clamp(coverBorderB, 0, 255) : 0;
+                  ApplyCoverBorderColor();
                 } else if (key.Equals("SONGINFOPOLLING", StringComparison.OrdinalIgnoreCase)) {
                   cboDisplaySong.SelectedIndex = value.Equals("1", StringComparison.OrdinalIgnoreCase) ? 1 : 2;
                 } else if (key.Equals("SONGDISPLAYMODE", StringComparison.OrdinalIgnoreCase)) {
@@ -2769,6 +2802,12 @@ namespace MilkwaveRemote {
               int coverOpacity = Math.Clamp((int)numCoverOpacity.Value, 1, 100);
               message = "COVER_OPACITY=" + coverOpacity.ToString(CultureInfo.InvariantCulture);
               statusMessage = $"Cover opacity: {coverOpacity}%";
+            } else if (type == MessageType.CoverBorder) {
+              int coverBorder = (int)numSettingCoverborder.Value;
+              message = "COVER_BORDER=" + coverBorder.ToString(CultureInfo.InvariantCulture);
+              statusMessage = coverBorder > 0 ? $"Cover border: {coverBorder}px" : "Cover border: off";
+            } else if (type == MessageType.CoverBorderColor) {
+              message = "COVER_BORDER_COLOR=" + pnlSettingCoverborder.BackColor.R + "," + pnlSettingCoverborder.BackColor.G + "," + pnlSettingCoverborder.BackColor.B;
             } else if (type == MessageType.TransitionMode) {
               int transitionType = cboTransitionMode.SelectedIndex <= 0 ? -1 : cboTransitionMode.SelectedIndex - 1;
               message = "MIXTYPE=" + transitionType.ToString(CultureInfo.InvariantCulture);
@@ -6279,6 +6318,11 @@ namespace MilkwaveRemote {
       SendToMilkwaveVisualizer("", MessageType.TextBorder);
     }
 
+    private void numSettingCoverborder_ValueChanged(object sender, EventArgs e) {
+      if (updatingSettingsParams) return;
+      SendToMilkwaveVisualizer("", MessageType.CoverBorder);
+    }
+
     private void lblFactorTime_Click(object sender, EventArgs e) {
       numFactorTime.Value = 1;
     }
@@ -7727,6 +7771,23 @@ namespace MilkwaveRemote {
         textBorderColorB = dlg.Color.B;
         ApplyTextBorderColor();
         SendToMilkwaveVisualizer("", MessageType.TextBorderColor);
+      }
+    }
+
+    private void ApplyCoverBorderColor() {
+      pnlSettingCoverborder.BackColor = Color.FromArgb(coverBorderColorR, coverBorderColorG, coverBorderColorB);
+    }
+
+    private void pnlSettingCoverborder_Click(object sender, EventArgs e) {
+      using ColorDialog dlg = new ColorDialog();
+      dlg.FullOpen = true;
+      dlg.Color = pnlSettingCoverborder.BackColor;
+      if (dlg.ShowDialog(this) == DialogResult.OK) {
+        coverBorderColorR = dlg.Color.R;
+        coverBorderColorG = dlg.Color.G;
+        coverBorderColorB = dlg.Color.B;
+        ApplyCoverBorderColor();
+        SendToMilkwaveVisualizer("", MessageType.CoverBorderColor);
       }
     }
 

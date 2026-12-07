@@ -29,7 +29,7 @@ struct Module {
 };
 const char* shader = R"(
 Texture2D frameTex:register(t0);
-cbuffer Levels:register(b0) { float whiteScale; float peakScale; float highlightStrength; float compression; };
+cbuffer Levels:register(b0) { float whiteScale; float peakScale; float highlightStrength; float compression; float opacity; float3 opacityPad; };
 struct V { float4 p:SV_POSITION; };
 V vs(uint id:SV_VertexID) { V o; o.p=float4(id==2?3:-1,id==1?3:-1,0,1); return o; }
 float decodeLegacyColor(float x) {
@@ -42,18 +42,31 @@ float decodeLegacyColor(float x) {
     // legacy over-range values into huge highlights. No preset code is changed.
     return 1+(x-1)*(2.4/1.055);
 }
+float encodeLegacyColor(float x) {
+    if (!isfinite(x)) return 0;
+    x=max(x,0);
+    return x>1?1+(x-1)*(1.055/2.4):(x<=.0031308?x*12.92:1.055*pow(x,1/2.4)-.055);
+}
+// Window opacity is a perceptual fade: the SDR window blends its pixels in encoded
+// space (as DWM does), so scale the encoded HDR colors by the alpha instead of the
+// linear light. Otherwise dimmed HDR highlights stay visibly brighter than SDR ones.
+float4 applyWindowOpacity(float3 light) {
+    if (opacity>=.999f) return float4(light,1);
+    float3 encoded=float3(encodeLegacyColor(light.r),encodeLegacyColor(light.g),encodeLegacyColor(light.b))*opacity;
+    return float4(decodeLegacyColor(encoded.r),decodeLegacyColor(encoded.g),decodeLegacyColor(encoded.b),1);
+}
 float4 ps(V i):SV_TARGET {
     float3 encoded=frameTex.Load(int3(int2(i.p.xy),0)).rgb;
     float3 sceneLinear=float3(decodeLegacyColor(encoded.r),decodeLegacyColor(encoded.g),decodeLegacyColor(encoded.b));
     float level=max(sceneLinear.r,max(sceneLinear.g,sceneLinear.b));
     // Text/UI and all SDR-range colors match Windows reference white. This
     // branch also preserves very dark colors without a division epsilon floor.
-    if (level<=1) return float4(sceneLinear*whiteScale,1);
+    if (level<=1) return applyWindowOpacity(sceneLinear*whiteScale);
     float room=max(peakScale-whiteScale,0);
     float extra=(level-1)*whiteScale*highlightStrength;
     float mapped=whiteScale;
     if (room>0) mapped+=room*(extra/(room*compression+extra));
-    return float4(sceneLinear*(mapped/level),1);
+    return applyWindowOpacity(sceneLinear*(mapped/level));
 }
 
 )";
@@ -346,10 +359,17 @@ struct HdrPresenter::Impl {
         ComPtr<ID3DBlob> v,pixel,error;
         if(FAILED(compile(shader,strlen(shader),nullptr,nullptr,nullptr,"vs","vs_5_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&v,&error))||FAILED(compile(shader,strlen(shader),nullptr,nullptr,nullptr,"ps","ps_5_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&pixel,&error)))return false;
         if(FAILED(device->CreateVertexShader(v->GetBufferPointer(),v->GetBufferSize(),nullptr,&vs))||FAILED(device->CreatePixelShader(pixel->GetBufferPointer(),pixel->GetBufferSize(),nullptr,&ps)))return false;
-        D3D11_BUFFER_DESC cb={};cb.ByteWidth=16;cb.Usage=D3D11_USAGE_DEFAULT;cb.BindFlags=D3D11_BIND_CONSTANT_BUFFER;
+        D3D11_BUFFER_DESC cb={};cb.ByteWidth=32;cb.Usage=D3D11_USAGE_DEFAULT;cb.BindFlags=D3D11_BIND_CONSTANT_BUFFER;
         if(FAILED(device->CreateBuffer(&cb,nullptr,&levels)))return false;
         child=CreateWindowExW(0,L"STATIC",L"Milkwave HDR",WS_CHILD|WS_DISABLED,0,0,width,height,window,nullptr,GetModuleHandleW(nullptr),nullptr);
         if(!child)return false;
+        // Keep the HDR frame on the DWM composition path. A flip-model child swap chain can be
+        // promoted to a hardware overlay plane that ignores the window's layered alpha, which
+        // made the opacity affect captures/screenshots but not the live image. A layered child
+        // is composed by DWM instead, so the window alpha applies to what is on screen.
+        const LONG_PTR childEx = GetWindowLongPtrW(child, GWL_EXSTYLE);
+        SetWindowLongPtrW(child, GWL_EXSTYLE, childEx | WS_EX_LAYERED);
+        SetLayeredWindowAttributes(child, 0, 255, LWA_ALPHA);
         DXGI_SWAP_CHAIN_DESC1 swap={};swap.Width=width;swap.Height=height;swap.Format=DXGI_FORMAT_R16G16B16A16_FLOAT;swap.SampleDesc.Count=1;swap.BufferUsage=DXGI_USAGE_RENDER_TARGET_OUTPUT;swap.BufferCount=2;swap.SwapEffect=DXGI_SWAP_EFFECT_FLIP_DISCARD;swap.AlphaMode=DXGI_ALPHA_MODE_IGNORE;
         ComPtr<IDXGISwapChain1> initial;
         if(FAILED(factory->CreateSwapChainForHwnd(device.Get(),child,&swap,nullptr,nullptr,&initial))||FAILED(initial.As(&chain)))return false;
@@ -515,7 +535,7 @@ void HdrPresenter::EndFullResOverlay(IDirect3DDevice9* source) {
     if(SUCCEEDED(p->scene9->GetSurfaceLevel(0,&scene)))source->SetRenderTarget(0,scene.Get());
 }
 
-bool HdrPresenter::Present(IDirect3DDevice9* source,std::wstring& reason){
+bool HdrPresenter::Present(IDirect3DDevice9* source,float opacity,std::wstring& reason){
     const HRESULT transfer = p && source == p->sourceDevice.Get() && p->frameReady
         ? Wait9(p->ready9.Get()) : E_UNEXPECTED;
     if (transfer == S_FALSE) {
@@ -542,7 +562,7 @@ bool HdrPresenter::Present(IDirect3DDevice9* source,std::wstring& reason){
     const float white=settings.paperWhite>0?settings.paperWhite:p->whiteNits;
     const float reportedPeak=p->displayInfo.MaxLuminance;
     const float peak=(std::max)(white,settings.peak>0?settings.peak:(std::isfinite(reportedPeak)?reportedPeak:white));
-    const float values[]={white/80.0f,peak/80.0f,settings.highlights,settings.compression};
+    const float values[]={white/80.0f,peak/80.0f,settings.highlights,settings.compression,(std::clamp)(opacity,0.0f,1.0f),0.0f,0.0f,0.0f};
     p->context->UpdateSubresource(p->levels.Get(),0,nullptr,values,0,0);
     auto* rt=p->target.Get();p->context->OMSetRenderTargets(1,&rt,nullptr);
     D3D11_VIEWPORT view={0,0,static_cast<float>(p->width),static_cast<float>(p->height),0,1};p->context->RSSetViewports(1,&view);

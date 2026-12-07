@@ -152,7 +152,7 @@ If you select "Auto", Milkwave tries to make the "perceived" Visualizer quality 
 
 "Invert" inverts the colors of the preset output while leaving the text overlays (song titles, messages, lyrics) unaffected — useful for light-on-dark environments. This is a global setting stored as _InvertPresetOutput_ in the _Milkwave_ section of _settings.ini_, independent of the per-preset "Invert" filter on the Wave tab.
 
-"Textborder" sets the outline thickness used for messages and notifications in the Visualizer (default 2, 0 turns the outline off). The outline color is configured directly in _settings.ini_ with the _TextBorderColorR/G/B_ keys in the _Milkwave_ section (black by default); the thickness itself is stored as _TextBorder_.
+"Textborder" sets the outline thickness used for messages and notifications in the Visualizer (default 2, 0 turns the outline off). The outline color is configured directly in _settings.ini_ with the _TextBorderColorR/G/B_ keys in the _Milkwave_ section (black by default); the thickness itself is stored as _TextBorder_. The "Cover" controls next to it draw a border around the album cover: the number box sets the width in pixels (0 turns it off, 1 px by default, up to 16) and the color panel chooses the color. The border fades with the cover's own opacity and is stored in _settings.ini_ as _CoverBorder_ and _CoverBorderColorR/G/B_.
 
 Keep in mind that many settings can be automated using script commands in the _script-default.txt_ file or your own script files. See the comments in _script-default.txt_ for details. They can also be MIDI-controlled (see below).
 

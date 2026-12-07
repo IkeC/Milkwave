@@ -1974,7 +1974,11 @@ void CPluginShell::DrawAndDisplay(int redraw) {
 
   if (hdrFrameStarted) {
     std::wstring reason;
-    if (!g_plugin.m_hdr.Present(pDevice, reason)) {
+    // In Desktop Mode the window is a layered child of Explorer's WorkerW. Windows applies
+    // that alpha to the window itself but not to the HDR child's flip-model swap chain, so
+    // the window opacity has to fade the HDR image instead (otherwise 1% still looks opaque).
+    const float hdrOpacity = g_plugin.m_bDesktopMode ? WindowOpacityToAlpha(g_plugin.fOpacity) : 1.0f;
+    if (!g_plugin.m_hdr.Present(pDevice, hdrOpacity, reason)) {
       g_plugin.SetHdrActive(false, false);
       wchar_t reasonMessage[256] = {};
       wcsncpy_s(reasonMessage, _countof(reasonMessage), reason.c_str(), _TRUNCATE);

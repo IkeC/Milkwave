@@ -4353,6 +4353,60 @@ bool CPlugin::SetMilkdropRenderTarget(LPDIRECTDRAWSURFACE7 lpSurf, int w, int h,
 }
 */
 
+// Solid frame around the cover sprite. quad holds the sprite's final vertices (the cover is
+// drawn without rotation); targetWidth/Height translate the requested pixel width into the
+// sprite's -1..1 space. alpha is the sprite's own alpha, so the frame follows cover_opacity
+// and the cover's fade instead of staying fully opaque.
+static void DrawCoverBorder(LPDIRECT3DDEVICE9 lpDevice, const SPRITEVERTEX* quad, int widthPx,
+                            float alpha, int colorR, int colorG, int colorB,
+                            int targetWidth, int targetHeight) {
+  if (widthPx <= 0 || alpha <= 0.0f || targetWidth <= 0 || targetHeight <= 0)
+    return;
+
+  float minX = quad[0].x, maxX = quad[0].x, minY = quad[0].y, maxY = quad[0].y;
+  for (int i = 1; i < 4; i++) {
+    minX = min(minX, quad[i].x);
+    maxX = max(maxX, quad[i].x);
+    minY = min(minY, quad[i].y);
+    maxY = max(maxY, quad[i].y);
+  }
+
+  const float bx = 2.0f * widthPx / (float)targetWidth;
+  const float by = 2.0f * widthPx / (float)targetHeight;
+  const int alphaByte = (int)(alpha * 255.0f + 0.5f);
+  const DWORD diffuseColor = D3DCOLOR_RGBA(colorR, colorG, colorB, alphaByte);
+
+  // Four edges, drawn outside the cover; the left/right strips stop at the top/bottom ones
+  // so a semi-transparent frame does not blend twice in the corners.
+  const float rects[4][4] = {
+      {minX - bx, minY - by, maxX + bx, minY},  // top
+      {minX - bx, maxY, maxX + bx, maxY + by},  // bottom
+      {minX - bx, minY, minX, maxY},            // left
+      {maxX, minY, maxX + bx, maxY},            // right
+  };
+
+  lpDevice->SetTexture(0, NULL);
+  lpDevice->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+  lpDevice->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
+  lpDevice->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+  lpDevice->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
+  lpDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+  lpDevice->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+  lpDevice->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+
+  for (int i = 0; i < 4; i++) {
+    SPRITEVERTEX v[4];
+    ZeroMemory(v, sizeof(v));
+    v[0].x = rects[i][0]; v[0].y = rects[i][1];
+    v[1].x = rects[i][2]; v[1].y = rects[i][1];
+    v[2].x = rects[i][0]; v[2].y = rects[i][3];
+    v[3].x = rects[i][2]; v[3].y = rects[i][3];
+    for (int k = 0; k < 4; k++)
+      v[k].Diffuse = diffuseColor;
+    lpDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, (LPVOID)v, sizeof(SPRITEVERTEX));
+  }
+}
+
 void CPlugin::DrawUserSprites(eSpritePass nPass)  // from system memory, to back buffer.
 {
   LPDIRECT3DDEVICE9 lpDevice = GetDevice();
@@ -4612,6 +4666,26 @@ lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTFP_LINEAR );
         }
       }
 
+      // The preset's shader passes leave their own sampler state behind (point filtering
+      // and wrap addressing for the preset texture). Point filtering makes the cover crawl
+      // while it moves, and wrap addressing makes bilinear filtering mix the outer texel
+      // row/column with the opposite edge, which reads as a flickering rim. Give the cover
+      // a fixed state instead and restore the preset's afterwards.
+      DWORD savedMagFilter = 0, savedMinFilter = 0, savedMipFilter = 0, savedAddressU = 0,
+            savedAddressV = 0;
+      if (bCoverSprite) {
+        lpDevice->GetSamplerState(0, D3DSAMP_MAGFILTER, &savedMagFilter);
+        lpDevice->GetSamplerState(0, D3DSAMP_MINFILTER, &savedMinFilter);
+        lpDevice->GetSamplerState(0, D3DSAMP_MIPFILTER, &savedMipFilter);
+        lpDevice->GetSamplerState(0, D3DSAMP_ADDRESSU, &savedAddressU);
+        lpDevice->GetSamplerState(0, D3DSAMP_ADDRESSV, &savedAddressV);
+        lpDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+        lpDevice->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+        lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
+        lpDevice->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+        lpDevice->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+      }
+
       // blendmodes                                      src alpha:        dest alpha:
       // 0   blend      r,g,b=modulate     a=opacity     SRCALPHA          INVSRCALPHA
       // 1   decal      r,g,b=modulate     a=modulate    D3DBLEND_ONE      D3DBLEND_ZERO
@@ -4729,6 +4803,29 @@ lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTFP_LINEAR );
           }
           lpDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, (LPVOID)v3, sizeof(SPRITEVERTEX));
         }
+      }
+
+      if (bCoverSprite && m_CoverBorder > 0 && !bBurnIn && pBackBuffer) {
+        D3DSURFACE_DESC targetDesc = {};
+        if (SUCCEEDED(pBackBuffer->GetDesc(&targetDesc))) {
+          DrawCoverBorder(lpDevice, v3, m_CoverBorder, a, m_CoverBorderColorR, m_CoverBorderColorG,
+                          m_CoverBorderColorB, (int)targetDesc.Width, (int)targetDesc.Height);
+          // Restore the states the sprite loop expects for the next sprite.
+          lpDevice->SetTexture(0, m_texmgr.m_tex[iSlot].pSurface);
+          lpDevice->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
+          lpDevice->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
+          lpDevice->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TEXTURE);
+          lpDevice->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+          lpDevice->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
+        }
+      }
+
+      if (bCoverSprite) {
+        lpDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, savedMagFilter);
+        lpDevice->SetSamplerState(0, D3DSAMP_MINFILTER, savedMinFilter);
+        lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, savedMipFilter);
+        lpDevice->SetSamplerState(0, D3DSAMP_ADDRESSU, savedAddressU);
+        lpDevice->SetSamplerState(0, D3DSAMP_ADDRESSV, savedAddressV);
       }
 
       SafeRelease(pBackBuffer);

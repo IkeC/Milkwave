@@ -23,7 +23,11 @@ public:
     bool EndFrame(IDirect3DDevice9* source);
     // True when presented or skipped because the GPU is still writing the frame.
     // False requests SDR fallback and supplies an error message.
-    bool Present(IDirect3DDevice9* source, std::wstring& reason);
+    // opacity applies a perceptual fade (encoded space) to the presented image; the Desktop
+    // Mode window is a layered child, and Windows does not apply that window alpha to this
+    // flip-model swap chain. Encoded-space fading keeps HDR as dim as the SDR window at the
+    // same opacity instead of letting HDR highlights stay visibly brighter.
+    bool Present(IDirect3DDevice9* source, float opacity, std::wstring& reason);
     bool Active() const;
     void ResizeChildToParent();
     bool BeginLegacyComposite(IDirect3DDevice9* source);

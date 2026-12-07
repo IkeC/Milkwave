@@ -46,10 +46,26 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "hdr.h"
 #include <vector>
 #include <array>
+#include <cmath>
 #include "../ns-eel2-shim/ns-eel.h"
 #include "milkwave.h"
 
 // #include <core/sdk/IPlaybackService.h>
+
+// 8-bit layered-window alpha for a 0..1 window opacity. The percentage is perceptual
+// (alpha = round(255 * opacity^1.25)), so 1% maps to alpha byte 1, 2% to 2, 100% to 255.
+inline BYTE WindowOpacityToAlphaByte(float opacity) {
+  if (!(opacity > 0.0f))
+    return 0;
+  if (opacity >= 1.0f)
+    return 255;
+  return static_cast<BYTE>(std::lround(std::pow(opacity, 1.25f) * 255.0f));
+}
+
+// The same value as a 0..1 factor, for fading rendered content (HDR presenter).
+inline float WindowOpacityToAlpha(float opacity) {
+  return WindowOpacityToAlphaByte(opacity) / 255.0f;
+}
 
 extern "C" int (*warand)(void);
 
@@ -478,6 +494,11 @@ class CPlugin : public CPluginShell {
   int m_CoverStyle = 1;
   // Cover opacity in percent (1..100), exposed to sprite code as "cover_opacity".
   int m_CoverOpacity = 100;
+  // Border drawn around the album cover: width in pixels (0 = off, 1 px by default) and color.
+  int m_CoverBorder = 1;
+  int m_CoverBorderColorR = 0;
+  int m_CoverBorderColorG = 0;
+  int m_CoverBorderColorB = 0;
   // Show the preset info for PresetInfoOnChangeSeconds seconds on every preset
   // change while it is not shown permanently (F4). Toggle with Ctrl+F4.
   bool m_bPresetInfoOnChange = true;
@@ -1054,6 +1075,8 @@ class CPlugin : public CPluginShell {
   int GetCoverDisplayMode() const { return !m_DisplayCover ? 2 : m_DisplayCoverAlways ? 0 : 1; }
   void SetCoverStyle(int style);
   void SetCoverOpacity(int opacity);
+  void SetCoverBorder(int width);
+  void SetCoverBorderColor(int r, int g, int b);
   void SetPresetDisplayMode(int mode);
   void SendPresetChangedInfoToMilkwaveRemote();
   void SendPresetWaveInfoToMilkwaveRemote();

@@ -111,7 +111,7 @@ void CPlugin::ApplyWindowOpacity(HWND hwnd, float opacity) {
     return;
   }
 
-  BYTE alpha = static_cast<BYTE>(opacity * 255);
+  BYTE alpha = WindowOpacityToAlphaByte(opacity);
   SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
 }
 
