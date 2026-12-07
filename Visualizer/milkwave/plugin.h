@@ -493,9 +493,9 @@ class CPlugin : public CPluginShell {
   // Exposed to sprite code as "cover_style" so [img00] in sprites.ini can choose the behaviour.
   int m_CoverStyle = 1;
   // Cover opacity in percent (1..100), exposed to sprite code as "cover_opacity".
-  int m_CoverOpacity = 100;
-  // Border drawn around the album cover: width in pixels (0 = off, 1 px by default) and color.
-  int m_CoverBorder = 1;
+  int m_CoverOpacity = 90;
+  // Border drawn around the album cover: width in pixels (0 = off, 2 px by default) and color.
+  int m_CoverBorder = 2;
   int m_CoverBorderColorR = 0;
   int m_CoverBorderColorG = 0;
   int m_CoverBorderColorB = 0;

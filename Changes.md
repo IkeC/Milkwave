@@ -19,7 +19,7 @@
   - Fixed blurry messages, song titles and lyrics with HDR output enabled at a render quality below 100%
   - Ctrl+Alt+C cycles the cover style (Corner small/medium/large, Fullscreen, Fullscreen (Move), DVD Video medium/large), like C does
   - The album cover display mode (Always / Song Change / Off) is one settings.ini key, `CoverDisplayMode`; the obsolete `DisplayCover` / `DisplayCoverWhenPressingB` switches are migrated automatically and the default is "Song Change"
-  - Album cover border: width in pixels (0-16, 1 px by default) and color, drawn around every cover style and fading with the cover opacity (settings.ini: `CoverBorder`, `CoverBorderColorR/G/B`)
+  - Album cover border: width in pixels (0-16, 2 px by default) and color, drawn around every cover style and fading with the cover opacity (settings.ini: `CoverBorder`, `CoverBorderColorR/G/B`)
   - The album cover no longer inherits the preset's texture sampler state: it is always drawn filtered and with clamped addressing, so the outer texel row/column stops mixing with the opposite edge (a flickering rim while the cover moves) and point-filtered presets no longer make it crawl
   - B shows the song info again, like Ctrl+Space, and re-shows the cover unless the cover display is off; Ctrl+B still cycles the song info display mode
   - The DVD Video cover styles move 30% faster
@@ -36,8 +36,8 @@
   - HDR Active and Config controls; calibration applies immediately and saves to the Visualizer's `settings.ini`
   - Preset row: "Song" moved before the lock toggle, which is now "Time"; "Time" and "Song" are mutually exclusive (both unchecked = preset locked) and the interval number box sits right next to "Time" without the "After" label
   - Cover style selector moved from the Settings tab to the bottom-right of the Preset tab, next to the "Cover" display dropdown
-  - Cover opacity number box next to the style selector dims the cover in the Visualizer (1–100%, settings.ini:CoverOpacity)
-  - Cover border width and color controls on the Settings tab next to the text border controls (0–16px, 1px by default, settings.ini:CoverBorder/CoverBorderColorR/G/B)
+  - Cover opacity number box next to the style selector dims the cover in the Visualizer (1–100%, 90% by default, settings.ini:CoverOpacity)
+  - Cover border width and color controls on the Settings tab next to the text border controls (0–16px, 2px by default, settings.ini:CoverBorder/CoverBorderColorR/G/B)
   - The quick tag buttons sit in their own borderless panel, so the right-aligned controls of the Preset tab ("Change", "Song", "Time", interval) are no longer drawn between them in a narrow window
 
 * TODO

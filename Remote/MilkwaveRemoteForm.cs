@@ -1305,14 +1305,14 @@ namespace MilkwaveRemote {
       }
       numPresetChange.Value = Math.Clamp(timeBetweenPresets, numPresetChange.Minimum, numPresetChange.Maximum);
 
-      string coverOpacity = RemoteHelper.GetIniValue("Milkwave", "CoverOpacity", "100");
+      string coverOpacity = RemoteHelper.GetIniValue("Milkwave", "CoverOpacity", "90");
       if (decimal.TryParse(coverOpacity, NumberStyles.Integer, CultureInfo.InvariantCulture, out decimal coverOpacityValue)) {
         updatingSettingsParams = true;
         numCoverOpacity.Value = Math.Clamp(coverOpacityValue, numCoverOpacity.Minimum, numCoverOpacity.Maximum);
         updatingSettingsParams = false;
       }
 
-      string coverBorder = RemoteHelper.GetIniValue("Milkwave", "CoverBorder", "1");
+      string coverBorder = RemoteHelper.GetIniValue("Milkwave", "CoverBorder", "2");
       if (decimal.TryParse(coverBorder, NumberStyles.Integer, CultureInfo.InvariantCulture, out decimal coverBorderValue)) {
         updatingSettingsParams = true;
         numSettingCoverborder.Value = Math.Clamp(coverBorderValue, numSettingCoverborder.Minimum, numSettingCoverborder.Maximum);

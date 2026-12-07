@@ -3768,7 +3768,7 @@ namespace MilkwaveRemote
       numCoverOpacity.TabIndex = 228;
       numCoverOpacity.TextAlign = HorizontalAlignment.Center;
       toolTip1.SetToolTip(numCoverOpacity, "Cover opacity in percent (100 = fully opaque)");
-      numCoverOpacity.Value = new decimal(new int[] { 100, 0, 0, 0 });
+      numCoverOpacity.Value = new decimal(new int[] { 90, 0, 0, 0 });
       numCoverOpacity.ValueChanged += numCoverOpacity_ValueChanged;
       // 
       // pnlSettingCoverborder
@@ -3792,7 +3792,7 @@ namespace MilkwaveRemote
       numSettingCoverborder.TabIndex = 227;
       numSettingCoverborder.TextAlign = HorizontalAlignment.Center;
       toolTip1.SetToolTip(numSettingCoverborder, "Border width around the album cover, in pixels (0 = off, settings.ini: CoverBorder)");
-      numSettingCoverborder.Value = new decimal(new int[] { 1, 0, 0, 0 });
+      numSettingCoverborder.Value = new decimal(new int[] { 2, 0, 0, 0 });
       numSettingCoverborder.ValueChanged += numSettingCoverborder_ValueChanged;
       // 
       // label10

@@ -109,7 +109,7 @@ MDropDX12 understands a larger signal table (extra display signals plus `NEXT_PR
 | `MIXTYPE=<value>` | Blend transition type used by the next preset change; `-1` = Random, `0-20` = fixed type |
 | `COVER_STYLE=<0-6>` | Cover style IDs: `0` = Corner (small), `1` = Corner (medium), `2` = Corner (large), `3` = Fullscreen (Move), `4` = Fullscreen fit with a 5% border (taskbar-safe in Desktop Mode), `5` = DVD Video (medium), `6` = DVD Video (large); both DVD Video sizes bounce at half speed; Visualizer key C cycles styles in the UI order |
 | `COVER_OPACITY=<1-100>` | Cover sprite opacity in percent (`100` = fully opaque); applies to every cover style |
-| `COVER_BORDER=<0-16>` | Border width around the cover sprite, in pixels (`0` = off, default `1`); fades with the cover opacity |
+| `COVER_BORDER=<0-16>` | Border width around the cover sprite, in pixels (`0` = off, default `2`); fades with the cover opacity |
 | `COVER_BORDER_COLOR=r,g,b` | Cover border color, `0-255` per channel (settings.ini: `CoverBorderColorR/G/B`) |
 | `SONG_DISPLAY_MODE=<0\|1\|2>` | Song info mode: `0` = Always, `1` = Song Change, `2` = Off |
 | `COVER_DISPLAY_MODE=<0\|1\|2>` | Cover display mode: `0` = Always, `1` = Song Change, `2` = Off |
