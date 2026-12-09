@@ -1810,6 +1810,16 @@ void CPluginShell::RenderFullResTextOverlays() {
 }
 
 void CPluginShell::DrawAndDisplay(int redraw) {
+  // settings.ini is read before the log file is available, so report the HDR auto-detect result
+  // here, once. This makes "HDR did not turn on" reports diagnosable.
+  if (g_plugin.m_bHdrDetect && !g_plugin.m_bHdrDetectLogged) {
+    g_plugin.m_bHdrDetectLogged = true;
+    if (g_plugin.milkwave)
+      g_plugin.milkwave->LogInfo(g_plugin.m_bHdrEnabled
+                                     ? L"HDR auto-detect: display reports HDR, HDR output enabled"
+                                     : L"HDR auto-detect: display reports SDR, HDR output off");
+  }
+
   int cx = m_vjd3d9_device ? m_nTextWndWidth : m_lpDX->m_client_width;
   int cy = m_vjd3d9_device ? m_nTextWndHeight : m_lpDX->m_client_height;
 
@@ -1852,22 +1862,19 @@ void CPluginShell::DrawAndDisplay(int redraw) {
 
   IDirect3DDevice9* pDevice = m_lpDX->m_lpDevice;
   bool hdrFrameStarted = false;
-  if (g_plugin.m_bHdrEnabled) {
+  if (g_plugin.m_bHdrEnabled && g_plugin.CanAttemptHdr()) {
     const bool presenterWasActive = g_plugin.m_hdr.Active();
     std::wstring reason;
     if (g_plugin.m_hdr.Prepare(pDevice, GetPluginWindow(), reason) &&
         g_plugin.m_hdr.BeginFrame(pDevice)) {
       hdrFrameStarted = true;
+      g_plugin.OnHdrStarted();
       if (!presenterWasActive)
         g_plugin.SendSettingsInfoToMilkwaveRemote();
     } else {
       if (reason.empty())
         reason = L"HDR frame initialization failed; SDR output restored.";
-      g_plugin.m_hdr.Reset();
-      g_plugin.SetHdrActive(false, false);
-      wchar_t reasonMessage[256] = {};
-      wcsncpy_s(reasonMessage, _countof(reasonMessage), reason.c_str(), _TRUNCATE);
-      g_plugin.AddNotification(reasonMessage);
+      g_plugin.HandleHdrFailure(reason);
     }
   }
 
@@ -1925,10 +1932,7 @@ void CPluginShell::DrawAndDisplay(int redraw) {
 
   if (hdrFrameStarted) {
     if (!sceneStarted || !g_plugin.m_hdr.EndFrame(pDevice)) {
-      g_plugin.m_hdr.Reset();
-      g_plugin.SetHdrActive(false, false);
-      wchar_t reason[] = L"HDR frame composition failed; SDR output restored.";
-      g_plugin.AddNotification(reason);
+      g_plugin.HandleHdrFailure(L"HDR frame composition failed; SDR output restored.");
       hdrFrameStarted = false;
     }
   }
@@ -1979,14 +1983,15 @@ void CPluginShell::DrawAndDisplay(int redraw) {
     // the window opacity has to fade the HDR image instead (otherwise 1% still looks opaque).
     const float hdrOpacity = g_plugin.m_bDesktopMode ? WindowOpacityToAlpha(g_plugin.fOpacity) : 1.0f;
     if (!g_plugin.m_hdr.Present(pDevice, hdrOpacity, reason)) {
-      g_plugin.SetHdrActive(false, false);
-      wchar_t reasonMessage[256] = {};
-      wcsncpy_s(reasonMessage, _countof(reasonMessage), reason.c_str(), _TRUNCATE);
-      g_plugin.AddNotification(reasonMessage);
+      g_plugin.HandleHdrFailure(reason.empty() ? L"HDR presentation failed; SDR output restored." : reason);
+    } else if (g_plugin.milkwave) {
+      // Logged once per presenter: proves whether the HDR surface holds an image or is black.
+      const std::wstring check = g_plugin.m_hdr.TakeContentCheck();
+      if (!check.empty())
+        g_plugin.milkwave->LogInfo(check);
     }
   }
 }
-
 void CPluginShell::EnforceMaxFPS() {
   int max_fps = m_max_fps_w;
 

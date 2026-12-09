@@ -361,6 +361,11 @@ class CPlugin : public CPluginShell {
   bool OpenSender(unsigned int width, unsigned int height);
   void OpenMilkwaveRemote();
   void SetHdrActive(bool active, bool notify = true);
+  // HDR start throttling: a failed start is retried a few times (the D3D9 device is often
+  // reset right after the window opens) before the Visualizer falls back to SDR.
+  bool CanAttemptHdr();
+  void OnHdrStarted();
+  void HandleHdrFailure(const std::wstring& reason);
   void SaveHdrSettings();
   void SetAudioDeviceDisplayName(const wchar_t* displayName, bool isRenderDevice);
   void SetAMDFlag();
@@ -375,6 +380,13 @@ class CPlugin : public CPluginShell {
 
   bool bSpoutChanged;  // set to write config on exit
   bool m_bHdrEnabled = false;
+  // settings.ini said "bHdrEnabled=detect": HDR output follows the display's own HDR mode
+  // instead of a fixed choice, so the value is re-detected on every launch and saved back
+  // as "detect" until the user toggles HDR explicitly.
+  bool m_bHdrDetect = false;
+  bool m_bHdrDetectLogged = false;  // the detection result is logged on the first frame
+  int m_nHdrRetryCount = 0;
+  double m_fHdrNextAttemptTime = 0.0;
   HdrPresenter m_hdr;
 
   bool bEnablePresetStartup;

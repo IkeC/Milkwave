@@ -401,7 +401,15 @@ void CPlugin::MyReadConfig() {
   bSpoutOut = GetPrivateProfileBoolW(L"Settings", L"bSpoutOut", bSpoutOut, pIni);
   bQualityAuto = GetPrivateProfileBoolW(L"Settings", L"bQualityAuto", bQualityAuto, pIni);
   bSpoutFixedSize = GetPrivateProfileBoolW(L"Settings", L"bSpoutFixedSize", bSpoutFixedSize, pIni);
-  m_bHdrEnabled = GetPrivateProfileBoolW(L"Settings", L"bHdrEnabled", false, pIni);
+  // "bHdrEnabled=detect" (the shipped default) enables HDR output only when Windows reports
+  // the display the window opens on as HDR; an explicit 0/1 always wins. The detected value
+  // is filled in below, once the saved window position is known.
+  {
+    wchar_t hdrSetting[32] = {};
+    GetPrivateProfileStringW(L"Settings", L"bHdrEnabled", L"0", hdrSetting, _countof(hdrSetting), pIni);
+    m_bHdrDetect = _wcsicmp(hdrSetting, L"detect") == 0;
+    m_bHdrEnabled = !m_bHdrDetect && _wtoi(hdrSetting) != 0;
+  }
   auto readHdrSetting = [pIni](const wchar_t* name, float fallback, float minimum, float maximum) {
     const float value = GetPrivateProfileFloatW(L"Settings", const_cast<wchar_t*>(name), fallback, pIni);
     return std::isfinite(value) ? (std::clamp)(value, minimum, maximum) : fallback;
@@ -681,6 +689,16 @@ void CPlugin::MyReadConfig() {
   m_WindowFixedWidth = GetPrivateProfileIntW(L"Milkwave", L"WindowFixedWidth", m_WindowFixedWidth, pIni);
   m_WindowFixedHeight = GetPrivateProfileIntW(L"Milkwave", L"WindowFixedHeight", m_WindowFixedHeight, pIni);
 
+  // Auto-detect now that the window position is known, so a multi-monitor setup only turns HDR
+  // on when the Visualizer opens on a display that is actually in HDR mode. A missing geometry
+  // (0-sized rect) resolves to the primary monitor.
+  if (m_bHdrDetect) {
+    const int width = m_WindowWidth > 0 ? m_WindowWidth : 1;
+    const int height = m_WindowHeight > 0 ? m_WindowHeight : 1;
+    RECT windowRect = {m_WindowX, m_WindowY, m_WindowX + width, m_WindowY + height};
+    m_bHdrEnabled = IsHdrDisplayAvailable(MonitorFromRect(&windowRect, MONITOR_DEFAULTTONEAREST));
+  }
+
   ReadCustomMessages();
 
   // bounds-checking:
@@ -705,7 +723,12 @@ void CPlugin::MyReadConfig() {
 
 void CPlugin::SaveHdrSettings() {
   wchar_t* pIni = GetConfigIniFile();
-  WritePrivateProfileIntW(m_bHdrEnabled, L"bHdrEnabled", pIni, L"Settings");
+  // Keep "detect" in settings.ini so the next launch follows the display again; only an
+  // explicit user choice is written as 0/1.
+  if (m_bHdrDetect)
+    WritePrivateProfileStringW(L"Settings", L"bHdrEnabled", L"detect", pIni);
+  else
+    WritePrivateProfileIntW(m_bHdrEnabled, L"bHdrEnabled", pIni, L"Settings");
   WritePrivateProfileFloatW(m_hdr.settings.paperWhite, L"fHdrPaperWhiteNits", pIni, L"Settings");
   WritePrivateProfileFloatW(m_hdr.settings.peak, L"fHdrPeakNits", pIni, L"Settings");
   WritePrivateProfileFloatW(m_hdr.settings.highlights, L"fHdrHighlightStrength", pIni, L"Settings");

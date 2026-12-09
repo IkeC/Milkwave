@@ -1456,6 +1456,14 @@ void CPlugin::CleanUpMyDX9Stuff(int final_cleanup) {
   //  then if we were blending 2 presets, jump fully to the new preset.
   // Otherwise the old preset wouldn't get all reloaded, and it app would crash
   //  when trying to use its stuff.
+  // The HDR presenter owns D3D9 default-pool resources (shared textures, queries, shaders) and a
+  // D3D11 view of the shared texture. A device Reset destroys all of them while the D3D9 device
+  // pointer and the buffer size stay the same, so Prepare() would keep using dead objects and the
+  // HDR surface stayed black until something else rebuilt it. Recreate it after every reset.
+  m_hdr.Reset();
+  m_nHdrRetryCount = 0;
+  m_fHdrNextAttemptTime = 0.0;
+
   StopPendingPresetCompile(m_nPresetCompileStatus == 1);
   if (m_nLoadingPreset != 0) {
     // finish up the pre-load & start the official blend

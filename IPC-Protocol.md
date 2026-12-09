@@ -196,7 +196,7 @@ MDropDX12 understands a larger signal table (extra display signals plus `NEXT_PR
 | `SPOUT_FIXEDSIZE=<0\|1>` | Set the fixed Spout resolution on or off |
 | `SPOUT_RESOLUTION=<width>x<height>` | Set the fixed Spout resolution |
 | `SPOUT_SENDER=<name>` | Rename the Spout sender (named pipe only) |
-| `HDR_ACTIVE=<0\|1>` | Request HDR output on or off; requires a windowed DX9 renderer, Windows HDR, and a compatible HDR display. The Visualizer shortcut Ctrl+Alt+H toggles the same setting |
+| `HDR_ACTIVE=<0\|1>` | Request HDR output on or off; requires a windowed DX9 renderer, Windows HDR, and a compatible HDR display. The Visualizer shortcut Ctrl+Alt+H toggles the same setting. settings.ini may also say `bHdrEnabled=detect` to follow the display's HDR mode instead of a fixed choice |
 | `HDR_SETTINGS\|PAPERWHITE=<0-1000>\|PEAK=<0-10000>\|HIGHLIGHTS=<0-4>\|COMPRESSION=<0.25-4>\|TITLEBRIGHTNESS=<0.1-4>\|LYRICSBRIGHTNESS=<0.1-4>` | Apply and save HDR calibration values to the Visualizer's `[Settings]` section in `settings.ini`. Send all six values; peak must be at least reference white when both are nonzero. The Remote's HDR Config window sends this command |
 | `VIDEOINPUT=<0\|1>\|<device>` | Enable or disable webcam mixing; the device part is currently ignored, use `SIGNAL\|SETVIDEODEVICE=` |
 | `SPOUTINPUT=<0\|1>\|<sender>` | Select the Spout sender and enable or disable Spout input mixing |

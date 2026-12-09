@@ -1437,10 +1437,17 @@ void CPlugin::SendSettingsInfoToMilkwaveRemote() {
 }
 
 void CPlugin::SetHdrActive(bool active, bool notify) {
-  if (m_bHdrEnabled == active)
+  // notify marks an explicit choice (Ctrl+Alt+H, the Remote, a pipe command), which replaces
+  // auto-detect. The silent fallbacks keep "detect" so the next launch retries with whatever
+  // the display reports then.
+  if (m_bHdrEnabled == active && (!notify || !m_bHdrDetect))
     return;
 
   m_bHdrEnabled = active;
+  if (notify)
+    m_bHdrDetect = false;
+  m_nHdrRetryCount = 0;
+  m_fHdrNextAttemptTime = 0.0;
   m_hdr.Reset();
   SaveHdrSettings();
   if (notify) {
@@ -1450,6 +1457,52 @@ void CPlugin::SetHdrActive(bool active, bool notify) {
     AddNotification(status);
   }
   SendSettingsInfoToMilkwaveRemote();
+}
+
+bool CPlugin::CanAttemptHdr() {
+  // A frame can be drawn before the window has a client area (right after startup, and again
+  // while the window is being destroyed). The HDR presenter sizes its swap chain from the client
+  // rect, so wait for one instead of treating that as a failure.
+  HWND window = GetPluginWindow();
+  if (!window)
+    return false;
+  RECT client = {};
+  if (!GetClientRect(window, &client) || client.right <= 0 || client.bottom <= 0)
+    return false;
+  // The presenter is built from the client rect and the D3D9 back buffer. The back buffer is
+  // window-sized while the client area is smaller, so the presenter renders the preset into its
+  // own scene texture and copies it into the shared one; Present() handles that copy.
+  return m_nHdrRetryCount == 0 || GetTime() >= m_fHdrNextAttemptTime;
+}
+
+void CPlugin::OnHdrStarted() {
+  m_nHdrRetryCount = 0;
+  m_fHdrNextAttemptTime = 0.0;
+}
+
+void CPlugin::HandleHdrFailure(const std::wstring& reason) {
+  m_hdr.Reset();
+  // Starting HDR can fail once while the D3D9 device is still settling: the window is usually
+  // repositioned or resized right after creation, which resets the device while the presenter
+  // is being created. Retry for a few seconds instead of dropping to SDR for the whole session.
+  const int maxAttempts = 2;
+  const double retryDelaySeconds = 1.0;
+  if (m_nHdrRetryCount + 1 < maxAttempts) {
+    m_nHdrRetryCount++;
+    m_fHdrNextAttemptTime = GetTime() + retryDelaySeconds;
+    return;
+  }
+
+  m_nHdrRetryCount = 0;
+  m_fHdrNextAttemptTime = 0.0;
+  SetHdrActive(false, false);
+  wchar_t reasonMessage[256] = {};
+  wcsncpy_s(reasonMessage, _countof(reasonMessage), reason.c_str(), _TRUNCATE);
+  AddNotification(reasonMessage);
+  if (milkwave) {
+    const std::wstring detail = m_hdr.LastFailure();
+    milkwave->LogInfo(detail.empty() ? reason : reason + L" [" + detail + L"]");
+  }
 }
 
 void CPlugin::SetRenderQuality(float newQuality, bool notify) {

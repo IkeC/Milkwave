@@ -80,7 +80,7 @@ Your audio input and output devices are displayed after the "Device" label. If y
 
 ### HDR output
 
-The HDR controls are in the "In/Out" tab. Before enabling HDR, turn on HDR for the Visualizer's display in Windows Settings. HDR output also requires a compatible HDR display and a windowed DX9 renderer. Use "Active" in the Remote, or press Ctrl+Alt+H in the Visualizer, to toggle HDR output. If HDR cannot be started, the Visualizer reports the reason and continues in SDR.
+The HDR controls are in the "In/Out" tab. Before enabling HDR, turn on HDR for the Visualizer's display in Windows Settings. HDR output also requires a compatible HDR display and a windowed DX9 renderer. Use "Active" in the Remote, or press Ctrl+Alt+H in the Visualizer, to toggle HDR output. If HDR cannot be started, the Visualizer reports the reason and continues in SDR. The shipped _settings.ini_ sets `bHdrEnabled=detect`, which enables HDR automatically when Windows reports HDR on the display the window opens on; an explicit `0` or `1` overrides that, and toggling HDR yourself replaces `detect` with your choice.
 
 Select "Config" to open the HDR calibration window. "Apply" sends the values to the running Visualizer immediately and saves them in the `[Settings]` section of its _settings.ini_; the window stays open so you can adjust and apply again. "Reset defaults" restores all fields, and double-clicking an individual value label restores just that field. Close the window with "Close" when finished.
 
