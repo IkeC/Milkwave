@@ -5,7 +5,8 @@
   - Fixed the album cover being pixelated when the render quality is below 100%
   - Added medium and large DVD Video cover modes that bounce off screen edges at a reduced speed; Fullscreen fit avoids the Desktop Mode taskbar and comes before Fullscreen (Move) in the C-key cycle
   - Fullscreen (Move) cover now starts completely filling the screen and drifts randomly in x and y while slowly zooming in and out, so no part of the preset shows through; in Always mode a new cover replaces the old one in place without restarting the motion
-  - Taskbar thumbnail opacity buttons halve/double the window opacity instead of stepping by 5%
+  - Taskbar thumbnail opacity buttons change the window opacity by 30% of its current value per click ("Reduce Opacity" / "Increase Opacity") instead of stepping by 5%
+  - Black Mode (Ctrl+F12) presents the finished frame once, like a normal preset frame: it used to present the clear-only frame mid-frame as well, so every second refresh showed a blank image, which made the album cover motion look less smooth than with a preset
   - Desktop Mode (Ctrl+F9) can cover a specific monitor; Shift+F9 cycles all monitors, the primary monitor and each connected monitor
   - Watermark Mode (Ctrl+Shift+F9) leaves Desktop Mode first, so switching from Desktop Mode to Watermark Mode works instead of leaving a broken window
   - Releases ship the precompiled shader cache of the slowest presets, so they start without the compile delay on first use

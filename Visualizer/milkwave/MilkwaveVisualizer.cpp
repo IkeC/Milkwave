@@ -172,7 +172,6 @@ static bool opacityReapplyPending = false;
 static constexpr float kSongInfoPermanentSeconds = 1.0e9f;
 static HWND taskbarThumbnailWindow = nullptr;
 static bool taskbarPresetLockButtonLocked = false;
-static int taskbarOpacityButtonPercent = -1;
 static HICON thumbPrevPresetIcon = nullptr;
 static HICON thumbNextPresetIcon = nullptr;
 static HICON thumbLockedIcon = nullptr;
@@ -974,22 +973,13 @@ static void EnsureTaskbarThumbnailIcons() {
   }
 }
 
-// The same percentage the "Opacity: NN%" notification reports.
-static int CurrentOpacityPercent() {
-  return (int)ceil(100 * g_plugin.fOpacity);
-}
-
 static void FillTaskbarOpacityButton(THUMBBUTTON& button, UINT id, HICON icon, bool increase) {
-  wchar_t tooltip[64];
-  swprintf_s(tooltip, increase ? L"Opacity: %d%% (click to double)" : L"Opacity: %d%% (click to halve)",
-             CurrentOpacityPercent());
-
   ZeroMemory(&button, sizeof(button));
   button.iId = id;
   button.dwMask = (THUMBBUTTONMASK)(THB_ICON | THB_TOOLTIP);
   button.dwFlags = THBF_ENABLED;
   button.hIcon = icon;
-  wcscpy_s(button.szTip, tooltip);
+  wcscpy_s(button.szTip, increase ? L"Increase Opacity" : L"Reduce Opacity");
 }
 
 static void FillTaskbarPresetLockButton(THUMBBUTTON& button) {
@@ -1092,32 +1082,12 @@ static void AddTaskbarThumbnailButtons(HWND hwnd) {
   } else {
     taskbarThumbnailWindow = hwnd;
     taskbarPresetLockButtonLocked = g_plugin.m_bPresetLockedByUser;
-    taskbarOpacityButtonPercent = CurrentOpacityPercent();
     milkwave.LogInfo(L"Taskbar: thumbnail toolbar buttons added");
   }
 }
 
-// The opacity can also be changed with Shift+mouse wheel or by the Remote, so
-// the opacity buttons follow the value instead of only their own clicks.
-static void UpdateTaskbarOpacityButtons() {
-  if (taskbarList == nullptr || taskbarThumbnailWindow == nullptr || !IsWindow(taskbarThumbnailWindow)) {
-    return;
-  }
-  if (CurrentOpacityPercent() == taskbarOpacityButtonPercent) {
-    return;
-  }
-
-  EnsureTaskbarThumbnailIcons();
-  THUMBBUTTON buttons[2];
-  FillTaskbarOpacityButton(buttons[0], kThumbButtonOpacityDown, thumbOpacityDownIcon, false);
-  FillTaskbarOpacityButton(buttons[1], kThumbButtonOpacityUp, thumbOpacityUpIcon, true);
-  if (SUCCEEDED(taskbarList->ThumbBarUpdateButtons(taskbarThumbnailWindow, (UINT)_countof(buttons), buttons))) {
-    taskbarOpacityButtonPercent = CurrentOpacityPercent();
-  }
-}
-
 // Used by the Remote's "Opacity +/-" functions; the taskbar opacity buttons
-// half/double the value instead.
+// scale the value instead.
 void ChangeWindowOpacityByStep(bool increase) {
   if (renderWindow == nullptr || !IsWindow(renderWindow)) {
     return;
@@ -1138,17 +1108,17 @@ void ChangeWindowOpacityByStep(bool increase) {
   g_plugin.SetOpacity(renderWindow);  // notifies the Remote and shows the percentage
 }
 
-// The taskbar opacity buttons work like the Remote's Half/Double quality
-// buttons: they scale the value instead of stepping by a fixed amount.
-static void ScaleWindowOpacity(bool doubleOpacity) {
+// The taskbar opacity buttons scale the value by 30% of the current opacity.
+static void ScaleWindowOpacity(bool increase) {
   static constexpr float kMinOpacity = 0.01f;  // same floor as the Shift+mouse wheel shortcut
+  static constexpr float kFactor = 0.3f;       // 30% of the current value per click
 
   if (renderWindow == nullptr || !IsWindow(renderWindow)) {
     return;
   }
 
   const float previous = g_plugin.fOpacity;
-  float updated = doubleOpacity ? previous * 2.0f : previous * 0.5f;
+  float updated = increase ? previous * (1.0f + kFactor) : previous * (1.0f - kFactor);
   if (updated < kMinOpacity) {
     updated = kMinOpacity;
   } else if (updated > 1.0f) {
@@ -1199,11 +1169,9 @@ static bool HandleTaskbarThumbnailButton(UINT buttonId) {
       return true;
     case kThumbButtonOpacityDown:
       ScaleWindowOpacity(false);
-      UpdateTaskbarOpacityButtons();
       return true;
     case kThumbButtonOpacityUp:
       ScaleWindowOpacity(true);
-      UpdateTaskbarOpacityButtons();
       return true;
     default:
       return false;
@@ -2528,7 +2496,6 @@ void RenderFrame() {
   }
 
   UpdateTaskbarPresetLockButton();
-  UpdateTaskbarOpacityButtons();
 }
 
 unsigned __stdcall CreateWindowAndRun(void* data) {

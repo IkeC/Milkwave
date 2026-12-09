@@ -835,10 +835,11 @@ void CPlugin::RenderFrame(int bRedraw) {
   // Check if black mode is enabled
   if (m_blackmode) {
     if (lpDevice) {
-      // Clear the screen to black
+      // Clear the screen to black. The sprites (album cover), texts and the presentation
+      // happen further down exactly like in a preset frame; presenting or snapshotting the
+      // overlay here would publish this clear-only frame as well, which made the cover
+      // appear to stutter (one blank refresh between composed ones).
       lpDevice->Clear(0, NULL, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
-      CopyBackBufferToFullResOverlay();
-      lpDevice->Present(NULL, NULL, NULL, NULL);  // Present the black screen
     }
   } else {
     int i;
