@@ -1,6 +1,7 @@
 ## v4.3 (unreleased)
 * Visualizer
   - Fixed "preset not found" error when changing presets very fast
+  - Dropping a preset onto the window no longer freezes the Visualizer: the drop used to rescan the dropped file's preset folder on the UI thread (every preset in the folder is opened and its header parsed, seconds for folders with thousands of files), and a DirectX device reset could wait for a background shader compile without a limit. The folder is now only rescanned when it really changes, that scan runs in the background, and waiting for the shader compile is bounded; scans that take longer than half a second are written to the Visualizer log
   - Fixed messages and song titles not showing when the render quality is below 100%
   - Fixed the album cover being pixelated when the render quality is below 100%
   - Added medium and large DVD Video cover modes that bounce off screen edges at a reduced speed; Fullscreen fit avoids the Desktop Mode taskbar and comes before Fullscreen (Move) in the C-key cycle
@@ -10,7 +11,7 @@
   - Desktop Mode (Ctrl+F9) can cover a specific monitor; Shift+F9 cycles all monitors, the primary monitor and each connected monitor
   - Watermark Mode (Ctrl+Shift+F9) leaves Desktop Mode first, so switching from Desktop Mode to Watermark Mode works instead of leaving a broken window
   - Releases ship the precompiled shader cache of the slowest presets, so they start without the compile delay on first use
-  - Animation time can be slowed down or sped up (Ctrl+T / Ctrl+Shift+T, 0–4x) and reset to normal speed (Ctrl+Alt+T), without jumps in the running animation; `SET_TIME` sets the animation clock directly and the N-key monitor shows the speed factor
+  - Animation time can be slowed down or sped up (Ctrl+T / Ctrl+Shift+T, 0–4x in steps of 0.05) and reset to normal speed (Ctrl+Alt+T), without jumps in the running animation; `SET_TIME` sets the animation clock directly and the N-key monitor shows the speed factor. Notifications, messages, song titles, preset info, lyrics, the album cover and the cross-fade between presets keep their real-time timing, so slowing the animation no longer stretches how long they stay on screen, how fast the cover moves or how long a preset transition takes. The factor is saved as `[Settings] fTimeFactor` and applied on the next start, and every change is sent to the Remote so its Time box stays in sync
   - Viusalizer HDR output (Ctrl+Alt+H)
   - HDR output follows the display by default: `bHdrEnabled=detect` in settings.ini enables HDR only when Windows reports the Visualizer's display as HDR, and an explicit `0`/`1` (written when you toggle HDR) overrides it
   - Fixed the HDR image staying black: when the preset resolution differs from the display, the scene is rendered into a separate texture that was only copied to the presented image by the text-overlay pass, so starting HDR without that pass left the surface permanently empty. The presenter now fills it itself  - A failed HDR start is retried once instead of falling back to SDR for the rest of the session (the D3D9 device is often reset right after the window opens), an HDR presentation that stalls for a few seconds falls back to SDR, and the HDR surface only covers the window after it has really presented a few frames; the step that failed is written to the Visualizer log
@@ -37,6 +38,8 @@
   - The taskbar icon no longer falls back to the generic application icon when Windows creates the taskbar button after the window (start with Windows, explorer.exe restart, changed display scaling)
   - Desktop Mode list shows "All Monitors" and every connected monitor, refreshed when a monitor is added or removed (falling back to the primary monitor)
   - "Reset Time", "Slow Down Time", "Speed Up Time" and "Normal Time Speed" commands (Ctrl+T / Ctrl+Shift+T / Ctrl+Alt+T); Ctrl+T no longer saves tags
+  - The Time factor is saved to the Visualizer's _settings.ini_ (`[Settings] fTimeFactor`) and reused on the next start; the Time box steps in 0.05 like the Visualizer shortcuts, changes made in the Visualizer update this box, the Remote's own value comes back on connect, and a change made here shows the new factor as a notification in the Visualizer
+  - The Time, FPS and Frame tooltips on the Settings tab now explain exactly what each factor scales, and that none of them speeds up feedback-loop animation (blur, decay, motion blur)
   - Tab scroll arrows follow the dark theme instead of staying light
   - HDR Active and Config controls; calibration applies immediately and saves to the Visualizer's `settings.ini`
   - Preset row: "Song" moved before the lock toggle, which is now "Time"; "Time" and "Song" are mutually exclusive (both unchecked = preset locked) and the interval number box sits right next to "Time" without the "After" label

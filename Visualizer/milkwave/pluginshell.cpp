@@ -308,6 +308,9 @@ int CPluginShell::GetFrame() {
 float CPluginShell::GetTime() {
   return (float)(m_time * m_timeFactor + m_timeOffset);
 };
+float CPluginShell::GetRealTime() {
+  return (float)m_wallTime;
+};
 bool CPluginShell::SetTimeFactor(float factor) {
   if (!std::isfinite(factor))
     return false;
@@ -1206,6 +1209,7 @@ int CPluginShell::PluginPreInitialize(HWND hWinampWnd, HINSTANCE hWinampInstance
   // m_screenmode: set at end (derived setting)
   m_frame = 0;
   m_time = 0;
+  m_wallTime = 0.0;
   m_timeOffset = 0.0;
   m_fps = 60;
   m_hInstance = hWinampInstance;
@@ -2093,6 +2097,7 @@ void CPluginShell::DoTime() {
   if (m_frame == 0) {
     m_fps = 60;
     m_time = 0;
+    m_wallTime = 0.0;
     m_timeOffset = 0.0;
     m_time_hist_pos = 0;
   }
@@ -2124,6 +2129,9 @@ void CPluginShell::DoTime() {
   int slots_to_look_back = (m_high_perf_timer_freq.QuadPart == 0) ? TIME_HIST_SLOTS : TIME_HIST_SLOTS / 2;
 
   m_time += 1.0f / m_fps;
+  // Monotonic clock for display overlays and transitions: it follows real elapsed time, so it
+  // ignores the time factor, SetAnimationTime() and the 250000 s wrap of the animation clock.
+  m_wallTime += 1.0f / m_fps;
   bool animationTimeReset = false;
   if (m_time >= 250000) {
     m_time = 0;  // Reset the time variable after 250000 seconds.

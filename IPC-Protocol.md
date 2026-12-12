@@ -171,8 +171,8 @@ MDropDX12 understands a larger signal table (extra display signals plus `NEXT_PR
 | `HUE_AUTO=<0\|1>`, `HUE_AUTO_SECONDS=<seconds>` | Automatic hue cycling and its period |
 | `HUE_SHIFT_UP`, `HUE_SHIFT_DOWN` | Nudge the hue by 0.02 (Ctrl+H / Shift+Ctrl+H) |
 | `SET_TIME=<seconds>` | Set the unscaled animation clock to a finite value from 0 to less than 250000 seconds; it continues advancing, and `VAR_TIME` still scales it. `SET_TIME=0` resets it |
-| `VAR_TIME=<float>`, `VAR_FRAME=<float>`, `VAR_FPS=<float>` | Time, frame and FPS factors handed to the preset. Changing `VAR_TIME` preserves the current effective time and changes its subsequent rate |
-| `TIME_SLOW_DOWN`, `TIME_SPEED_UP` | Decrease or increase `VAR_TIME` by 0.1, clamped to 0–4 (Ctrl+T / Ctrl+Shift+T) |
+| `VAR_TIME=<float>`, `VAR_FRAME=<float>`, `VAR_FPS=<float>` | Time, frame and FPS factors handed to the preset. Changing `VAR_TIME` preserves the current effective time and changes its subsequent rate, and the Visualizer shows the new factor as a notification. Display overlays (notifications, messages, song titles, preset info, lyrics, the album cover) and preset transitions keep running in real time. The time factor is saved to `settings.ini` (`[Settings] fTimeFactor`) and reported back as `TIME=` |
+| `TIME_SLOW_DOWN`, `TIME_SPEED_UP` | Decrease or increase `VAR_TIME` by 0.05, clamped to 0–4 (Ctrl+T / Ctrl+Shift+T). The Visualizer shows the new factor as a notification |
 | `TIME_SPEED_RESET` | Set `VAR_TIME` to 1 (Ctrl+Alt+T) |
 | `VAR_INTENSITY=<float>`, `VAR_SHIFT=<float>`, `VAR_VERSION=<float>` | The Milkwave preset variables |
 | `CYCLE_VERSION` | Cycle `vis_version` 1 → 2 → 3 (Ctrl+V) |
@@ -262,13 +262,14 @@ The Visualizer pushes state to every connected named pipe client:
 | `OPACITY=<0-100>` | Window opacity, in percent |
 | `DEVICE=<name>` | The audio device the Visualizer fell back to after a device change or a failed capture start |
 | `VERSION=<1-3>` | The active `vis_version` after cycling it in the Visualizer with Ctrl+V |
+| `TIME=<factor>` | The time factor after it changed in the Visualizer (Ctrl+T / Ctrl+Shift+T / Ctrl+Alt+T or another client), so the Remote's Time box follows |
 | `STATUS=<text>` | Status text, including shader compile errors |
 | `LYRICSSTATUS=`, `LYRICSLINE=`, `LYRICSFILE=` | Lyrics status, current line and file |
 | `SIGNAL\|NEXT_PRESET`, `SIGNAL\|PREV_PRESET` | The Visualizer asks the Remote to move the preset selection (preset link) |
 | `SIGNAL\|COVER_CHANGED` | Cover art was refreshed |
 | `SIGNAL\|SPRITE_MODE`, `SIGNAL\|MESSAGE_MODE` | The numeric input mode changed |
 
-`SETTINGS|` keys: `HDR_ACTIVE` (HDR was requested), `HDR_RUNNING` (the HDR presenter is currently active), `HDR_PAPERWHITE`, `HDR_PEAK`, `HDR_HIGHLIGHTS`, `HDR_COMPRESSION`, `HDR_TITLE_BRIGHTNESS`, `HDR_LYRICS_BRIGHTNESS`, `ACTIVE`, `FIXEDSIZE`, `FIXEDWIDTH`, `FIXEDHEIGHT`, `QUALITY`, `AUTO`, `HUE`, `LOCKED`, `RANDOM`, `MIXTYPE`, `CHANGEWITHSONG`, `DISPLAYCOVER`, `COVERSTYLE`, `COVEROPACITY`, `COVERBORDER`, `COVERBORDERCOLORR/G/B`, `SONGINFOPOLLING`, `PRESETINFOONCHANGE`, `PRESETINFO`, `INVERTPRESET`, `INPUTTOP`, `LUMAACTIVE`, `LUMATHR`, `LUMASOFT`, `EQATTACK`, `EQDECAY`, `EQBOOST`, `LYRICSACTIVE`, `LYRICSAUTO`, `LYRICSSTATUS`, `LYRICSLINE`, `LYRICSFILE`, `LYRICSFONT`, `LYRICSFONTSIZE`, `LYRICSFONTBOLD`, `LYRICSFONTITALIC`, `LYRICSFONTAA`, `LYRICSCOLORR/G/B`, `LYRICSPOSX/Y`, `LYRICSSTARTX/Y`, `LYRICSZOOM`, `LYRICSFADE`, `LYRICSOFFSET`, `LYRICSWIDTH`, `LYRICSBURN`, `LYRICSBURNTYPE`, `LYRICSSHADOW`, `LYRICSOUTLINE`, `LYRICSOUTLINEAMOUNT`, `LYRICSOUTLINECOLORR/G/B`, `LYRICSAUTOSCALE`, `SHOWTABPRESET` … `SHOWTABSHADER`, `TEXTBORDER`, `TEXTBORDERCOLORR/G/B`.
+`SETTINGS|` keys: `HDR_ACTIVE` (HDR was requested), `HDR_RUNNING` (the HDR presenter is currently active), `HDR_PAPERWHITE`, `HDR_PEAK`, `HDR_HIGHLIGHTS`, `HDR_COMPRESSION`, `HDR_TITLE_BRIGHTNESS`, `HDR_LYRICS_BRIGHTNESS`, `ACTIVE`, `FIXEDSIZE`, `FIXEDWIDTH`, `FIXEDHEIGHT`, `QUALITY`, `AUTO`, `HUE`, `LOCKED`, `RANDOM`, `MIXTYPE`, `CHANGEWITHSONG`, `TIMEFACTOR`, `DISPLAYCOVER`, `COVERSTYLE`, `COVEROPACITY`, `COVERBORDER`, `COVERBORDERCOLORR/G/B`, `SONGINFOPOLLING`, `PRESETINFOONCHANGE`, `PRESETINFO`, `INVERTPRESET`, `INPUTTOP`, `LUMAACTIVE`, `LUMATHR`, `LUMASOFT`, `EQATTACK`, `EQDECAY`, `EQBOOST`, `LYRICSACTIVE`, `LYRICSAUTO`, `LYRICSSTATUS`, `LYRICSLINE`, `LYRICSFILE`, `LYRICSFONT`, `LYRICSFONTSIZE`, `LYRICSFONTBOLD`, `LYRICSFONTITALIC`, `LYRICSFONTAA`, `LYRICSCOLORR/G/B`, `LYRICSPOSX/Y`, `LYRICSSTARTX/Y`, `LYRICSZOOM`, `LYRICSFADE`, `LYRICSOFFSET`, `LYRICSWIDTH`, `LYRICSBURN`, `LYRICSBURNTYPE`, `LYRICSSHADOW`, `LYRICSOUTLINE`, `LYRICSOUTLINEAMOUNT`, `LYRICSOUTLINECOLORR/G/B`, `LYRICSAUTOSCALE`, `SHOWTABPRESET` … `SHOWTABSHADER`, `TEXTBORDER`, `TEXTBORDERCOLORR/G/B`.
 
 HDR calibration is saved in the Visualizer's `[Settings]` section as `bHdrEnabled`, `fHdrPaperWhiteNits`, `fHdrPeakNits`, `fHdrHighlightStrength`, `fHdrCompression`, `fHdrTextBrightness` and `fHdrLyricsBrightness`. The Remote's HDR Config window requires the current state snapshot (available over the named pipe); TCP clients do not receive state notifications. A paper-white or peak value of `0` follows the Windows/display value. Ctrl+Alt+H toggles HDR in the Visualizer. If HDR is unsupported or initialization fails, the Visualizer reports that HDR stopped and keeps SDR output.
 

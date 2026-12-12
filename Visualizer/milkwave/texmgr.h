@@ -81,7 +81,7 @@ DDPIXELFORMAT          ddpf;
   // input variables for expression eval
   double *var_time, *var_frame, *var_fps, *var_progress;
   double *var_bass, *var_bass_att, *var_mid, *var_mid_att, *var_treb, *var_treb_att;
-  double* var_motion_time;  // animation time that remains continuous across clock resets
+  double* var_motion_time;  // real-time clock that stays continuous across animation clock resets
   double* var_title_dur;  // duration of the song title animation, so sprites can fade in sync with it
   double* var_aspect;     // screen height/width ratio of the render target (width/height), for square sprites
   double* var_cover_style;  // 0-2 = corner sizes, 3 = fullscreen move, 4 = fullscreen fit, 5-6 = DVD Video

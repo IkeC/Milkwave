@@ -898,7 +898,7 @@ class CPlugin : public CPluginShell {
   // Cover sprites the preset pass deferred to the full-resolution overlay.
   int m_nDeferredCoverSprites[NUM_TEX] = {};
   int m_nDeferredCoverSpriteCount = 0;
-  // Keep sprite motion continuous when the animation clock is reset.
+  // Real-time sprite motion clock: ignores the time factor and animation clock resets.
   double m_spriteMotionTime = 0.0;
   float m_spriteMotionLastAnimationTime = 0.0f;
   bool m_bSpriteMotionTimeInitialized = false;
@@ -1047,6 +1047,8 @@ class CPlugin : public CPluginShell {
   void CompilePresetShadersToFile(wchar_t* m_szCurrentPresetFile, bool bSkipIfCached = false);
   void StartPendingPresetCompile();
   void StopPendingPresetCompile(bool wait);
+  // Non-blocking: asks a running background compile to stop (used by the device reset path).
+  void CancelPendingPresetCompile();
   bool CancelPendingPresetLoad();  // ESC while a preset compiles: keep the current preset
   static unsigned __stdcall PendingPresetCompileThreadProc(void* param);
   void CompilePendingPresetShaders();
@@ -1097,6 +1099,8 @@ class CPlugin : public CPluginShell {
   void CycleTransitionType(bool reverse = false);
   void AdjustTimeFactor(float delta);
   void ResetTimeFactor();
+  void ShowTimeFactorNotification();
+  void NotifyTimeFactorChanged();
   void SetWaveParamsFromMessage(std::wstring& message);
   void ApplyVisVersion(float version, bool notifyRemote);
   void CycleVisVersion();
@@ -1190,7 +1194,7 @@ class CPlugin : public CPluginShell {
   virtual LRESULT MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lParam);
   void KillAllSprites();
   void KillAllSupertexts();
-  bool ChangePresetDir(wchar_t* newDir, wchar_t* oldDir, bool bBackground = true);
+  bool ChangePresetDir(wchar_t* newDir, wchar_t* oldDir, bool bBackground = true, bool bTryReselectCurrentPreset = false);
   int ToggleSpout();
   int SetSpoutFixedSize(bool toggleSwitch, bool showNotifications);
   virtual void OnAltK();

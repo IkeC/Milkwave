@@ -1,4 +1,4 @@
-﻿using MilkwaveRemote.Data;
+using MilkwaveRemote.Data;
 using MilkwaveRemote.Helper;
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
@@ -2146,6 +2146,20 @@ namespace MilkwaveRemote {
               numOpacity.ValueChanged += numOpacity_ValueChanged;
             }
           }
+        } else if (message.StartsWith("TIME=")) {
+          // The Visualizer sends this whenever the time factor changes there (Ctrl+T,
+          // Ctrl+Shift+T, Ctrl+Alt+T or another client), so the Time box follows along.
+          string factor = message.Substring(message.IndexOf("=") + 1);
+          if (decimal.TryParse(factor, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal parsedFactor)) {
+            decimal clampedFactor = Math.Clamp(parsedFactor, numFactorTime.Minimum, numFactorTime.Maximum);
+            if (numFactorTime.Value != clampedFactor) {
+              // do not echo the change straight back as VAR_TIME
+              numFactorTime.ValueChanged -= numFactorTime_ValueChanged;
+              numFactorTime.Value = clampedFactor;
+              numFactorTime.ValueChanged += numFactorTime_ValueChanged;
+              numFactorTime.Increment = 0.05M;
+            }
+          }
         } else if (message.StartsWith("VERSION=")) {
           // The Visualizer sends this whenever the audio-reaction version is cycled there
           // (Ctrl+V in the Visualizer window or the CYCLE_VERSION command), so the Remote's
@@ -2227,6 +2241,17 @@ namespace MilkwaveRemote {
                   }
                 } else if (key.Equals("CHANGEWITHSONG", StringComparison.OrdinalIgnoreCase)) {
                   visualizerChangeWithSong = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                } else if (key.Equals("TIMEFACTOR", StringComparison.OrdinalIgnoreCase)) {
+                  if (decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal timeFactor)) {
+                    decimal clampedFactor = Math.Clamp(timeFactor, numFactorTime.Minimum, numFactorTime.Maximum);
+                    if (numFactorTime.Value != clampedFactor) {
+                      // state sync only; do not echo it back as VAR_TIME
+                      numFactorTime.ValueChanged -= numFactorTime_ValueChanged;
+                      numFactorTime.Value = clampedFactor;
+                      numFactorTime.ValueChanged += numFactorTime_ValueChanged;
+                      numFactorTime.Increment = 0.05M;
+                    }
+                  }
                 } else if (key.Equals("DISPLAYCOVER", StringComparison.OrdinalIgnoreCase)) {
                   cboDisplayCover.SelectedIndex = value.Equals("1", StringComparison.OrdinalIgnoreCase) ? 1 : 2;
                 } else if (key.Equals("COVERDISPLAYMODE", StringComparison.OrdinalIgnoreCase)) {
@@ -6235,7 +6260,9 @@ namespace MilkwaveRemote {
     }
 
     private void numFactorTime_ValueChanged(object sender, EventArgs e) {
-      SetExpIncrements(numFactorTime);
+      // The Time factor steps in 0.05 everywhere (Visualizer Ctrl+T, TIME_SPEED_UP/DOWN and this
+      // spinner), so keep the increment fixed instead of the exponential one used by other boxes.
+      numFactorTime.Increment = 0.05M;
       SendToMilkwaveVisualizer("", MessageType.TimeFactor);
     }
 

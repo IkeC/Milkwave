@@ -71,6 +71,7 @@ class CPluginShell {
   // ------------------------------------------------------------
   int GetFrame();                // returns current frame # (starts at zero)
   float GetTime();               // returns current animation time (in seconds) (starts at zero) (updated once per frame)
+  float GetRealTime();           // real elapsed time, unaffected by the time factor and animation clock resets
   float GetFps();                // returns current estimate of framerate (frames per second)
   bool SetTimeFactor(float factor);
   bool SetAnimationTime(float time);
@@ -218,6 +219,7 @@ class CPluginShell {
   // GENERAL PRIVATE STUFF
   int m_frame;                           // current frame #, starting at zero
   double m_time;                         // current animation time in seconds; starts at zero.
+  double m_wallTime = 0.0;               // monotonic real time in seconds (overlays, transitions)
   double m_timeOffset = 0.0;
   float m_fps;                           // current estimate of frames per second
   HINSTANCE m_hInstance;                 // handle to application instance

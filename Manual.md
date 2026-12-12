@@ -32,7 +32,7 @@ CPU and GPU usage are displayed at the bottom right if enabled. Click the "Milkw
 
 Send a preset from the drop-down list to display in the Visualizer using "Send". The list will show the presets from _presets/Milkwave_ by default. You can fill the list using the buttons "Tags", "File" and "Dir".
 
-**Transition** selects the blend pattern used for preset changes. **Random** lets the Visualizer choose a pattern; the fixed entries correspond to `Mixtype` 0-20 in _settings.ini_. Pressing T in the Visualizer cycles through the same list forward, Shift+T backward, shows a notification, and updates the Remote.
+**Transition** selects the blend pattern used for preset changes. **Random** lets the Visualizer choose a pattern; the fixed entries correspond to `Mixtype` 0-20 in _settings.ini_. Pressing T in the Visualizer cycles through the same list forward, Shift+T backward, shows a notification, and updates the Remote. A preset change always fades in real time, whatever the Time factor is, so slowing down or freezing the animation never stalls or stretches a transition.
 
 The currently playing Visualizer preset is displayed after the "Running" label. After "Tags" you can supply your own set of tags describing the current preset, separated by comma. If "Running" is checked, the tags are loaded (and saved to) the currently running preset, if it is unchecked the preset from the drop-down list in the first line is used. Click "Save" to save the tag information to tags-remote.json.
 
@@ -138,7 +138,13 @@ The wire protocol itself - framing, the `AUTH` handshake, every command and the 
 
 ## Tab "Settings"
 
-Change the internal "Time", "FPS" and "Frame" values that the Visualizer sends to the preset. This may speed up, slow down or otherwise change the behaviour of the preset, depending on how the preset is built and how (or if) it uses any of these variables. In the Visualizer, Ctrl+T slows down and Shift+Ctrl+T speeds up the Time factor in steps of 0.1 (from 0 to 4), and Ctrl+Alt+T returns it to normal speed; the current factor is shown as a notification and in the N-key per-frame monitor.
+The "Time", "FPS" and "Frame" boxes change the values the Visualizer sends to the preset, so the effect depends on how the preset is built:
+
+- **Time** scales the animation clock (1 = normal, 0 = frozen). Everything that reads `time` follows it: per-frame and per-pixel equations, shape and wave code, and the `time` and `progress` values of the warp and comp shaders. Notifications, messages, song titles, preset info, lyrics, the album cover and the cross-fade between presets keep their real-time timing and are not slowed down. In the Visualizer, Ctrl+T slows down and Shift+Ctrl+T speeds up the Time factor in steps of 0.05 (from 0 to 4), and Ctrl+Alt+T returns it to normal speed; the Remote's Time box steps by the same 0.05. The current factor is shown as a notification - also when it is changed here in the Remote - and in the N-key per-frame monitor. Changes made in either place update the other, and the factor is saved as `[Settings] fTimeFactor` in the Visualizer's _settings.ini_, so the next start continues with the same speed.
+- **Frame** is how many frames are added to the internal frame counter per rendered frame (whole numbers, 1 = normal). It only changes preset code that uses the `frame` variable, for example `frame%60` counters or frame-based colour cycling.
+- **FPS** is the frame rate that preset code assumes; the real frame rate is unchanged. Preset code divides per-second rates by `fps`, so values below 1 make those presets move faster and values above 1 slower.
+
+None of the three changes the speed of the feedback loop — the warp/comp shader chain that transforms the previous frame (decay, blur, motion blur, echo). That chain advances exactly one step per rendered frame, so presets whose look comes mainly from it, like _Beatdrop2077.006 Isosceles River_, hardly react to Time; only lowering the actual frame rate makes them appear slower. Presets that animate through `time`- or `frame`-driven equations (rotation, zoom, shape movement, camera drift) respond fully.
 
 The "Intensity", "Shift" and "Version" values can be read by presets that support the Milkwave specific vis_intensity, vis_shift and vis_version variables (see below). As above, you can change these values live while a preset is running.
 

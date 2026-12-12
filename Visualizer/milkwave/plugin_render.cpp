@@ -24,18 +24,42 @@ void CPlugin::OnAnimationTimeChanged() {
 }
 
 void CPlugin::AdjustTimeFactor(float delta) {
+  constexpr float kStep = 0.05f;
   const float current = clamp(m_timeFactor, 0.0f, 4.0f);
-  const float next = clamp(current + delta, 0.0f, 4.0f);
+  float next = clamp(current + delta, 0.0f, 4.0f);
+  // Snap to the step grid so repeated steps do not drift (0.05, 0.10, 0.15, ...).
+  next = clamp(roundf(next / kStep) * kStep, 0.0f, 4.0f);
   SetTimeFactor(next);
-
-  wchar_t message[64];
-  swprintf_s(message, L"Time speed: %.1fx", next);
-  AddNotification(message);
+  if (next != current)
+    NotifyTimeFactorChanged();
+  ShowTimeFactorNotification();
 }
 
 void CPlugin::ResetTimeFactor() {
+  const bool changed = m_timeFactor != 1.0f;
   SetTimeFactor(1.0f);
-  AddNotification(L"Time speed: 1.0x");
+  if (changed)
+    NotifyTimeFactorChanged();
+  ShowTimeFactorNotification();
+}
+
+// Two decimals so the 0.05 steps are visible ("Time speed: 0.15x").
+void CPlugin::ShowTimeFactorNotification() {
+  wchar_t message[64];
+  swprintf_s(message, L"Time speed: %.2fx", m_timeFactor);
+  AddNotification(message);
+}
+
+// The Time factor is a user setting: keep it for the next start and let the Remote's Time box
+// follow changes made in the Visualizer (Ctrl+T and friends).
+void CPlugin::NotifyTimeFactorChanged() {
+  WritePrivateProfileFloatW(m_timeFactor, L"fTimeFactor", GetConfigIniFile(), L"Settings");
+
+  wchar_t message[32];
+  swprintf_s(message, L"TIME=%.2f", m_timeFactor);
+  for (wchar_t* p = message; *p; p++)
+    if (*p == L',') *p = L'.';  // the Remote parses this with the invariant culture
+  SendMessageToMilkwaveRemote(message);
 }
 
 void CPlugin::MyRenderFn(int redraw) {
@@ -487,8 +511,8 @@ void CPlugin::AddError(wchar_t* szMsg, float fDuration, int category, bool bBold
   assert(category != ERR_ALL);
   ErrorMsg x;
   x.msg = szMsg;
-  x.birthTime = GetTime();
-  x.expireTime = GetTime() + fDuration;
+  x.birthTime = GetRealTime();
+  x.expireTime = GetRealTime() + fDuration;
   x.category = category;
   x.bBold = bBold;
   x.bSentToRemote = false;  // not sent to remote yet

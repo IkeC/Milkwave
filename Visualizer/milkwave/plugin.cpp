@@ -1427,6 +1427,13 @@ void CPlugin::SendSettingsInfoToMilkwaveRemote() {
   msg += L"|SONGDISPLAYMODE=" + std::to_wstring(songDisplayMode) +
          L"|COVERDISPLAYMODE=" + std::to_wstring(coverDisplayMode) +
          L"|PRESETDISPLAYMODE=" + std::to_wstring(presetDisplayMode);
+  {
+    wchar_t timeFactorValue[32];
+    swprintf_s(timeFactorValue, L"%.2f", m_timeFactor);
+    for (wchar_t* p = timeFactorValue; *p; p++)
+      if (*p == L',') *p = L'.';  // the Remote parses this with the invariant culture
+    msg += L"|TIMEFACTOR=" + std::wstring(timeFactorValue);
+  }
   msg += L"|HDR_PAPERWHITE=" + std::to_wstring(m_hdr.settings.paperWhite) +
          L"|HDR_PEAK=" + std::to_wstring(m_hdr.settings.peak) +
          L"|HDR_HIGHLIGHTS=" + std::to_wstring(m_hdr.settings.highlights) +
@@ -1472,7 +1479,7 @@ bool CPlugin::CanAttemptHdr() {
   // The presenter is built from the client rect and the D3D9 back buffer. The back buffer is
   // window-sized while the client area is smaller, so the presenter renders the preset into its
   // own scene texture and copies it into the shared one; Present() handles that copy.
-  return m_nHdrRetryCount == 0 || GetTime() >= m_fHdrNextAttemptTime;
+  return m_nHdrRetryCount == 0 || GetRealTime() >= m_fHdrNextAttemptTime;
 }
 
 void CPlugin::OnHdrStarted() {
@@ -1489,7 +1496,7 @@ void CPlugin::HandleHdrFailure(const std::wstring& reason) {
   const double retryDelaySeconds = 1.0;
   if (m_nHdrRetryCount + 1 < maxAttempts) {
     m_nHdrRetryCount++;
-    m_fHdrNextAttemptTime = GetTime() + retryDelaySeconds;
+    m_fHdrNextAttemptTime = GetRealTime() + retryDelaySeconds;
     return;
   }
 
@@ -1819,7 +1826,8 @@ bool CPlugin::LaunchSprite(int nSpriteNum, int nSlot) {
   m_texmgr.m_fCoverAlways = m_DisplayCoverAlways ? 1.0f : 0.0f;
   m_texmgr.m_fCoverOpacity = m_CoverOpacity / 100.0f;
   m_texmgr.m_fTaskbar = GetDesktopModeBottomInset();
-  int ret = m_texmgr.LoadTex(img, nSlot, initcode, code, GetTime(), GetFrame(), ck);
+  const float spriteStartTime = (nSpriteNum == 0) ? GetRealTime() : GetTime();
+  int ret = m_texmgr.LoadTex(img, nSlot, initcode, code, spriteStartTime, GetFrame(), ck);
   m_texmgr.m_tex[nSlot].nUserData = nSpriteNum;
   wchar_t buf[1024];
   switch (ret & TEXMGR_ERROR_MASK) {

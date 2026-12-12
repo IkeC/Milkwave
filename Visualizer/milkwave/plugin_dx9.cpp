@@ -1464,7 +1464,10 @@ void CPlugin::CleanUpMyDX9Stuff(int final_cleanup) {
   m_nHdrRetryCount = 0;
   m_fHdrNextAttemptTime = 0.0;
 
-  StopPendingPresetCompile(m_nPresetCompileStatus == 1);
+  // A background shader compile only writes the shader cache, so the reset must not wait for it:
+  // blocking here froze the whole window when a preset was dropped or the window resized while a
+  // slow (or never finishing) compile was running.
+  CancelPendingPresetCompile();
   if (m_nLoadingPreset != 0) {
     // finish up the pre-load & start the official blend
     LoadShaders(&m_NewShaders, m_pNewState, false, false);

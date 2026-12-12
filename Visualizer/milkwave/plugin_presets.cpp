@@ -12,6 +12,10 @@
 #include "wasabi.h"
 #include <process.h>
 
+// Upper bound for waiting on the background preset shader compile. A compile can take long or
+// never finish (pathological shaders), so nothing on the render/UI path may block on it forever.
+static constexpr DWORD kPresetCompileWaitMs = 1500;
+
 void CPlugin::PrevPreset(float fBlendTime) {
   if (m_RemotePresetLink) {
     PostMessageToMilkwaveRemote(WM_USER_PREV_PRESET);
@@ -537,12 +541,51 @@ void CPlugin::StartPendingPresetCompile() {
 
 void CPlugin::StopPendingPresetCompile(bool wait) {
   if (m_hPresetCompileThread) {
-    DWORD result = WaitForSingleObject(m_hPresetCompileThread, wait ? INFINITE : 0);
-    if (result != WAIT_OBJECT_0)
+    if (wait) {
+      // A preset shader compile can take far longer than a frame, and a hung/pathological
+      // shader never finishes at all. Waiting for it without a bound used to block the window
+      // (or the device reset) until it was done, which looked like a frozen Visualizer - e.g.
+      // when a preset was dropped onto the window or a resize happened during the compile.
+      // Ask it to stop at its next checkpoint and only wait a short while.
+      InterlockedExchange(&m_nPresetCompileCancel, 1);
+      const ULONGLONG waitStart = GetTickCount64();
+      const DWORD result = WaitForSingleObject(m_hPresetCompileThread, kPresetCompileWaitMs);
+      const ULONGLONG waited = GetTickCount64() - waitStart;
+      if (waited >= 250 && milkwave) {
+        wchar_t buf[256];
+        swprintf_s(buf, L"Waited %llums for the preset shader compile%s", waited,
+                   result == WAIT_OBJECT_0 ? L"" : L" (still running, continuing without it)");
+        milkwave->LogInfo(buf);
+      }
+      if (result != WAIT_OBJECT_0)
+        return;  // still compiling; leave the status/notification intact
+    } else if (WaitForSingleObject(m_hPresetCompileThread, 0) != WAIT_OBJECT_0) {
       return;  // still compiling; leave the status/notification intact
+    }
     CloseHandle(m_hPresetCompileThread);
     m_hPresetCompileThread = NULL;
   }
+  InterlockedExchange(&m_nPresetCompileCancel, 0);
+  InterlockedExchange(&m_nPresetCompileStatus, 0);
+  m_bPresetCompileNotificationShown = false;
+  ClearErrors(ERR_PRESET_COMPILING);
+}
+
+void CPlugin::CancelPendingPresetCompile() {
+  // Used on paths that must not block (device reset): ask the compile to stop and move on.
+  // The thread only writes the shader cache, so letting it finish in the background is safe;
+  // a later StopPendingPresetCompile() reaps it.
+  if (!m_hPresetCompileThread)
+    return;
+
+  InterlockedExchange(&m_nPresetCompileCancel, 1);
+  if (WaitForSingleObject(m_hPresetCompileThread, 0) != WAIT_OBJECT_0) {
+    if (milkwave)
+      milkwave->LogInfo(L"Preset shader compile still running; continuing without waiting");
+    return;
+  }
+  CloseHandle(m_hPresetCompileThread);
+  m_hPresetCompileThread = NULL;
   InterlockedExchange(&m_nPresetCompileCancel, 0);
   InterlockedExchange(&m_nPresetCompileStatus, 0);
   m_bPresetCompileNotificationShown = false;
@@ -780,7 +823,7 @@ void CPlugin::OnFinishedLoadingPreset() {
 
 void CPlugin::FlashPresetInfo() {
   if (m_bPresetInfoOnChange && !m_bShowPresetInfo) {
-    m_fShowPresetInfoUntilThisTime = GetTime() + m_PresetInfoOnChangeSeconds;
+    m_fShowPresetInfoUntilThisTime = GetRealTime() + m_PresetInfoOnChangeSeconds;
   }
 }
 // IPC via Named Pipe
@@ -905,8 +948,10 @@ void CPlugin::LoadPresetTick() {
       RandomizeBlendPattern();
     }
 
+    // The cross-fade between presets runs on the real clock (see the blend progress update
+    // in RenderFrame), so the time factor cannot slow it down or freeze it.
     if (m_fLoadingPresetBlendTime >= 0.001f)
-      m_pState->StartBlendFrom(m_pOldState, GetTime(), m_fLoadingPresetBlendTime);
+      m_pState->StartBlendFrom(m_pOldState, GetRealTime(), m_fLoadingPresetBlendTime);
 
     // .milk2: activate permanent blend â€” pin progress immediately at target value (no animation)
     if (m_bLoadingMilk2) {
@@ -1011,6 +1056,7 @@ char* NextLine(char* p) {
 static unsigned int WINAPI __UpdatePresetList(void* lpVoid) {
   // NOTE - this is run in a separate thread!!!
 
+  const ULONGLONG scanStart = GetTickCount64();
   DWORD flags = (DWORD)lpVoid;
   bool bForce = (flags & 1) ? true : false;
   bool bTryReselectCurrentPreset = (flags & 2) ? true : false;
@@ -1285,6 +1331,8 @@ retry:
         for (int i = g_plugin.m_nDirs; i < g_plugin.m_nPresets; i++) {
           if (wcscmp(p, g_plugin.m_presets[i].szFilename.c_str()) == 0) {
             g_plugin.m_nPresetListCurPos = i;
+            // keep next/previous and the preset list overlay on the preset that is playing
+            g_plugin.m_nCurrentPreset = i;
             break;
           }
         }
@@ -1293,6 +1341,17 @@ retry:
   }
 
   LeaveCriticalSection(&g_cs);
+
+  // A full scan opens and parses every preset in the folder; on a big folder that takes seconds,
+  // so log the slow ones. They run in the background, but they still delay the Remote's list and
+  // can be confused with other slowness.
+  const ULONGLONG scanMs = GetTickCount64() - scanStart;
+  if (scanMs >= 500) {
+    wchar_t scanBuf[512];
+    swprintf_s(scanBuf, L"Preset list scan: %d entries in %llums (%s)", g_plugin.m_nPresets, scanMs,
+               g_plugin.m_szPresetDir);
+    milkwave.LogInfo(scanBuf);
+  }
 
   g_bThreadAlive = false;
   _endthreadex(0);
@@ -1596,6 +1655,6 @@ void CPlugin::SetCurrentPresetRating(float fNewRating) {
   // show a message
   if (!m_bShowRating) {
     // see also: DrawText() in milkdropfs.cpp
-    m_fShowRatingUntilThisTime = GetTime() + 2.0f;
+    m_fShowRatingUntilThisTime = GetRealTime() + 2.0f;
   }
 }

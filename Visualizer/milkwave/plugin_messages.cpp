@@ -267,7 +267,7 @@ void CPlugin::LaunchCustomMessage(int nMsgNum) {
       }
     }*/
 
-    m_supertexts[nextFreeSupertextIndex].fStartTime = GetTime();
+    m_supertexts[nextFreeSupertextIndex].fStartTime = GetRealTime();
   }
   // no free supertext slots available
   return;
@@ -297,7 +297,7 @@ void CPlugin::LaunchSongTitleAnim(int supertextIndex) {
   m_supertexts[supertextIndex].nColorG = 255;
   m_supertexts[supertextIndex].nColorB = 255;
 
-  m_supertexts[supertextIndex].fStartTime = GetTime();
+  m_supertexts[supertextIndex].fStartTime = GetRealTime();
 }
 
 // Convert std::wstring to LPCWSTR
@@ -677,18 +677,18 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
       m_supertexts[nextFreeSupertextIndex].fBoxBottom = std::stof(params[L"box_bottom"]);
     }
 
-    m_supertexts[nextFreeSupertextIndex].fStartTime = GetTime();
+    m_supertexts[nextFreeSupertextIndex].fStartTime = GetRealTime();
 
     for (int i = 0; i < NUM_SUPERTEXTS; i++) {
       if (i != nextFreeSupertextIndex && m_supertexts[i].fStartTime != -1.0f && m_supertexts[i].fStartX == -100 && m_supertexts[i].fStartY == -100 && m_supertexts[i].fX == m_supertexts[nextFreeSupertextIndex].fX && m_supertexts[i].fY == m_supertexts[nextFreeSupertextIndex].fY) {
         // If the new supertext overlaps with an existing non-animated one, end it
-        float fProgress = (GetTime() - m_supertexts[i].fStartTime) / m_supertexts[i].fDuration;
+        float fProgress = (GetRealTime() - m_supertexts[i].fStartTime) / m_supertexts[i].fDuration;
         // If text was growing, try keeping the current size
         if (m_supertexts[i].fGrowth != 1) {
           m_supertexts[i].fGrowth *= fProgress;
         }
         // set duration to the elapsed time, so burn-in is still applied
-        m_supertexts[i].fDuration = GetTime() - m_supertexts[i].fStartTime;
+        m_supertexts[i].fDuration = GetRealTime() - m_supertexts[i].fStartTime;
       }
     }
   } else if (wcsncmp(sMessage, L"AMP|", 4) == 0) {
@@ -979,7 +979,7 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
     // used to leave the name on screen even when it had been switched off).
     if (!g_plugin.m_bShowPresetInfo) {
       const float previewSeconds = (g_plugin.m_PresetInfoOnChangeSeconds > 0.0f) ? g_plugin.m_PresetInfoOnChangeSeconds : 6.5f;
-      g_plugin.m_fShowPresetInfoUntilThisTime = GetTime() + previewSeconds;
+      g_plugin.m_fShowPresetInfoUntilThisTime = GetRealTime() + previewSeconds;
     }
     g_plugin.AddNotification(L"This is a notification");
   } else if (wcsncmp(sMessage, L"CLEARPRESET", 11) == 0) {
@@ -998,12 +998,17 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
     const wchar_t* value = sMessage + 9;
     wchar_t* end = nullptr;
     float factor = wcstof(value, &end);
+    const float previousFactor = g_plugin.m_timeFactor;
     if (end == value || *end != L'\0' || !g_plugin.SetTimeFactor(factor))
       g_plugin.AddError(L"VAR_TIME must be a finite number", 2.0f, ERR_NOTIFY, false);
+    else if (g_plugin.m_timeFactor != previousFactor) {
+      g_plugin.NotifyTimeFactorChanged();
+      g_plugin.ShowTimeFactorNotification();
+    }
   } else if (wcsncmp(sMessage, L"TIME_SPEED_UP", 13) == 0) {
-    g_plugin.AdjustTimeFactor(0.1f);
+    g_plugin.AdjustTimeFactor(0.05f);
   } else if (wcsncmp(sMessage, L"TIME_SLOW_DOWN", 14) == 0) {
-    g_plugin.AdjustTimeFactor(-0.1f);
+    g_plugin.AdjustTimeFactor(-0.05f);
   } else if (wcsncmp(sMessage, L"TIME_SPEED_RESET", 16) == 0) {
     g_plugin.ResetTimeFactor();
   } else if (wcsncmp(sMessage, L"VAR_FRAME=", 10) == 0) {

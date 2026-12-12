@@ -493,6 +493,12 @@ void CPlugin::MyReadConfig() {
 
   m_fBlendTimeUser = GetPrivateProfileFloatW(L"Settings", L"fBlendTimeUser", m_fBlendTimeUser, pIni);
   m_fBlendTimeAuto = GetPrivateProfileFloatW(L"Settings", L"fBlendTimeAuto", m_fBlendTimeAuto, pIni);
+  {
+    // Animation time factor (Ctrl+T / the Remote's Time box), kept across restarts.
+    const float timeFactor = GetPrivateProfileFloatW(L"Settings", L"fTimeFactor", m_timeFactor, pIni);
+    if (std::isfinite(timeFactor))
+      SetTimeFactor(timeFactor);
+  }
   m_fTimeBetweenPresets = GetPrivateProfileFloatW(L"Settings", L"fTimeBetweenPresets", m_fTimeBetweenPresets, pIni);
   m_fTimeBetweenPresetsRand = GetPrivateProfileFloatW(L"Settings", L"fTimeBetweenPresetsRand", m_fTimeBetweenPresetsRand, pIni);
 
@@ -823,6 +829,7 @@ void CPlugin::MyWriteConfig() {
   WritePrivateProfileIntW(m_nMixType, L"Mixtype", pIni, L"Settings");
   WritePrivateProfileFloatW(m_fBlendTimeAuto, L"fBlendTimeAuto", pIni, L"Settings");
   WritePrivateProfileFloatW(m_fBlendTimeUser, L"fBlendTimeUser", pIni, L"Settings");
+  WritePrivateProfileFloatW(m_timeFactor, L"fTimeFactor", pIni, L"Settings");
   WritePrivateProfileFloatW(m_fTimeBetweenPresets, L"fTimeBetweenPresets", pIni, L"Settings");
   WritePrivateProfileFloatW(m_fTimeBetweenPresetsRand, L"fTimeBetweenPresetsRand", pIni, L"Settings");
   WritePrivateProfileFloatW(m_fHardCutLoudnessThresh, L"fHardCutLoudnessThresh", pIni, L"Settings");

@@ -279,7 +279,7 @@ void CPlugin::DrawActiveSongTitles(int width, int height) {
     return;
 
   for (int i = 0; i < NUM_SUPERTEXTS; i++) {
-    float fProgress = (GetTime() - m_supertexts[i].fStartTime) / m_supertexts[i].fDuration;
+    float fProgress = (GetRealTime() - m_supertexts[i].fStartTime) / m_supertexts[i].fDuration;
     if (m_supertexts[i].fStartTime >= 0 &&
         !m_supertexts[i].bRedrawSuperText && fProgress <= 1.0f) {
       ShowSongTitleAnim(width, height, min(fProgress, 0.9999f), i);
@@ -439,7 +439,7 @@ void CPlugin::RenderLyricsOverlay(bool burnIn, int targetWidth, int targetHeight
 
   // Remember the previous line so it can be "burned" into the texture on fadeout.
   if (burnIn && m_lyricsBurnTime > 0.0f) {
-    const double now = GetTime();
+    const double now = GetRealTime();
     if (lyricText != m_burnLyricsActiveText) {
       if (!m_burnLyricsActiveText.empty()) {
         m_burnLyricsPrevText = m_burnLyricsActiveText;
@@ -508,7 +508,7 @@ void CPlugin::RenderLyricsOverlay(bool burnIn, int targetWidth, int targetHeight
   // m_lyricsBurnTime seconds after the current line takes over. This is the
   // "fade-out starts" burn used by both burn types 1 and 2.
   if (burnIn && m_lyricsBurnTime > 0.0f && m_burnLyricsPrevChangeTime >= 0.0 && !m_burnLyricsPrevText.empty()) {
-    const double elapsed = GetTime() - m_burnLyricsPrevChangeTime;
+    const double elapsed = GetRealTime() - m_burnLyricsPrevChangeTime;
     if (elapsed < m_lyricsBurnTime) {
       const float burnOpacity = 1.0f - (float)(elapsed / m_lyricsBurnTime);
       DrawLyricsTextureQuad(m_lyricsBurnTexture, m_lyricsBurnTextureUseW, m_lyricsBurnTextureUseH,
@@ -1102,7 +1102,7 @@ void CPlugin::MyRenderUI(
     // so the incoming name would pop up at full opacity and then vanish once the new flash
     // restarts on completion. Only the permanent display (F4) shows the name during a load;
     // the flash fades in once the load has finished.
-    const bool presetInfoFlashing = m_nLoadingPreset == 0 && GetTime() < m_fShowPresetInfoUntilThisTime;
+    const bool presetInfoFlashing = m_nLoadingPreset == 0 && GetRealTime() < m_fShowPresetInfoUntilThisTime;
     if ((m_bShowPresetInfo || presetInfoFlashing) && !m_blackmode) {
       SelectFont(DECORATIVE_FONT);
       swprintf(
@@ -1114,7 +1114,7 @@ void CPlugin::MyRenderUI(
       DWORD alpha = 255;
       if (!m_bShowPresetInfo && m_PresetInfoOnChangeSeconds > 0.0f) {
         const float presetInfoStartTime = m_fShowPresetInfoUntilThisTime - m_PresetInfoOnChangeSeconds;
-        const float age_rel = (GetTime() - presetInfoStartTime) / m_PresetInfoOnChangeSeconds;
+        const float age_rel = (GetRealTime() - presetInfoStartTime) / m_PresetInfoOnChangeSeconds;
         if (age_rel >= 0.0f && age_rel < 0.05f) {
           alpha = static_cast<DWORD>(255 * (age_rel / 0.05f));
         } else if (age_rel > 0.8f && age_rel <= 1.0f) {
@@ -1140,7 +1140,7 @@ void CPlugin::MyRenderUI(
     }
 
     // b) preset rating
-    if (m_bShowRating || GetTime() < m_fShowRatingUntilThisTime) {
+    if (m_bShowRating || GetRealTime() < m_fShowRatingUntilThisTime) {
       // see also: SetCurrentPresetRating() in milkdrop.cpp
       SelectFont(SIMPLE_FONT);
       swprintf(buf, L" %s: %d ", wasabiApiLangString(IDS_RATING), (int)m_pState->m_fRating);
@@ -2051,7 +2051,7 @@ void CPlugin::MyRenderUI(
     // e) custom timed message:
     if (!m_bWarningsDisabled2) {
       wchar_t buf[512] = {0};
-      float t = GetTime();
+      float t = GetRealTime();
       int N = m_errors.size();
       for (int i = 0; i < N; i++) {
         if (t >= m_errors[i].birthTime && t < m_errors[i].expireTime) {

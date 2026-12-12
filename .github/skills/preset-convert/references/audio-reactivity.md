@@ -197,7 +197,7 @@ what else is playing and on the playback position, so consecutive runs are not c
 | --- | --- |
 | `AUDIO_TEST=bass,mid,treb[,notify][,wave]` (named pipe) | Engine test hook: replaces the analysed bands with fixed **relative** levels (`1.0` = track average) before they reach the shader. Silent — nothing is played. `AUDIO_TEST=off` releases it. One value broadcasts to all three bands. The optional `notify` flag shows the active levels as a notification; `wave` also synthesises waveform samples and a band-shaped `get_fft()` spectrum for wave/FFT presets. Omit both for byte-identical shader capture comparisons. |
 | `Build\audio-test.txt` | Human-readable `hold-seconds bass mid treble [label]` sequence played by the Remote's Settings → Audio → Test button. The button sends `AUDIO_TEST=…,1,1` (notification + waveform/FFT) and `AUDIO_TEST=off` on Stop. |
-| `VAR_TIME=0` | Multiplies the engine clock by 0, so the shader's `time` is frozen. |
+| `VAR_TIME=0` | Multiplies the engine clock by 0, so the shader's `time` is frozen. Display overlays (notifications, messages, song titles, the album cover, lyrics) and the preset cross-fade keep running in real time. Each change shows a 3 s notification, so leave a moment before capturing. |
 | `VAR_FRAME=0` | Stops the frame counter (only helps shaders that use `frame`; the counter cannot be reset to 0). |
 | `HUE_AUTO=0`, `COL_HUE=0` | Stops the automatic hue drift and any colour shift, which otherwise repaints every frame. |
 | `audio-verify.ps1` | Wraps all of the above: load → settle → inject → capture → report means/spread/MD5. |
@@ -219,10 +219,11 @@ The shader's `time` is `GetTime() - presetStartTime`, and `GetTime()` is the eng
 freezing the clock afterwards pins `time` to exactly `0` in every run — without that, the frozen
 value is `-presetStartTime`, which differs per run and makes captures incomparable.
 
-The preset cross-fade reads the same clock, so freezing it mid-fade leaves a permanent mix of the
-old and the new preset. `m_bBlending` is latched once `progress > 1`, so the harness runs the
-clock for ~5 s after loading (fade completes) and only then freezes. Symptom of getting this
-wrong: the capture shows the *previous* preset, or a blend of both.
+The preset cross-fade runs on the real clock, not the factor-scaled one, so a frozen clock cannot
+stall it: `m_bBlending` is latched once `progress > 1`, and the fade finishes in real seconds even
+with `VAR_TIME=0`. Zeroing the clock *before* loading is still what pins `time` to exactly `0`;
+after that the fade simply completes on its own. If a capture still shows the *previous* preset
+or a mix of both, the fade had not finished yet — wait a moment longer.
 
 ### Reading the results
 
@@ -276,8 +277,9 @@ endpoint also mutes the analysis.
 - With `ChangePresetWithSong=1` the engine advances presets on its own after roughly 10–60 s.
   Capture within ~3 s of a `PRESET=` load, otherwise you capture the *next* preset (or a black
   blend frame) and misdiagnose it as a broken preset.
-- Notifications (`AddError` banners) are drawn into the capture and use the engine clock, so a
-  frozen clock makes them permanent. That is why plain `AUDIO_TEST=bass,mid,treb` prints
+- Notifications (`AddError` banners) are drawn into the capture. They use real time, not the
+  engine clock, so a frozen clock no longer makes them permanent (they still appear for their
+  normal 3 s and can land in a capture). That is why plain `AUDIO_TEST=bass,mid,treb` prints
   nothing; any handler that shows a banner will break byte-identical comparisons. The Remote's
   Test button deliberately sends the optional `,1`/`notify` flag, so use plain `AUDIO_TEST=`
   for captures and `audio-test.txt` only for the interactive check.

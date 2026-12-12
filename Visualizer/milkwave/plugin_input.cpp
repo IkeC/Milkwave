@@ -11,6 +11,7 @@
 #include "wasabi.h"
 #include <shellapi.h>
 #include <dwmapi.h>
+#include <wctype.h>
 #pragma comment(lib, "dwmapi.lib")
 
 void CPlugin::ToggleAlwaysOnTop(HWND hwnd) {
@@ -160,6 +161,22 @@ bool CPlugin::IsBorderlessFullscreen(HWND hWnd) {
           currentRect.bottom == workArea.bottom);
 }
 
+static bool IsSameDirectory(const wchar_t* a, const wchar_t* b) {
+  // trailing separators and separator style (/ vs \) must not count as a difference
+  size_t lenA = wcslen(a), lenB = wcslen(b);
+  while (lenA > 0 && (a[lenA - 1] == L'\\' || a[lenA - 1] == L'/')) lenA--;
+  while (lenB > 0 && (b[lenB - 1] == L'\\' || b[lenB - 1] == L'/')) lenB--;
+  if (lenA != lenB)
+    return false;
+  for (size_t i = 0; i < lenA; i++) {
+    const wchar_t ca = (a[i] == L'/') ? L'\\' : a[i];
+    const wchar_t cb = (b[i] == L'/') ? L'\\' : b[i];
+    if (ca != cb && towlower(ca) != towlower(cb))
+      return false;
+  }
+  return true;
+}
+
 void LoadPresetFilesViaDragAndDrop(WPARAM wParam) {
 #ifdef UNICODE
   TCHAR szDroppedPresetName[MAX_PATH];  // Unicode string
@@ -201,7 +218,6 @@ void LoadPresetFilesViaDragAndDrop(WPARAM wParam) {
       lastSlash = lastForwardSlash;
     if (lastSlash) {
       *lastSlash = L'\0';
-      g_plugin.ChangePresetDir(presetDir, g_plugin.m_szPresetDir, false);
 
       wchar_t* fileName = wcsrchr(convertedFileName, L'\\');
       wchar_t* fileNameForwardSlash = wcsrchr(convertedFileName, L'/');
@@ -214,14 +230,26 @@ void LoadPresetFilesViaDragAndDrop(WPARAM wParam) {
 
       g_plugin.m_nPresetListCurPos = -1;
       g_plugin.m_nCurrentPreset = -1;
-      for (int i = g_plugin.m_nDirs; i < g_plugin.m_nPresets; i++) {
-        if (g_plugin.m_presets[i].szFilename.c_str()[0] == '*')
-          continue;
-        if (_wcsicmp(fileName, g_plugin.m_presets[i].szFilename.c_str()) == 0) {
-          g_plugin.m_nPresetListCurPos = i;
-          g_plugin.m_nCurrentPreset = i;
-          break;
+
+      // Pointing the preset list at the dropped file's folder means rescanning that folder: every
+      // preset in it is opened and its header parsed. On a big folder (10k+ files) that takes
+      // seconds, which made the Visualizer look frozen when a preset was dropped. So skip the
+      // rescan when the folder is already the current one, and never wait for it when it is not.
+      if (IsSameDirectory(presetDir, g_plugin.m_szPresetDir)) {
+        EnterCriticalSection(&g_cs);
+        for (int i = g_plugin.m_nDirs; i < g_plugin.m_nPresets; i++) {
+          if (g_plugin.m_presets[i].szFilename.c_str()[0] == '*')
+            continue;
+          if (_wcsicmp(fileName, g_plugin.m_presets[i].szFilename.c_str()) == 0) {
+            g_plugin.m_nPresetListCurPos = i;
+            g_plugin.m_nCurrentPreset = i;
+            break;
+          }
         }
+        LeaveCriticalSection(&g_cs);
+      } else {
+        // the list is rebuilt in the background; the scan re-selects the preset when it is done
+        g_plugin.ChangePresetDir(presetDir, g_plugin.m_szPresetDir, true, true);
       }
     }
     g_plugin.LoadPreset(convertedFileName, 0.0f);
@@ -1600,7 +1628,7 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
             if (GetKeyState(VK_MENU) & mask) {
               ResetTimeFactor();
             } else {
-              AdjustTimeFactor(bShiftHeldDown ? 0.1f : -0.1f);
+              AdjustTimeFactor(bShiftHeldDown ? 0.05f : -0.05f);
             }
             return 0;
           }
@@ -1656,7 +1684,7 @@ void CPlugin::KillAllSupertexts() {
   }
 }
 
-bool CPlugin::ChangePresetDir(wchar_t* newDir, wchar_t* oldDir, bool bBackground) {
+bool CPlugin::ChangePresetDir(wchar_t* newDir, wchar_t* oldDir, bool bBackground, bool bTryReselectCurrentPreset) {
   // change dir
   wchar_t szOldDir[512];
   wchar_t szNewDir[512];
@@ -1673,7 +1701,7 @@ bool CPlugin::ChangePresetDir(wchar_t* newDir, wchar_t* oldDir, bool bBackground
   if (GetFileAttributesW(g_plugin.m_szPresetDir) == -1)
     bSuccess = false;
   if (bSuccess) {
-    UpdatePresetList(bBackground, true, false);
+    UpdatePresetList(bBackground, true, bTryReselectCurrentPreset);
 
     // bSuccess = (m_nPresets > 0);
     // success
