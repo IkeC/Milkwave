@@ -35,3 +35,4 @@ Remote/MilkwaveRemote.csproj.lscache
 /.local
 *.log
 *.obj
+/preset-variants

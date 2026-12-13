@@ -445,6 +445,24 @@ int CPluginShell::GetItalicFontHeight() {
   }
   return m_italic_font_height;
 };
+LPD3DXFONT CPluginShell::GetInfoMonitorFont() {
+  if (m_bRenderFullResText && m_info_monitor_font_full) {
+    return m_info_monitor_font_full;
+  }
+  if (m_info_monitor_font) {
+    return m_info_monitor_font;
+  }
+  return GetFont(SIMPLE_FONT);
+}
+int CPluginShell::GetInfoMonitorFontHeight() {
+  if (m_bRenderFullResText && m_info_monitor_font_full) {
+    return m_info_monitor_font_height_full;
+  }
+  if (m_info_monitor_font) {
+    return m_info_monitor_font_height;
+  }
+  return GetFontHeight(SIMPLE_FONT);
+}
 char* CPluginShell::GetDriverFilename() {
   if (m_lpDX)
     return m_lpDX->GetDriver();
@@ -797,6 +815,23 @@ int CPluginShell::AllocateFonts(IDirect3DDevice9* pDevice) {
   SetRect(&italicRect, 0, 0, 1024, 1024);
   m_italic_font_height = m_italic_font->DrawText(NULL, "M", -1, &italicRect, DT_CALCRECT, 0xFFFFFFFF);
 
+  // Scaled-down copy of the system font for the debug info ('N') overlay.
+  int infoFontSize = (int)(m_fontinfo[SIMPLE_FONT].nSize * INFO_MONITOR_FONT_SCALE);
+  if (!IsSpoutActiveAndFixed()) {
+    infoFontSize = (int)(infoFontSize * m_fRenderQuality);
+  }
+  if (D3DXCreateFontW(pDevice, infoFontSize, infoFontSize * 4 / 10,
+                      m_fontinfo[SIMPLE_FONT].bBold ? 900 : 400, 1,
+                      m_fontinfo[SIMPLE_FONT].bItalic,
+                      DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                      m_fontinfo[SIMPLE_FONT].bAntiAliased ? ANTIALIASED_QUALITY : DEFAULT_QUALITY,
+                      DEFAULT_PITCH, m_fontinfo[SIMPLE_FONT].szFace, &m_info_monitor_font) == D3D_OK) {
+    m_info_monitor_font_height = infoFontSize;
+  } else {
+    m_info_monitor_font = NULL;
+    m_info_monitor_font_height = 0;
+  }
+
   // Full-resolution fonts for the screen text overlay (draws on top of the
   // low-resolution preset backbuffer without changing render quality).
   for (i = 0; i < NUM_BASIC_FONTS + NUM_EXTRA_FONTS; i++) {
@@ -828,6 +863,18 @@ int CPluginShell::AllocateFonts(IDirect3DDevice9* pDevice) {
         m_italic_font_full->DrawText(NULL, "M", -1, &fullItalicRect, DT_CALCRECT, 0xFFFFFFFF);
   }
 
+  const int fullInfoFontSize = (int)(m_fontinfo[SIMPLE_FONT].nSize * INFO_MONITOR_FONT_SCALE);
+  if (D3DXCreateFontW(pDevice, fullInfoFontSize, fullInfoFontSize * 4 / 10,
+                      m_fontinfo[SIMPLE_FONT].bBold ? 900 : 400, 1,
+                      m_fontinfo[SIMPLE_FONT].bItalic,
+                      DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                      m_fontinfo[SIMPLE_FONT].bAntiAliased ? ANTIALIASED_QUALITY : DEFAULT_QUALITY,
+                      DEFAULT_PITCH, m_fontinfo[SIMPLE_FONT].szFace, &m_info_monitor_font_full) != D3D_OK) {
+    m_info_monitor_font_full = NULL;
+  } else {
+    m_info_monitor_font_height_full = fullInfoFontSize;
+  }
+
   // get actual font heights
   for (i = 0; i < NUM_BASIC_FONTS + NUM_EXTRA_FONTS; i++) {
     RECT r;
@@ -844,6 +891,10 @@ void CPluginShell::CleanUpFonts() {
   m_italic_font_height = 0;
   SafeRelease(m_italic_font_full);
   m_italic_font_height_full = 0;
+  SafeRelease(m_info_monitor_font);
+  m_info_monitor_font_height = 0;
+  SafeRelease(m_info_monitor_font_full);
+  m_info_monitor_font_height_full = 0;
   for (int i = 0; i < NUM_BASIC_FONTS + NUM_EXTRA_FONTS; i++) {
     SafeRelease(m_d3dx_font[i]);
     SafeRelease(m_d3dx_font_full[i]);

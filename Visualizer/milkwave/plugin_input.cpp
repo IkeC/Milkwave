@@ -161,22 +161,6 @@ bool CPlugin::IsBorderlessFullscreen(HWND hWnd) {
           currentRect.bottom == workArea.bottom);
 }
 
-static bool IsSameDirectory(const wchar_t* a, const wchar_t* b) {
-  // trailing separators and separator style (/ vs \) must not count as a difference
-  size_t lenA = wcslen(a), lenB = wcslen(b);
-  while (lenA > 0 && (a[lenA - 1] == L'\\' || a[lenA - 1] == L'/')) lenA--;
-  while (lenB > 0 && (b[lenB - 1] == L'\\' || b[lenB - 1] == L'/')) lenB--;
-  if (lenA != lenB)
-    return false;
-  for (size_t i = 0; i < lenA; i++) {
-    const wchar_t ca = (a[i] == L'/') ? L'\\' : a[i];
-    const wchar_t cb = (b[i] == L'/') ? L'\\' : b[i];
-    if (ca != cb && towlower(ca) != towlower(cb))
-      return false;
-  }
-  return true;
-}
-
 void LoadPresetFilesViaDragAndDrop(WPARAM wParam) {
 #ifdef UNICODE
   TCHAR szDroppedPresetName[MAX_PATH];  // Unicode string
@@ -210,48 +194,15 @@ void LoadPresetFilesViaDragAndDrop(WPARAM wParam) {
 
   const wchar_t* extension = wcsrchr(convertedFileName, L'.');
   if (extension && (_wcsicmp(extension, L".milk") == 0 || _wcsicmp(extension, L".milk2") == 0)) {
-    wchar_t presetDir[MAX_PATH];
-    lstrcpyW(presetDir, convertedFileName);
-    wchar_t* lastSlash = wcsrchr(presetDir, L'\\');
-    wchar_t* lastForwardSlash = wcsrchr(presetDir, L'/');
-    if (!lastSlash || (lastForwardSlash && lastForwardSlash > lastSlash))
-      lastSlash = lastForwardSlash;
-    if (lastSlash) {
-      *lastSlash = L'\0';
+    g_plugin.m_nPresetListCurPos = -1;
+    g_plugin.m_nCurrentPreset = -1;
 
-      wchar_t* fileName = wcsrchr(convertedFileName, L'\\');
-      wchar_t* fileNameForwardSlash = wcsrchr(convertedFileName, L'/');
-      if (!fileName || (fileNameForwardSlash && fileNameForwardSlash > fileName))
-        fileName = fileNameForwardSlash;
-      if (fileName)
-        fileName++;
-      else
-        fileName = const_cast<wchar_t*>(convertedFileName);
+    // Re-read the dropped file's folder, even when it already is the current preset folder:
+    // presets that were deleted from it since the list was scanned must not stay in the list.
+    // The list is rebuilt in the background (opening every preset in a big folder takes seconds)
+    // and re-selects the dropped preset when it is done.
+    g_plugin.RefreshPresetFolderForFile(convertedFileName);
 
-      g_plugin.m_nPresetListCurPos = -1;
-      g_plugin.m_nCurrentPreset = -1;
-
-      // Pointing the preset list at the dropped file's folder means rescanning that folder: every
-      // preset in it is opened and its header parsed. On a big folder (10k+ files) that takes
-      // seconds, which made the Visualizer look frozen when a preset was dropped. So skip the
-      // rescan when the folder is already the current one, and never wait for it when it is not.
-      if (IsSameDirectory(presetDir, g_plugin.m_szPresetDir)) {
-        EnterCriticalSection(&g_cs);
-        for (int i = g_plugin.m_nDirs; i < g_plugin.m_nPresets; i++) {
-          if (g_plugin.m_presets[i].szFilename.c_str()[0] == '*')
-            continue;
-          if (_wcsicmp(fileName, g_plugin.m_presets[i].szFilename.c_str()) == 0) {
-            g_plugin.m_nPresetListCurPos = i;
-            g_plugin.m_nCurrentPreset = i;
-            break;
-          }
-        }
-        LeaveCriticalSection(&g_cs);
-      } else {
-        // the list is rebuilt in the background; the scan re-selects the preset when it is done
-        g_plugin.ChangePresetDir(presetDir, g_plugin.m_szPresetDir, true, true);
-      }
-    }
     g_plugin.LoadPreset(convertedFileName, 0.0f);
   } else {
     wchar_t buf[1024];
@@ -1718,6 +1669,29 @@ bool CPlugin::ChangePresetDir(wchar_t* newDir, wchar_t* oldDir, bool bBackground
   }
 
   return bSuccess;
+}
+
+// Re-reads the folder of szPresetFile in the background, even when it already is the current preset
+// folder: presets that were added or deleted outside the Visualizer must not linger in the list. The
+// rebuilt list selects that preset when the scan is done, so the caller can load it afterwards as
+// before (the scan must not be delayed, and a big folder takes seconds to scan).
+void CPlugin::RefreshPresetFolderForFile(const wchar_t* szPresetFile) {
+  if (!szPresetFile || !szPresetFile[0])
+    return;
+
+  lstrcpynW(m_szPresetSelectAfterScan, szPresetFile, MAX_PATH);
+
+  wchar_t szDir[MAX_PATH];
+  lstrcpynW(szDir, szPresetFile, MAX_PATH);
+  size_t len = wcslen(szDir);
+  while (len > 0 && szDir[len - 1] != L'\\' && szDir[len - 1] != L'/')
+    szDir[--len] = L'\0';
+  if (len == 0)
+    return;  // no folder part: nothing to re-read
+
+  if (!ChangePresetDir(szDir, m_szPresetDir, true, true)) {
+    m_szPresetSelectAfterScan[0] = 0;  // no scan will run, so nothing may stay selected
+  }
 }
 
 int CPlugin::ToggleSpout() {

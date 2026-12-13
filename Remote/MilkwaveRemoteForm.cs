@@ -1192,6 +1192,9 @@ namespace MilkwaveRemote {
       autoScanTimer.Interval = 2000;
       autoScanTimer.Tick += AutoScanTimer_Tick;
 
+      // The instance dropdown must not list Visualizers that were closed meanwhile.
+      cboVisualizerInstance.DropDown += cboVisualizerInstance_DropDown;
+
       // Create the window handle BEFORE the visualizer connection is made (see
       // StartDeferredInitialization). The visualizer replies to our STATE request immediately
       // (SETTINGS, SIGNAL|COVER_CHANGED, ...) and Control.InvokeRequired returns FALSE while a
@@ -1577,6 +1580,10 @@ namespace MilkwaveRemote {
     /// the message is sent to all discovered instances; otherwise only the connected one.
     /// </summary>
     private bool PipeSend(string message) {
+      if (chkVisualizerMulti.Checked) {
+        // Notice a Visualizer that was closed since the last scan before talking to the rest.
+        RefreshDiscoveredInstances();
+      }
       if (chkVisualizerMulti.Checked && (_discoveredInstances.Count > 0 || _activeNetworkTargets.Count > 0)) {
         return SendToAllInstances(message);
       }
@@ -1604,10 +1611,12 @@ namespace MilkwaveRemote {
       foreach (var (pid, name, exePath) in _discoveredInstances) {
         if (pid == activePipePid && IsPipeConnected) {
           if (_activeClient!.Send(message)) anySuccess = true;
-        } else {
+        } else if (PipeClient.IsVisualizerAlive(pid)) {
           try {
             using var tempClient = new PipeClient();
-            if (tempClient.Connect(pid)) {
+            // Short timeout: this runs on the UI thread and an instance may have been
+            // closed between the scan and this send.
+            if (tempClient.Connect(pid, 500)) {
               if (tempClient.Send(message)) anySuccess = true;
             }
           } catch { }
@@ -1653,6 +1662,15 @@ namespace MilkwaveRemote {
         .Where(target => target.Active)
         .ToList();
 
+      RebuildInstanceCombo(0);
+    }
+
+    /// <summary>
+    /// Rebuilds the instance combo from _discoveredInstances and the active network targets,
+    /// selecting <paramref name="preferredIndex"/> without raising SelectedIndexChanged (which
+    /// would reconnect).
+    /// </summary>
+    private void RebuildInstanceCombo(int preferredIndex) {
       cboVisualizerInstance.SelectedIndexChanged -= cboWindowTitle_SelectedIndexChanged;
       cboVisualizerInstance.Items.Clear();
 
@@ -1670,8 +1688,56 @@ namespace MilkwaveRemote {
         cboVisualizerInstance.Items.Add("No visualizers");
       }
       cboVisualizerInstance.Enabled = anyEntries;
-      cboVisualizerInstance.SelectedIndex = 0;
+
+      if (preferredIndex < 0 || preferredIndex >= cboVisualizerInstance.Items.Count) {
+        preferredIndex = 0;
+      }
+      cboVisualizerInstance.SelectedIndex = preferredIndex;
       cboVisualizerInstance.SelectedIndexChanged += cboWindowTitle_SelectedIndexChanged;
+    }
+
+    /// <summary>
+    /// Re-reads the running instances and rebuilds the instance combo when the set changed,
+    /// e.g. after one of several Visualizers was closed. A closed instance must not stay in
+    /// the list: every Multi-send would then wait out the pipe connect timeout on its dead
+    /// pipe and the Remote looked frozen. The selection is preserved by PID.
+    /// </summary>
+    private void RefreshDiscoveredInstances() {
+      var instances = PipeClient.DiscoverVisualizers();
+
+      // The *connected* Visualizer closing is handled by OnPipeDisconnected, which rescans
+      // and reconnects; leave that path alone instead of half-updating the combo here.
+      int activePid = (_activeClient is PipeClient activePipe && activePipe.IsConnected) ? activePipe.ConnectedPid : 0;
+      if (activePid != 0 && instances.All(instance => instance.pid != activePid))
+        return;
+
+      if (instances.Count == _discoveredInstances.Count &&
+          instances.Select(instance => instance.pid).SequenceEqual(_discoveredInstances.Select(instance => instance.pid))) {
+        return; // nothing changed - keep the combo and selection untouched
+      }
+
+      int selectedIndex = cboVisualizerInstance.SelectedIndex;
+      int selectedPid = 0;
+      string selectedNetworkName = "";
+      if (selectedIndex >= 0 && selectedIndex < _discoveredInstances.Count) {
+        selectedPid = _discoveredInstances[selectedIndex].pid;
+      } else if (selectedIndex >= _discoveredInstances.Count) {
+        int networkIndex = selectedIndex - _discoveredInstances.Count;
+        if (networkIndex < _activeNetworkTargets.Count) {
+          selectedNetworkName = _activeNetworkTargets[networkIndex].Name;
+        }
+      }
+
+      _discoveredInstances = instances;
+
+      int newIndex = selectedPid != 0 ? _discoveredInstances.FindIndex(instance => instance.pid == selectedPid) : -1;
+      if (newIndex < 0 && selectedNetworkName.Length > 0) {
+        int networkIndex = _activeNetworkTargets.FindIndex(target => target.Name == selectedNetworkName);
+        if (networkIndex >= 0) {
+          newIndex = _discoveredInstances.Count + networkIndex;
+        }
+      }
+      RebuildInstanceCombo(newIndex);
     }
 
     /// <summary>
@@ -1971,6 +2037,14 @@ namespace MilkwaveRemote {
         if (netIdx < _activeNetworkTargets.Count)
           ConnectToNetworkTarget(_activeNetworkTargets[netIdx]);
       }
+    }
+
+    /// <summary>
+    /// The list is about to be shown: drop instances that were closed since the last scan, so
+    /// a closed Visualizer does not linger in the selection.
+    /// </summary>
+    private void cboVisualizerInstance_DropDown(object? sender, EventArgs e) {
+      RefreshDiscoveredInstances();
     }
 
     private void OnPipeDisconnected() {

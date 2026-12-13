@@ -1,7 +1,8 @@
 ## v4.3 (unreleased)
 * Visualizer
   - Fixed "preset not found" error when changing presets very fast
-  - Dropping a preset onto the window no longer freezes the Visualizer: the drop used to rescan the dropped file's preset folder on the UI thread (every preset in the folder is opened and its header parsed, seconds for folders with thousands of files), and a DirectX device reset could wait for a background shader compile without a limit. The folder is now only rescanned when it really changes, that scan runs in the background, and waiting for the shader compile is bounded; scans that take longer than half a second are written to the Visualizer log
+  - Dropping a preset onto the window no longer freezes the Visualizer: the drop used to rescan the dropped file's preset folder on the UI thread (every preset in the folder is opened and its header parsed, seconds for folders with thousands of files), and a DirectX device reset could wait for a background shader compile without a limit. That folder scan now runs in the background, and waiting for the shader compile is bounded; scans that take longer than half a second are written to the Visualizer log
+  - Opening a preset from Explorer (also into a running Visualizer) or dropping one onto the window re-reads that preset's folder, also when it already is the current one: presets that were deleted from it outside the Visualizer no longer stay in the preset list, and the opened preset stays selected in the rebuilt list
   - Fixed messages and song titles not showing when the render quality is below 100%
   - Fixed the album cover being pixelated when the render quality is below 100%
   - Added medium and large DVD Video cover modes that bounce off screen edges at a reduced speed; Fullscreen fit avoids the Desktop Mode taskbar and comes before Fullscreen (Move) in the C-key cycle
@@ -10,7 +11,9 @@
   - Black Mode (Ctrl+F12) presents the finished frame once, like a normal preset frame: it used to present the clear-only frame mid-frame as well, so every second refresh showed a blank image, which made the album cover motion look less smooth than with a preset
   - Desktop Mode (Ctrl+F9) can cover a specific monitor; Shift+F9 cycles all monitors, the primary monitor and each connected monitor
   - Watermark Mode (Ctrl+Shift+F9) leaves Desktop Mode first, so switching from Desktop Mode to Watermark Mode works instead of leaving a broken window
+  - Always On Top (F7) stays enabled across fullscreen, borderless fullscreen and multi-monitor stretch; entering fullscreen used to switch it off and the window came back without it
   - Releases ship the precompiled shader cache of the slowest presets, so they start without the compile delay on first use
+  - The first preset of a session (a `.milk` file opened from Explorer, or the configured startup preset) now also compiles in the background: a preset that needs more than a moment shows the "Compiling <name>" notification on a dark window instead of a frozen, empty Visualizer with no feedback, and ESC cancels it. A cached or quick preset still applies before the first frame is presented, so normal starts do not flash a black window
   - Animation time can be slowed down or sped up (Ctrl+T / Ctrl+Shift+T, 0–4x in steps of 0.05) and reset to normal speed (Ctrl+Alt+T), without jumps in the running animation; `SET_TIME` sets the animation clock directly and the N-key monitor shows the speed factor. Notifications, messages, song titles, preset info, lyrics, the album cover and the cross-fade between presets keep their real-time timing, so slowing the animation no longer stretches how long they stay on screen, how fast the cover moves or how long a preset transition takes. The factor is saved as `[Settings] fTimeFactor` and applied on the next start, and every change is sent to the Remote so its Time box stays in sync
   - Viusalizer HDR output (Ctrl+Alt+H)
   - HDR output follows the display by default: `bHdrEnabled=detect` in settings.ini enables HDR only when Windows reports the Visualizer's display as HDR, and an explicit `0`/`1` (written when you toggle HDR) overrides it
@@ -29,9 +32,11 @@
   - The album cover no longer inherits the preset's texture sampler state: it is always drawn filtered and with clamped addressing, so the outer texel row/column stops mixing with the opposite edge (a flickering rim while the cover moves) and point-filtered presets no longer make it crawl
   - B shows the song info again, like Ctrl+Space, and re-shows the cover unless the cover display is off; Ctrl+B still cycles the song info display mode
   - The DVD Video cover styles move 30% faster
+  - The N-key info monitor draws all of its text in a smaller font (75% of the system font), so the overlay covers less of the preset
 
 * Remote
   - Startup UI Optimization
+  - Multi mode notices when one of the Visualizers was closed: the closed instance is dropped from the instance list (also when the dropdown is opened) instead of making every following command wait out the pipe connect timeout on its dead pipe, which looked like a frozen Remote
   - Preset filter (Ctrl+F) only applies with 3 or more characters
   - Tabs hidden by the visualizer's ShowTab* settings no longer flash up briefly when the Remote starts
   - Fixed the "Control txtMidi1Label missing" status bar error when the MIDI tab (or any other tab hidden by ShowTab*) is hidden at startup

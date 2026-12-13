@@ -16,6 +16,12 @@
 // never finish (pathological shaders), so nothing on the render/UI path may block on it forever.
 static constexpr DWORD kPresetCompileWaitMs = 1500;
 
+// The first preset of a session (a file opened from Explorer, or the configured startup preset) has
+// no previous preset to keep rendering, so a short compile is allowed to finish before the first
+// frame is presented - otherwise every start would flash an empty black window. Presets that need
+// longer keep compiling in the background, where the "Compiling <name>" notification can be shown.
+static constexpr DWORD kStartupPresetCompileWaitMs = 400;
+
 void CPlugin::PrevPreset(float fBlendTime) {
   if (m_RemotePresetLink) {
     PostMessageToMilkwaveRemote(WM_USER_PREV_PRESET);
@@ -785,13 +791,26 @@ bool CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
 
   const bool hasPresetShaders =
       (m_pNewState->m_nWarpPSVersion > 0 || m_pNewState->m_nCompPSVersion > 0);
-  // The first preset of a session is always applied right away, even with background compilation:
-  // there is no previous preset that could keep rendering, so until the compile finished the
-  // window would show the empty default scene ("no preset") for a moment after startup.
-  const bool bBackgroundCompile = m_ShaderCaching && m_nMaxPSVersion > 0 && hasPresetShaders && m_bInitialPresetSelected;
+  // Shader presets compile their bytecode on a background thread so the current preset can keep
+  // rendering while that happens; that also applies to the very first preset of a session. Compiling
+  // it on the render thread instead (as it used to) blocked the whole window: a slow preset opened
+  // from Explorer started with a frozen, empty window and no "Compiling <name>" notification, because
+  // the render loop that draws the notification never got to run.
+  const bool bBackgroundCompile = m_ShaderCaching && m_nMaxPSVersion > 0 && hasPresetShaders;
   if (bBackgroundCompile) {
     m_nLoadingPreset = 1;  // LoadPresetTick() waits for the compile to finish
     StartPendingPresetCompile();
+
+    // First preset of the session: let a cached or quick build finish right here, so the preset is
+    // applied (as before) before the first frame is presented. A slower one is left to the render
+    // loop, which shows the notification over the still empty scene instead of hanging.
+    if (!m_bInitialPresetSelected && fBlendTime == 0 && m_hPresetCompileThread &&
+        WaitForSingleObject(m_hPresetCompileThread, kStartupPresetCompileWaitMs) == WAIT_OBJECT_0) {
+      StopPendingPresetCompile(false);
+      LoadShaders(&m_NewShaders, m_pNewState, false, false);
+      m_nLoadingPreset = 8;
+      LoadPresetTick();
+    }
   } else if (fBlendTime == 0) {
     // No background compile: load shaders now (if caching is disabled) and apply immediately.
     if (hasPresetShaders && m_nMaxPSVersion > 0)
@@ -1324,10 +1343,15 @@ retry:
     // finally, try to re-select the most recently-used preset in the list
     g_plugin.m_nPresetListCurPos = 0;
     if (bTryReselectCurrentPreset) {
-      if (g_plugin.m_szCurrentPresetFile[0]) {
+      // A preset that was just opened (dropped onto the window or started from Explorer) wins over
+      // the one that is still playing: its folder is re-read before the load starts, so the scan
+      // can end before m_szCurrentPresetFile names it.
+      const wchar_t* szReselect = g_plugin.m_szPresetSelectAfterScan[0] ? g_plugin.m_szPresetSelectAfterScan
+                                                                      : g_plugin.m_szCurrentPresetFile;
+      if (szReselect[0]) {
         // try to automatically seek to the last preset loaded
-        wchar_t* p = wcsrchr(g_plugin.m_szCurrentPresetFile, L'\\');
-        p = (p) ? (p + 1) : g_plugin.m_szCurrentPresetFile;
+        const wchar_t* p = wcsrchr(szReselect, L'\\');
+        p = (p) ? (p + 1) : szReselect;
         for (int i = g_plugin.m_nDirs; i < g_plugin.m_nPresets; i++) {
           if (wcscmp(p, g_plugin.m_presets[i].szFilename.c_str()) == 0) {
             g_plugin.m_nPresetListCurPos = i;
@@ -1338,6 +1362,7 @@ retry:
         }
       }
     }
+    g_plugin.m_szPresetSelectAfterScan[0] = 0;
   }
 
   LeaveCriticalSection(&g_cs);

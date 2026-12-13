@@ -291,6 +291,7 @@ void CPlugin::MyPreInitialize() {
   m_nCurrentPreset = -1;
   m_szCurrentPresetFile[0] = 0;
   m_szLoadingPreset[0] = 0;
+  m_szPresetSelectAfterScan[0] = 0;
   // m_szPresetDir[0] = 0; // will be set @ end of this function
   m_bPresetListReady = false;
   m_szUpdatePresetMask[0] = 0;

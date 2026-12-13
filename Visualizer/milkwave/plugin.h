@@ -715,6 +715,10 @@ class CPlugin : public CPluginShell {
   //   Note that this is NOT the same as the currently-highlighted preset! (that's m_nPresetListCurPos)
   //   Be careful - this can be -1 if the user changed dir. & a new preset hasn't been loaded yet.
   wchar_t m_szCurrentPresetFile[512];  // w/o path.  this is always valid (unless no presets were found)
+  // Full path of a preset that a rebuilt preset list must select once the scan is done. Set when a
+  // folder is re-read for a preset that was opened from Explorer or dropped onto the window: the
+  // scan then starts before the load, so m_szCurrentPresetFile still names the old preset.
+  wchar_t m_szPresetSelectAfterScan[MAX_PATH] = {};
   PresetList m_presets;
   void UpdatePresetList(bool bBackground = false, bool bForce = false, bool bTryReselectCurrentPreset = true);
   wchar_t m_szUpdatePresetMask[MAX_PATH];
@@ -1195,6 +1199,9 @@ class CPlugin : public CPluginShell {
   void KillAllSprites();
   void KillAllSupertexts();
   bool ChangePresetDir(wchar_t* newDir, wchar_t* oldDir, bool bBackground = true, bool bTryReselectCurrentPreset = false);
+  // Re-reads the folder of szPresetFile in the background, even when it already is the current
+  // preset folder, and keeps that preset selected in the rebuilt list.
+  void RefreshPresetFolderForFile(const wchar_t* szPresetFile);
   int ToggleSpout();
   int SetSpoutFixedSize(bool toggleSwitch, bool showNotifications);
   virtual void OnAltK();

@@ -36,8 +36,8 @@ void CPlugin::AdjustTimeFactor(float delta) {
 }
 
 void CPlugin::ResetTimeFactor() {
-  const bool changed = m_timeFactor != 1.0f;
-  SetTimeFactor(1.0f);
+  const bool changed = m_timeFactor != kDefaultTimeFactor;
+  SetTimeFactor(kDefaultTimeFactor);
   if (changed)
     NotifyTimeFactorChanged();
   ShowTimeFactorNotification();

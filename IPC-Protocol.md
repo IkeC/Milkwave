@@ -72,7 +72,7 @@ Two differences from the pipe matter when writing a network client:
 - `|` separates the fields of a grouped message, so text values (messages, paths, lyrics) must not contain a literal `|`; the Visualizer sanitizes the state strings it emits the same way. The one exception is `SIGNAL|SET_INPUTMIX_LUMAKEY=<threshold>|<softness>`, which uses `|` between its two values.
 - Numbers always use `.` as the decimal separator - a localized comma is not accepted.
 - Booleans are `1` and `0`.
-- Paths are absolute Windows paths. `PRESET=` switches the preset directory to the file's folder before loading, so presets still resolve their neighbours correctly.
+- Paths are absolute Windows paths. `PRESET=` switches the preset directory to the file's folder before loading, so presets still resolve their neighbours correctly. `OPEN_PRESET=` also re-reads that folder, so presets deleted from it outside the Visualizer no longer appear in its preset list.
 - Names are matched as prefixes, so extra text appended to a command that takes no value is not rejected. Send exactly what the tables below name.
 
 ## Commands
@@ -102,6 +102,7 @@ MDropDX12 understands a larger signal table (extra display signals plus `NEXT_PR
 | Command | Effect |
 | --- | --- |
 | `PRESET=<path>` | Switch to the preset's folder and load the file with a one second blend |
+| `OPEN_PRESET=<path>` | Same as `PRESET=`, but re-reads the preset's folder first (background scan). Sent when a `.milk` file is opened in Explorer while a Visualizer is already running |
 | `CLEARPRESET` | Unload the current preset (blank output) |
 | `QUICKSAVE` | Save the running preset to `resources\presets\Quicksave` |
 | `QUICKSAVE2` | Save the running preset to `resources\presets\Quicksave2` |
