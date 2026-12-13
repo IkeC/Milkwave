@@ -115,6 +115,8 @@ class CPluginShell {
   LPD3DXFONT GetFont(eFontIndex idx);  // returns a D3DX font handle for drawing text; see shell_defines.h for the definition of the 'eFontIndex' enum.
   LPD3DXFONT GetItalicFont();
   int GetItalicFontHeight();
+  LPD3DXFONT GetInfoMonitorFont();  // scaled-down system font for the 'N' debug overlay
+  int GetInfoMonitorFontHeight();
   int GetFontHeight(eFontIndex idx);  // returns the height of the font, in pixels; see shell_defines.h for the definition of the 'eFontIndex' enum.
   bool IsFullResTextOverlayActive() const { return m_bFullResTextOverlayActive || m_bHdrFullResTextOverlay; }
   void CopyBackBufferToFullResOverlay();
@@ -181,7 +183,8 @@ class CPluginShell {
   int m_show_help;
 
   float m_frameFactor = 1.0f;
-  float m_timeFactor = 1.0f;
+  static constexpr float kDefaultTimeFactor = 1.0f;
+  float m_timeFactor = kDefaultTimeFactor;
   float m_fpsFactor = 1.0f;
 
   float m_VisIntensity = 1.0f;
@@ -233,6 +236,10 @@ class CPluginShell {
   LPD3DXFONT m_d3dx_font_full[NUM_BASIC_FONTS + NUM_EXTRA_FONTS] = {};
   LPD3DXFONT m_italic_font_full = NULL;
   int m_italic_font_height_full = 0;
+  LPD3DXFONT m_info_monitor_font = NULL;
+  LPD3DXFONT m_info_monitor_font_full = NULL;
+  int m_info_monitor_font_height = 0;
+  int m_info_monitor_font_height_full = 0;
   LPD3DXFONT m_d3dx_desktop_font;
   HFONT m_font[NUM_BASIC_FONTS + NUM_EXTRA_FONTS];
   HFONT m_font_desktop;

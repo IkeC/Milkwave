@@ -379,7 +379,7 @@ void ToggleStretch(HWND hwnd) {
 
     SetWindowLongW(hwnd, GWL_STYLE, lastWindowStyle);
     SetWindowLongW(hwnd, GWL_EXSTYLE, lastWindowStyleEx);
-    SetWindowPos(hwnd, HWND_NOTOPMOST, lastRect.left, lastRect.top, width, height, SWP_DRAWFRAME | SWP_FRAMECHANGED);
+    SetWindowPos(hwnd, (g_plugin.m_bAlwaysOnTop || borderless) ? HWND_TOPMOST : HWND_NOTOPMOST, lastRect.left, lastRect.top, width, height, SWP_DRAWFRAME | SWP_FRAMECHANGED);
     SetWindowPos(hwnd, 0, 0, 0, 0, 0, SWP_DRAWFRAME | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
     if (borderless) {
       SetWindowLongW(hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
@@ -458,12 +458,12 @@ static void ToggleBorderlessFullscreen(HWND hWnd, bool watermarkMode) {
 
         SetWindowPos(
             hWnd,
-            g_plugin.m_WindowBorderless ? HWND_TOPMOST : HWND_NOTOPMOST,
+            g_plugin.m_bAlwaysOnTop ? HWND_TOPMOST : HWND_NOTOPMOST,
             g_plugin.m_WindowX,
             g_plugin.m_WindowY,
             g_plugin.m_WindowWidth,
             g_plugin.m_WindowHeight,
-            SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
+            SWP_FRAMECHANGED | SWP_NOACTIVATE);
 
         // Restore the previous clickthrough state
         if (clickthrough != previousClickthrough) {
@@ -500,10 +500,13 @@ static void ToggleBorderlessFullscreen(HWND hWnd, bool watermarkMode) {
         style |= WS_POPUP;                // Add popup style for borderless
         SetWindowLongPtr(hWnd, GWL_STYLE, style);
 
-        // Set the window position and size to fit the work area
+        // Set the window position and size to fit the work area. Always-on-top is
+        // kept when it was enabled before entering this mode. Watermark Mode has to
+        // be topmost, but must not overwrite the user's setting: leaving the mode
+        // restores whatever was active before.
         SetWindowPos(
             hWnd,
-            isShiftPressed ? HWND_TOPMOST : HWND_NOTOPMOST,
+            (isShiftPressed || g_plugin.m_bAlwaysOnTop) ? HWND_TOPMOST : HWND_NOTOPMOST,
             workArea.left,
             workArea.top,
             workArea.right - workArea.left,
@@ -520,7 +523,9 @@ static void ToggleBorderlessFullscreen(HWND hWnd, bool watermarkMode) {
           // SetLayeredWindowAttributes(hWnd, 0, (BYTE)(g_plugin.m_WindowWatermarkModeOpacity * 255), LWA_ALPHA);
         }
 
-        g_plugin.m_bAlwaysOnTop = isShiftPressed;  // Set always on top based on Shift key state
+        // m_bAlwaysOnTop is intentionally left untouched: Watermark Mode is temporarily
+        // topmost (see above), but the user's always-on-top setting has to survive the
+        // round trip through fullscreen.
         borderless = true;
       }
     }
@@ -563,7 +568,7 @@ static void ToggleFullScreen(HWND hwnd) {
       fullscreen = false;
       SetWindowLongW(hwnd, GWL_STYLE, lastWindowStyle);
       SetWindowLongW(hwnd, GWL_EXSTYLE, lastWindowStyleEx);
-      SetWindowPos(hwnd, HWND_NOTOPMOST, lastRect.left, lastRect.top,
+      SetWindowPos(hwnd, g_plugin.m_bAlwaysOnTop ? HWND_TOPMOST : HWND_NOTOPMOST, lastRect.left, lastRect.top,
                    lastRect.right - lastRect.left, lastRect.bottom - lastRect.top,
                    SWP_DRAWFRAME | SWP_FRAMECHANGED);
     }
@@ -587,7 +592,7 @@ static void ToggleFullScreen(HWND hwnd) {
 
     SetWindowLongW(hwnd, GWL_STYLE, lastWindowStyle);
     SetWindowLongW(hwnd, GWL_EXSTYLE, lastWindowStyleEx);
-    SetWindowPos(hwnd, HWND_NOTOPMOST, lastRect.left, lastRect.top, width, height, SWP_DRAWFRAME | SWP_FRAMECHANGED);
+    SetWindowPos(hwnd, (g_plugin.m_bAlwaysOnTop || borderless) ? HWND_TOPMOST : HWND_NOTOPMOST, lastRect.left, lastRect.top, width, height, SWP_DRAWFRAME | SWP_FRAMECHANGED);
     SetWindowPos(hwnd, 0, 0, 0, 0, 0, SWP_DRAWFRAME | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
     if (borderless) {
       SetWindowLongW(hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
@@ -3553,7 +3558,7 @@ static void BringVisualizerToFront(HWND hwnd) {
 }
 
 // Opening a .milk file while a visualizer runs must not start a second instance:
-// send the file to the running one as a PRESET= pipe message and let this process
+// send the file to the running one as an OPEN_PRESET= pipe message and let this process
 // exit. Without a running instance the path is remembered so the engine loads it
 // instead of the configured startup preset and switches the preset folder to the
 // file's folder (see m_szCommandLinePreset).
@@ -3571,7 +3576,7 @@ static bool ForwardPresetFileToRunningInstance() {
     swprintf_s(pipeName, L"\\\\.\\pipe\\Milkwave_%u", targetPid);
     HANDLE hPipe = CreateFileW(pipeName, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
     if (hPipe != INVALID_HANDLE_VALUE) {
-      const std::wstring message = L"PRESET=" + presetFile;
+      const std::wstring message = L"OPEN_PRESET=" + presetFile;
       DWORD written = 0;
       // UTF-16 including the terminating NUL, like the other pipe clients.
       WriteFile(hPipe, message.c_str(), (DWORD)((message.size() + 1) * sizeof(wchar_t)), &written, nullptr);

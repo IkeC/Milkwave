@@ -22,6 +22,12 @@
     h = GetFontHeight(n); \
   }
 
+#define SelectInfoFont()            \
+  {                                 \
+    pFont = GetInfoMonitorFont();   \
+    h = GetInfoMonitorFontHeight(); \
+  }
+
 #define MyTextOut_BGCOLOR(str, corner, bDarkBox, boxColor)                                                                                                                                                              \
   {                                                                                                                                                                                                                     \
     SetRect(&r, 0, 0, xR - xL, 2048);                                                                                                                                                                                   \
@@ -1157,7 +1163,7 @@ void CPlugin::MyRenderUI(
 
     // d) debug information
     if (m_bShowDebugInfo) {
-      SelectFont(SIMPLE_FONT);
+      SelectInfoFont();
       DWORD color = GetFontColor(SIMPLE_FONT);
 
       if (::milkwave.currentArtist.length() || ::milkwave.currentTitle.length()) {
@@ -1182,7 +1188,7 @@ void CPlugin::MyRenderUI(
       MyTextOut_Color(buf, MTO_UPPER_LEFT, color);
 
       const float presetElapsed = (float)(GetTime() - m_fPresetDisplayStartTime);
-      if (m_timeFactor == 1.0f) {
+      if (m_timeFactor == kDefaultTimeFactor) {
         swprintf(buf, L"  %6.2f %s", presetElapsed, L"time");
       } else {
         swprintf(buf, L"  %6.2f time (x %.2f)", presetElapsed, m_timeFactor);

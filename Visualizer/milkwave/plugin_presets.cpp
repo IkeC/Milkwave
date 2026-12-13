@@ -1324,10 +1324,15 @@ retry:
     // finally, try to re-select the most recently-used preset in the list
     g_plugin.m_nPresetListCurPos = 0;
     if (bTryReselectCurrentPreset) {
-      if (g_plugin.m_szCurrentPresetFile[0]) {
+      // A preset that was just opened (dropped onto the window or started from Explorer) wins over
+      // the one that is still playing: its folder is re-read before the load starts, so the scan
+      // can end before m_szCurrentPresetFile names it.
+      const wchar_t* szReselect = g_plugin.m_szPresetSelectAfterScan[0] ? g_plugin.m_szPresetSelectAfterScan
+                                                                      : g_plugin.m_szCurrentPresetFile;
+      if (szReselect[0]) {
         // try to automatically seek to the last preset loaded
-        wchar_t* p = wcsrchr(g_plugin.m_szCurrentPresetFile, L'\\');
-        p = (p) ? (p + 1) : g_plugin.m_szCurrentPresetFile;
+        const wchar_t* p = wcsrchr(szReselect, L'\\');
+        p = (p) ? (p + 1) : szReselect;
         for (int i = g_plugin.m_nDirs; i < g_plugin.m_nPresets; i++) {
           if (wcscmp(p, g_plugin.m_presets[i].szFilename.c_str()) == 0) {
             g_plugin.m_nPresetListCurPos = i;
@@ -1338,6 +1343,7 @@ retry:
         }
       }
     }
+    g_plugin.m_szPresetSelectAfterScan[0] = 0;
   }
 
   LeaveCriticalSection(&g_cs);

@@ -1,4 +1,4 @@
-﻿using MilkwaveRemote.Helper;
+using MilkwaveRemote.Helper;
 using System.Windows.Forms;
 
 namespace MilkwaveRemote

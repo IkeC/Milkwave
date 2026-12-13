@@ -717,44 +717,44 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
         milkwave_amp_right = 1.0f;  // Default value
       }
     }
-  } else if (wcsncmp(sMessage, L"PRESET=", 7) == 0) {
-    // Find the position of ".milk" in the string
-    // wchar_t* pos = wcsstr(sMessage, L".milk");
-    // if (pos) {
-    //   // Keep everything up to and including ".milk"
-    //   pos[5] = L'\0'; // Truncate the string after ".milk"
-    // }
-    std::wstring message(sMessage + 7);  // Remove "PRESET="
+  } else if (wcsncmp(sMessage, L"PRESET=", 7) == 0 || wcsncmp(sMessage, L"OPEN_PRESET=", 12) == 0) {
+    // OPEN_PRESET= is what opening a .milk file in Explorer sends to a running Visualizer: that
+    // file's folder is re-read, so presets that were deleted from it outside the Visualizer do not
+    // stay in the list. PRESET= (Remote, scripts) selects a file the Visualizer already lists and
+    // only switches the folder when it really differs.
+    const bool bReopenFolder = (wcsncmp(sMessage, L"OPEN_PRESET=", 12) == 0);
+    std::wstring message(sMessage + (bReopenFolder ? 12 : 7));
 
-    size_t pos = message.find_last_of(L"\\/");
-    std::wstring sPath;
-    std::wstring sFilename;
-    if (pos != std::wstring::npos) {
-      // Extract the path up to and including the last separator
-      sPath = message.substr(0, pos + 1);
-      // Extract the filename after the last separator
-      sFilename = message.substr(pos + 1);
+    if (bReopenFolder) {
+      g_plugin.RefreshPresetFolderForFile(message.c_str());
     } else {
-      // If no separator is found, assume the fullPath is just a filename
-      sFilename = message;
-    }
+      size_t pos = message.find_last_of(L"\\/");
+      std::wstring sFilename;
+      if (pos != std::wstring::npos) {
+        // Extract the path up to and including the last separator
+        std::wstring sPath = message.substr(0, pos + 1);
+        // Extract the filename after the last separator
+        sFilename = message.substr(pos + 1);
 
-    if (sPath.length() > 0) {
-      // Ensure 'sNewPath' is zero-terminated before using it in wcscmp
-      wchar_t sNewPath[MAX_PATH];
-      wcscpy_s(sNewPath, sPath.c_str());
-      // ensure it is zero-terminated
-      sNewPath[MAX_PATH - 1] = L'\0';
-      if (wcscmp(sNewPath, g_plugin.m_szPresetDir) != 0) {
-        g_plugin.ChangePresetDir(sNewPath, g_plugin.m_szPresetDir);
+        // Ensure 'sNewPath' is zero-terminated before using it in wcscmp
+        wchar_t sNewPath[MAX_PATH];
+        wcscpy_s(sNewPath, sPath.c_str());
+        // ensure it is zero-terminated
+        sNewPath[MAX_PATH - 1] = L'\0';
+        if (wcscmp(sNewPath, g_plugin.m_szPresetDir) != 0) {
+          g_plugin.ChangePresetDir(sNewPath, g_plugin.m_szPresetDir);
+        }
+      } else {
+        // If no separator is found, assume the fullPath is just a filename
+        sFilename = message;
       }
-    }
 
-    // try to set the current preset index
-    for (size_t i = 0; i < m_presets.size(); i++) {
-      if (wcscmp(m_presets[i].szFilename.c_str(), sFilename.c_str()) == 0) {
-        m_nCurrentPreset = (int)i;
-        break;
+      // try to set the current preset index
+      for (size_t i = 0; i < m_presets.size(); i++) {
+        if (wcscmp(m_presets[i].szFilename.c_str(), sFilename.c_str()) == 0) {
+          m_nCurrentPreset = (int)i;
+          break;
+        }
       }
     }
 
