@@ -3,7 +3,11 @@
 
 #include "plugin.h"
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
+#include <cwchar>
+#include <cwctype>
+#include <limits>
 #include "plugin_internals.h"
 #include "utility.h"
 #include "support.h"
@@ -11,6 +15,30 @@
 #include "defines.h"
 #include "shell_defines.h"
 #include "wasabi.h"
+
+// Window coordinates can be negative on monitors left of or above the primary display.
+// GetPrivateProfileIntW returns an unsigned value, so a negative coordinate would wrap
+// around and place the window off-screen. Parse it as a signed integer instead.
+static int ReadWindowCoordinate(const wchar_t* key, int fallback, const wchar_t* iniFile) {
+  wchar_t text[32];
+  const DWORD length = GetPrivateProfileStringW(L"Milkwave", key, L"", text, _countof(text), iniFile);
+  if (length == 0 || length == _countof(text) - 1) {
+    return fallback;
+  }
+
+  wchar_t* end = nullptr;
+  errno = 0;
+  const long value = std::wcstol(text, &end, 10);
+  if (end == text || errno == ERANGE ||
+      value <= (std::numeric_limits<int>::min)() || value > (std::numeric_limits<int>::max)()) {
+    return fallback;  // INT_MIN is CW_USEDEFAULT, not a window coordinate.
+  }
+
+  while (std::iswspace(*end)) {
+    ++end;
+  }
+  return *end == L'\0' ? static_cast<int>(value) : fallback;
+}
 
 // Desktop Mode area: "all" (virtual desktop), "primary" or the GDI device name of a specific
 // monitor (e.g. "\\.\DISPLAY2"). "current" was a v4.2 option and now reads as "primary", so
@@ -689,8 +717,8 @@ void CPlugin::MyReadConfig() {
   fOpacity = GetPrivateProfileFloatW(L"Milkwave", L"WindowOpacity", fOpacity, pIni);
   m_WindowWatermarkModeOpacity = GetPrivateProfileFloatW(L"Milkwave", L"WindowWatermarkModeOpacity", m_WindowWatermarkModeOpacity, pIni);
   m_WindowDesktopModeOpacity = GetPrivateProfileFloatW(L"Milkwave", L"WindowDesktopModeOpacity", m_WindowDesktopModeOpacity, pIni);
-  m_WindowX = GetPrivateProfileIntW(L"Milkwave", L"WindowX", m_WindowX, pIni);
-  m_WindowY = GetPrivateProfileIntW(L"Milkwave", L"WindowY", m_WindowY, pIni);
+  m_WindowX = ReadWindowCoordinate(L"WindowX", m_WindowX, pIni);
+  m_WindowY = ReadWindowCoordinate(L"WindowY", m_WindowY, pIni);
   m_WindowWidth = GetPrivateProfileIntW(L"Milkwave", L"WindowWidth", m_WindowWidth, pIni);
   m_WindowHeight = GetPrivateProfileIntW(L"Milkwave", L"WindowHeight", m_WindowHeight, pIni);
   m_WindowFixedWidth = GetPrivateProfileIntW(L"Milkwave", L"WindowFixedWidth", m_WindowFixedWidth, pIni);

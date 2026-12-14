@@ -105,6 +105,11 @@ char keyMappings[8];
 // hidden and shown again in separate composition cycles, so the show is delayed by a timer.
 #define IDT_DESKTOP_MODE_RESHOW 43
 #define DESKTOP_MODE_RESHOW_DELAY_MS 120
+// Explorer can replace its desktop windows (wallpaper or work-area changes, a shell
+// restart). These retry a desktop re-attach shortly afterwards and verify it periodically.
+#define IDT_DESKTOP_MODE_REFRESH 44
+#define IDT_DESKTOP_MODE_WATCHDOG 45
+#define DESKTOP_MODE_REFRESH_DELAY_MS 500
 
 // SPOUT
 // ===============================================
@@ -138,6 +143,8 @@ static bool desktopModePreviousColorKey = false;  // Transparency Mode (colour k
 // Set when the taskbar jump list's "Toggle Desktop Mode" task starts this process
 // because no running visualizer answered on the old instance's pipe.
 static bool startInDesktopModeFromJumpList = false;
+// Same for the "Toggle Watermark Mode" task.
+static bool startInWatermarkModeFromJumpList = false;
 // A Watermark Mode request that had to leave Desktop Mode first is remembered until the
 // restored window is shown again (see ToggleWatermarkMode and IDT_DESKTOP_MODE_RESHOW).
 static bool pendingWatermarkMode = false;
@@ -151,6 +158,7 @@ static const wchar_t kDesktopControllerClass[] = L"MilkwaveDesktopController";
 static const wchar_t kMilkwaveAppUserModelId[] = L"IkeC.Milkwave.Visualizer";
 static const wchar_t kFlashInfoJumpListArgument[] = L"--flash-info=";
 static const wchar_t kDesktopModeJumpListArgument[] = L"--toggle-desktop-mode=";
+static const wchar_t kWatermarkModeJumpListArgument[] = L"--toggle-watermark-mode=";
 static const wchar_t kOpenRemoteJumpListArgument[] = L"--open-remote=";
 
 // Taskbar thumbnail toolbar: buttons on the preview shown when the taskbar
@@ -161,6 +169,7 @@ static const UINT kThumbButtonPresetLock = 3;
 static const UINT kThumbButtonOpacityUp = 4;
 static const UINT kThumbButtonNextPreset = 5;
 static UINT taskbarButtonCreatedMessage = 0;
+static UINT taskbarCreatedMessage = 0;
 static ITaskbarList3* taskbarList = nullptr;
 static HWND renderWindow = nullptr;  // main visualizer window, set once it exists
 // A device reset or a re-parent leaves layered windows opaque, so the opacity of the
@@ -319,9 +328,12 @@ static bool IsWindowColorKey(HWND hWnd) {
 // Safe D3D device Reset with error logging. Returns true on success.
 static bool SafeResetDevice() {
   if (!pD3DDevice) return false;
-  g_plugin.ResetFullResTextOverlay();
-  HRESULT hr = pD3DDevice->Reset(&g_plugin.d3dPp);
-  if (SUCCEEDED(hr)) {
+  // Resetting the device releases everything that was created in the default pool. Re-create it
+  // right away (the same cleanup/re-create cycle a window resize does): the device pointer and
+  // the back buffer size do not change, so nothing else would notice, and frames drawn with the
+  // released resources stay black.
+  HRESULT hr = E_FAIL;
+  if (g_plugin.ResetDeviceAndResources(&hr)) {
     // A reset leaves layered windows opaque, so the opacity of the active mode has to
     // be applied again (Desktop Mode and the normal window both use fOpacity).
     if (renderWindow != nullptr && IsWindow(renderWindow)) {
@@ -726,24 +738,72 @@ static void ToggleBorderlessWindow(HWND hwnd) {
 // top (a wallpaper WorkerW has no other children).
 static bool desktopHostIsDefViewHost = false;
 
+struct DesktopHostSearch {
+  HWND host = NULL;
+  bool isDefViewHost = false;
+};
+
 static BOOL CALLBACK FindDesktopWorkerWProc(HWND hwnd, LPARAM lParam) {
-  if (FindWindowExW(hwnd, NULL, L"SHELLDLL_DefView", NULL) == NULL) {
+  const HWND icons = FindWindowExW(hwnd, NULL, L"SHELLDLL_DefView", NULL);
+  if (icons == NULL) {
     return TRUE;
   }
 
-  // The wallpaper WorkerW sits directly behind the window that hosts the icons.
-  HWND* host = reinterpret_cast<HWND*>(lParam);
-  *host = FindWindowExW(NULL, hwnd, L"WorkerW", NULL);
-  if (*host == NULL) {
-    *host = FindWindowExW(hwnd, NULL, L"WorkerW", NULL);
+  // The wallpaper WorkerW belongs to the same Explorer process as the icon view and sits
+  // directly behind the window that hosts the icons. Ignore WorkerW windows owned by other
+  // processes and ones that contain their own icon view.
+  DWORD shellProcess = 0;
+  GetWindowThreadProcessId(icons, &shellProcess);
+  DesktopHostSearch* search = reinterpret_cast<DesktopHostSearch*>(lParam);
+  for (HWND worker = hwnd; (worker = FindWindowExW(NULL, worker, L"WorkerW", NULL)) != NULL;) {
+    DWORD workerProcess = 0;
+    GetWindowThreadProcessId(worker, &workerProcess);
+    if ((shellProcess == 0 || workerProcess == shellProcess) &&
+        FindWindowExW(worker, NULL, L"SHELLDLL_DefView", NULL) == NULL) {
+      search->host = worker;
+      search->isDefViewHost = false;
+      return FALSE;
+    }
+  }
+  HWND childWorker = FindWindowExW(hwnd, NULL, L"WorkerW", NULL);
+  if (childWorker != NULL) {
+    DWORD workerProcess = 0;
+    GetWindowThreadProcessId(childWorker, &workerProcess);
+    if ((shellProcess == 0 || workerProcess == shellProcess) &&
+        FindWindowExW(childWorker, NULL, L"SHELLDLL_DefView", NULL) == NULL) {
+      search->host = childWorker;
+      search->isDefViewHost = false;
+      return FALSE;
+    }
   }
   // Without a wallpaper WorkerW the icon host itself is the only place left that is
   // still behind the desktop icons.
-  desktopHostIsDefViewHost = (*host == NULL);
-  if (desktopHostIsDefViewHost) {
-    *host = hwnd;
-  }
+  search->host = hwnd;
+  search->isDefViewHost = true;
   return FALSE;
+}
+
+static HWND FindProgramManager();
+
+// Finds the current desktop host, asking Explorer to create the wallpaper WorkerW when it
+// is missing (e.g. after a shell restart). Leaves the cached host untouched when none is found.
+static HWND FindDesktopHost(bool createWorker) {
+  HWND progman = FindProgramManager();
+  if (progman != NULL) {
+    if (createWorker) {
+      SendMessageTimeoutW(progman, 0x052C, 0xD, 0x1, SMTO_ABORTIFHUNG, 1000, NULL);
+      SendMessageTimeoutW(progman, 0x052C, 0xD, 0x0, SMTO_ABORTIFHUNG, 1000, NULL);
+      SendMessageTimeoutW(progman, 0x052C, 0x0, 0x0, SMTO_ABORTIFHUNG, 1000, NULL);
+    }
+  }
+
+  DesktopHostSearch search;
+  EnumWindows(FindDesktopWorkerWProc, reinterpret_cast<LPARAM>(&search));
+  if (search.host != NULL) {
+    desktopWorkerW = search.host;
+    desktopHostIsDefViewHost = search.isDefViewHost;
+  }
+  return search.host;
 }
 
 static BOOL CALLBACK FindShellDefViewProc(HWND hwnd, LPARAM lParam) {
@@ -1298,9 +1358,9 @@ static void DestroyDesktopControllerWindow() {
 }
 
 // Adds the taskbar button's right-click menu entries (jump list tasks):
-// "Flash Info", "Toggle Desktop Mode" and "Open Milkwave Remote". Clicking one starts this exe
-// again with "--<action>=<pid>"; that instance forwards the action over the pipe
-// and exits, see ForwardJumpListTask().
+// "Flash Info", "Toggle Desktop Mode", "Toggle Watermark Mode" and "Open Milkwave Remote". Clicking
+// one starts this exe again with "--<action>=<pid>"; that instance forwards the action over the
+// pipe and exits, see ForwardJumpListTask().
 static void BuildTaskbarJumpList() {
   HRESULT hrCom = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   const bool comInitializedHere = SUCCEEDED(hrCom);
@@ -1330,6 +1390,7 @@ static void BuildTaskbarJumpList() {
           } jumpListTasks[] = {
               {L"Flash Info", kFlashInfoJumpListArgument, exePath},
               {L"Toggle Desktop Mode", kDesktopModeJumpListArgument, exePath},
+              {L"Toggle Watermark Mode", kWatermarkModeJumpListArgument, exePath},
               {L"Open Milkwave Remote", kOpenRemoteJumpListArgument, hasRemoteExe ? remoteExePath.c_str() : exePath},
           };
 
@@ -1492,14 +1553,71 @@ static void GetDesktopModeRect(RECT* rect) {
   rect->bottom = rect->top + GetSystemMetrics(SM_CYVIRTUALSCREEN);
 }
 
+// Makes sure the render window is a child of the current desktop host. Explorer may replace
+// its desktop windows on wallpaper or work-area changes and shell restarts, which detaches
+// the renderer from the new desktop layer.
+static bool EnsureDesktopHost(HWND hWnd, bool* reattached) {
+  if (reattached) {
+    *reattached = false;
+  }
+
+  // Resolve the current desktop host on every refresh: Explorer can create a new desktop
+  // layer while an older WorkerW window still exists (e.g. on wallpaper changes).
+  HWND host = FindDesktopHost(false);
+  if (host == nullptr) {
+    if (desktopWorkerW != nullptr && IsWindow(desktopWorkerW) && GetParent(hWnd) == desktopWorkerW) {
+      return true;
+    }
+    host = FindDesktopHost(true);
+    if (host == nullptr) {
+      return false;
+    }
+  }
+  if (GetParent(hWnd) == host) {
+    return true;
+  }
+
+  const LONG_PTR style = GetWindowLongPtrW(hWnd, GWL_STYLE);
+  const LONG_PTR exStyle = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
+  const bool needChildStyles = (style & WS_CHILD) == 0;
+  if (needChildStyles) {
+    SetWindowLongPtrW(hWnd, GWL_STYLE, WS_VISIBLE | WS_CHILD | WS_CLIPSIBLINGS);
+    SetWindowLongPtrW(hWnd, GWL_EXSTYLE, WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_LAYERED);
+    SetLayeredWindowAttributes(hWnd, 0, 255, LWA_ALPHA);
+  }
+  SetParent(hWnd, host);
+  if (GetParent(hWnd) != host) {
+    milkwave.LogInfo(L"Desktop Mode: failed to re-attach to the desktop window");
+    if (needChildStyles) {
+      SetWindowLongPtrW(hWnd, GWL_STYLE, style);
+      SetWindowLongPtrW(hWnd, GWL_EXSTYLE, exStyle);
+    }
+    return false;
+  }
+
+  milkwave.LogInfo(desktopHostIsDefViewHost
+                       ? L"Desktop Mode: using the desktop icon host (no wallpaper WorkerW)"
+                       : L"Desktop Mode: using the wallpaper WorkerW");
+  if (reattached) {
+    *reattached = true;
+  }
+  return true;
+}
+
 // Moves/resizes the render window to the current Desktop Mode area, e.g. after the monitor
-// setting was changed while Desktop Mode is active.
+// setting was changed while Desktop Mode is active. Also re-attaches the window when Explorer
+// replaced the desktop host.
 void RefreshDesktopMode(HWND hWnd) {
-  if (!g_plugin.m_bDesktopMode || desktopWorkerW == nullptr || hWnd == nullptr || !IsWindow(hWnd)) {
+  if (!g_plugin.m_bDesktopMode || hWnd == nullptr || !IsWindow(hWnd)) {
     return;
   }
 
   try {
+    bool reattached = false;
+    if (!EnsureDesktopHost(hWnd, &reattached)) {
+      return;
+    }
+
     RECT rect = {0};
     GetDesktopModeRect(&rect);
     const int width = rect.right - rect.left;
@@ -1508,11 +1626,30 @@ void RefreshDesktopMode(HWND hWnd) {
       return;
     }
 
-    POINT origin = {rect.left, rect.top};
-    ScreenToClient(desktopWorkerW, &origin);
+    RECT current = {0};
+    const LONG_PTR style = GetWindowLongPtrW(hWnd, GWL_STYLE);
+    const bool rectKnown = GetWindowRect(hWnd, &current) != 0;
+    if (!reattached && (style & WS_VISIBLE) != 0 && rectKnown &&
+        current.left == rect.left && current.top == rect.top &&
+        current.right == rect.right && current.bottom == rect.bottom) {
+      return;
+    }
 
-    g_plugin.SetVariableBackBuffer(width, height);
-    SafeResetDevice();
+    POINT origin = {rect.left, rect.top};
+    if (!ScreenToClient(desktopWorkerW, &origin)) {
+      return;
+    }
+
+    // Re-attaching to a new desktop host only moves the window. The size did not change, so the
+    // swap chain and everything else in the default pool stays valid: a device reset here (the
+    // desktop host can change a few times while Explorer rebuilds its desktop windows) would
+    // rebuild the whole render state while a preset is playing.
+    const bool sizeChanged = !rectKnown ||
+        (current.right - current.left) != width || (current.bottom - current.top) != height;
+    if (sizeChanged) {
+      g_plugin.SetVariableBackBuffer(width, height);
+      SafeResetDevice();
+    }
     SetWindowPos(hWnd, desktopHostIsDefViewHost ? HWND_BOTTOM : HWND_TOP, origin.x, origin.y, width, height,
                  SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     g_plugin.ApplyWindowOpacity(hWnd, g_plugin.fOpacity);
@@ -1606,15 +1743,9 @@ static void ToggleDesktopMode(HWND hWnd, bool updatePersistedState = true) {
 
       // Ask Explorer to (re-)create the WorkerW window behind the icons.
       HWND progman = FindProgramManager();
-      if (progman != NULL) {
-        SendMessageTimeoutW(progman, 0x052C, 0xD, 0x1, SMTO_NORMAL, 1000, NULL);
-        SendMessageTimeoutW(progman, 0x052C, 0xD, 0x0, SMTO_NORMAL, 1000, NULL);
-        SendMessageTimeoutW(progman, 0x052C, 0x0, 0x0, SMTO_NORMAL, 1000, NULL);
-      }
-
-      desktopWorkerW = NULL;
+      desktopWorkerW = nullptr;
       desktopHostIsDefViewHost = false;
-      EnumWindows(FindDesktopWorkerWProc, reinterpret_cast<LPARAM>(&desktopWorkerW));
+      desktopWorkerW = FindDesktopHost(true);
       if (desktopWorkerW == NULL) {
         milkwave.LogInfo(L"Desktop Mode: desktop icon host window not found");
         g_plugin.AddError(L"Desktop Mode failed: desktop window not found", 5.0f, ERR_MISC, false);
@@ -1685,6 +1816,7 @@ static void ToggleDesktopMode(HWND hWnd, bool updatePersistedState = true) {
         g_plugin.m_WindowDesktopMode = true;
       }
       RegisterDesktopModeHotkey(hWnd);
+      SetTimer(hWnd, IDT_DESKTOP_MODE_WATCHDOG, 1000, NULL);
       g_plugin.AddNotification(L"Desktop Mode enabled (Ctrl+F9 to exit)");
     } else {
       // Leaving Desktop Mode always gives the keyboard back to the window once it is back, no
@@ -1693,6 +1825,8 @@ static void ToggleDesktopMode(HWND hWnd, bool updatePersistedState = true) {
       // list passes that right on, see ForwardJumpListTask), so the attempts below can still be
       // refused - they are not harmful then.
       UnregisterDesktopModeHotkey(hWnd);
+      KillTimer(hWnd, IDT_DESKTOP_MODE_REFRESH);
+      KillTimer(hWnd, IDT_DESKTOP_MODE_WATCHDOG);
       // Leave Desktop Mode before the device reset below, so that nothing applies the
       // Desktop Mode alpha after the switch back, and restore the normal opacity first.
       g_plugin.m_bDesktopMode = false;
@@ -1703,6 +1837,8 @@ static void ToggleDesktopMode(HWND hWnd, bool updatePersistedState = true) {
       g_plugin.fOpacity = desktopModePreviousOpacity;
 
       SetParent(hWnd, NULL);
+      desktopWorkerW = nullptr;
+      desktopHostIsDefViewHost = false;
 
       SetWindowLongPtrW(hWnd, GWL_STYLE, g_plugin.m_desktop_lastStyle);
       SetWindowLongPtrW(hWnd, GWL_EXSTYLE, g_plugin.m_desktop_lastStyleEx);
@@ -1891,12 +2027,32 @@ static void CycleCoverStyle() {
   g_plugin.SetCoverStyle(nextStyle);
 }
 
+static bool IsDesktopSettingChange(WPARAM wParam, LPARAM lParam) {
+  if (wParam == SPI_SETDESKWALLPAPER || wParam == SPI_SETWORKAREA) {
+    return true;
+  }
+  if (!lParam) {
+    return false;
+  }
+  const wchar_t* area = reinterpret_cast<const wchar_t*>(lParam);
+  return _wcsicmp(area, L"Desktop") == 0 ||
+         _wcsicmp(area, L"Control Panel\\Desktop") == 0;
+}
+
 LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
   static bool rightMouseButtonHeld = false;  // Track the state of the right mouse button
   static bool rightMouseInteractionActive = false;
 
   if (taskbarButtonCreatedMessage != 0 && uMsg == taskbarButtonCreatedMessage) {
     AddTaskbarThumbnailButtons(hWnd);
+    return 0;
+  }
+  if (taskbarCreatedMessage != 0 && uMsg == taskbarCreatedMessage) {
+    if (g_plugin.m_bDesktopMode) {
+      // Explorer removed and rebuilt its desktop/tray windows; re-attach once it settles.
+      SetTimer(hWnd, IDT_DESKTOP_MODE_REFRESH, 750, NULL);
+      SetTimer(hWnd, IDT_DESKTOP_MODE_WATCHDOG, 1000, NULL);
+    }
     return 0;
   }
   if (uMsg == WM_COMMAND && HIWORD(wParam) == THBN_CLICKED && HandleTaskbarThumbnailButton(LOWORD(wParam))) {
@@ -1965,6 +2121,22 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         }
         return 0;
       }
+      if (wParam == IDT_DESKTOP_MODE_REFRESH) {
+        KillTimer(hWnd, IDT_DESKTOP_MODE_REFRESH);
+        if (g_plugin.m_bDesktopMode) {
+          RefreshDesktopMode(hWnd);
+        }
+        return 0;
+      }
+      if (wParam == IDT_DESKTOP_MODE_WATCHDOG) {
+        if (!g_plugin.m_bDesktopMode) {
+          KillTimer(hWnd, IDT_DESKTOP_MODE_WATCHDOG);
+          return 0;
+        }
+        // Recovers if Explorer replaced its desktop windows without a notification.
+        RefreshDesktopMode(hWnd);
+        return 0;
+      }
       break;
     }
 
@@ -1976,6 +2148,14 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
       if (wParam == MW_HOTKEY_DESKTOP_MONITOR_CYCLE) {
         CycleDesktopModeMonitor(hWnd);
         return 0;
+      }
+      break;
+    }
+
+    case WM_SETTINGCHANGE: {
+      // A wallpaper or work-area change can make Explorer replace its desktop windows.
+      if (g_plugin.m_bDesktopMode && IsDesktopSettingChange(wParam, lParam)) {
+        SetTimer(hWnd, IDT_DESKTOP_MODE_REFRESH, DESKTOP_MODE_REFRESH_DELAY_MS, NULL);
       }
       break;
     }
@@ -1993,6 +2173,10 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
     }
 
     case WM_MOVE: {
+      // Desktop Mode placement is owned by RefreshDesktopMode, not by moving the window.
+      if (g_plugin.m_bDesktopMode) {
+        break;
+      }
       // Get the current window rectangle
       RECT windowRect;
       GetWindowRect(hWnd, &windowRect);
@@ -2519,6 +2703,7 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
   // Sent by Explorer whenever a taskbar button for one of our windows is
   // created; the thumbnail toolbar buttons are added from its handler.
   taskbarButtonCreatedMessage = RegisterWindowMessageW(L"TaskbarButtonCreated");
+  taskbarCreatedMessage = RegisterWindowMessageW(L"TaskbarCreated");
 
   // Register the windows class
   WNDCLASSW wndClass;
@@ -2711,7 +2896,8 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
   // Use WM_USER as signal base (Milkwave uses WM_USER+N, not WM_APP+N)
   g_pipeServer.Start(hwnd, WM_USER_PIPE_IPC_MESSAGE, WM_USER);
 
-  // Right-click on the taskbar button -> "Flash Info", "Toggle Desktop Mode" / "Open Milkwave Remote"
+  // Right-click on the taskbar button -> "Flash Info", "Toggle Desktop Mode", "Toggle Watermark
+  // Mode" / "Open Milkwave Remote"
   BuildTaskbarJumpList();
 
   // Desktop Mode was still active when the app was closed -> restore it. A taskbar
@@ -2721,6 +2907,13 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
     ToggleDesktopMode(hwnd);
   }
   startInDesktopModeFromJumpList = false;
+
+  // A taskbar "Toggle Watermark Mode" task that could not reach a running instance starts a
+  // fresh process: it is not in Watermark Mode yet, so toggling enters it.
+  if (startInWatermarkModeFromJumpList) {
+    ToggleWatermarkMode(hwnd);
+    startInWatermarkModeFromJumpList = false;
+  }
 
   if (startWithFlashInfoFromJumpList) {
     milkwave.doPollExplicit = true;
@@ -3290,8 +3483,9 @@ void SeTranslatorFunction(unsigned int code, _EXCEPTION_POINTERS* ep) {
 // A click on a taskbar jump list task starts a second process with
 // "--<action>=<pid>". Ask the running instance to perform the action through
 // its pipe and exit without starting another visualizer. If no instance answers,
-// "Toggle Desktop Mode" and "Flash Info" fall through to a normal start if there is
-// no running instance. The arguments must match the JumpListArgument constants above.
+// "Toggle Desktop Mode", "Toggle Watermark Mode" and "Flash Info" fall through to a normal
+// start if there is no running instance. The arguments must match the JumpListArgument
+// constants above.
 static bool ForwardJumpListTask(LPCSTR cmdLine) {
   if (cmdLine == nullptr) {
     return false;
@@ -3303,6 +3497,7 @@ static bool ForwardJumpListTask(LPCSTR cmdLine) {
   } jumpListTasks[] = {
       {"--flash-info=", L"FLASH_INFO"},
       {"--toggle-desktop-mode=", L"SIGNAL|DESKTOP_MODE"},
+      {"--toggle-watermark-mode=", L"SIGNAL|WATERMARK"},
       {"--open-remote=", L"SIGNAL|OPEN_REMOTE"},
   };
 
@@ -3313,6 +3508,7 @@ static bool ForwardJumpListTask(LPCSTR cmdLine) {
     }
     const DWORD targetPid = (DWORD)strtoul(marker + strlen(jumpListTask.argument), nullptr, 10);
     const bool isDesktopModeTask = wcscmp(jumpListTask.message, L"SIGNAL|DESKTOP_MODE") == 0;
+    const bool isWatermarkModeTask = wcscmp(jumpListTask.message, L"SIGNAL|WATERMARK") == 0;
     const bool isFlashInfoTask = wcscmp(jumpListTask.message, L"FLASH_INFO") == 0;
     bool forwarded = false;
     if (targetPid != 0) {
@@ -3342,6 +3538,11 @@ static bool ForwardJumpListTask(LPCSTR cmdLine) {
         // The taskbar keeps the task after the visualizer exits, but its PID then
         // points to a dead pipe. Continue starting normally and enter Desktop Mode.
         startInDesktopModeFromJumpList = true;
+        return false;
+      }
+      if (isWatermarkModeTask) {
+        // Same as above: no running visualizer, so start normally and enter Watermark Mode.
+        startInWatermarkModeFromJumpList = true;
         return false;
       }
       if (isFlashInfoTask) {

@@ -321,6 +321,7 @@ struct HdrPresenter::Impl {
     int stalledFrames=0;  // consecutive frames the GPU never finished
     int presentedFrames=0; // successful swap chain presents, the child stays hidden until a few
     bool childShown=false; // the present child is currently visible over the SDR frame
+    SIZE childSize={};     // last size applied to the present child
     // One-shot diagnostic: confirms whether the HDR swap chain really holds a non-black image,
     // since a composited HDR frame cannot be captured with GDI.
     ComPtr<ID3D11Texture2D> checkTex;
@@ -475,8 +476,11 @@ void HdrPresenter::ResizeChildToParent() {
     if (!p || !p->child || !IsWindow(p->parent)) return;
     RECT client={};
     if (!GetClientRect(p->parent,&client) || client.right<=0 || client.bottom<=0) return;
-    p->childShown=true;
-    SetWindowPos(p->child,HWND_TOP,0,0,client.right,client.bottom,SWP_NOACTIVATE|SWP_SHOWWINDOW);
+    if (p->childShown && p->childSize.cx==client.right && p->childSize.cy==client.bottom) return;
+    if (SetWindowPos(p->child,HWND_TOP,0,0,client.right,client.bottom,SWP_NOACTIVATE|SWP_SHOWWINDOW)) {
+        p->childSize={client.right,client.bottom};
+        p->childShown=true;
+    }
 }
 
 // Sizes the child without showing it. The SDR frame keeps being presented underneath, so the HDR
@@ -486,8 +490,11 @@ void HdrPresenter::SizeChildHidden() {
     if (!p || !p->child || !IsWindow(p->parent)) return;
     RECT client={};
     if (!GetClientRect(p->parent,&client) || client.right<=0 || client.bottom<=0) return;
-    SetWindowPos(p->child,HWND_TOP,0,0,client.right,client.bottom,SWP_NOACTIVATE|SWP_NOZORDER);
-    p->childShown=false;
+    if (!p->childShown && p->childSize.cx==client.right && p->childSize.cy==client.bottom) return;
+    if (SetWindowPos(p->child,HWND_TOP,0,0,client.right,client.bottom,SWP_NOACTIVATE|SWP_NOZORDER)) {
+        p->childSize={client.right,client.bottom};
+        p->childShown=false;
+    }
 }
 bool HdrPresenter::Prepare(IDirect3DDevice9* source,HWND window,std::wstring& reason){
     reason.clear();lastFailure.clear();
@@ -689,13 +696,15 @@ bool HdrPresenter::Present(IDirect3DDevice9* source,float opacity,std::wstring& 
     p->context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);p->context->VSSetShader(p->vs.Get(),nullptr,0);p->context->PSSetShader(p->ps.Get(),nullptr,0);p->context->Draw(3,0);
     ID3D11ShaderResourceView* empty=nullptr;p->context->PSSetShaderResources(0,1,&empty);
     if(p->presentedFrames==3||p->presentedFrames==180) p->CheckPresentedContent(backBuffer.Get());
+    // The fence covers the shared texture read. Queue it ahead of Present so
+    // its completion can overlap the swap chain's presentation wait.
+    p->context->End(p->done11.Get());
     const HRESULT hr=p->chain->Present(p->syncInterval,0);
-    // Fence the read before D3D9 writes the shared inputs on the next frame.
     if(FAILED(hr)){reason=L"HDR presentation failed; SDR output restored.";Reset();return false;}
+    p->context->Flush();
     // Only cover the window once the swap chain has really been presented a few times; until
     // then the SDR frame underneath stays visible instead of a black HDR surface.
     if(++p->presentedFrames>=3) ResizeChildToParent(); else SizeChildHidden();
-    p->context->End(p->done11.Get());p->context->Flush();
     const auto start=std::chrono::steady_clock::now();
     for(;;){const HRESULT done=p->context->GetData(p->done11.Get(),nullptr,0,0);if(done==S_OK)break;if(FAILED(done)||std::chrono::steady_clock::now()-start>std::chrono::milliseconds(250)){reason=L"HDR GPU synchronization failed; SDR output restored.";Reset();return false;}SwitchToThread();}
     ResizeChildToParent();

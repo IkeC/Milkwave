@@ -53,7 +53,12 @@ newline.
    Never renumber by hand, never `Set-Content -Encoding UTF8`.
 4. **Keep the contract** (details in the preset skill):
    - v1 = `*_smooth` (calm), v2 = `*_att` (accent), v3+ = static; every audio term inside
-     `#ifdef bass_smooth … #else … #endif`, every branch ending in `* vis_intensity + vis_shift`.
+     `#ifdef vis_version … #else … #endif`, every branch ending in `* vis_intensity + vis_shift`.
+   - `vis_version`, `vis_intensity`, `vis_shift`, `bass_smooth`, `mid_smooth`, `treb_smooth`,
+     `vol_smooth` are Milkwave-only defines: nothing outside the `#ifdef vis_version` block may
+     name them (not a declaration, ternary or helper), and the `#else` branch is the version-2
+     behaviour without the intensity/shift tail, so the preset still compiles and reacts in
+     other MilkDrop variants.
    - Mouse terms never inside the audio guard, always scaled by `saturate(mouse.z)`.
    - Prefer tilting the scene / turning the camera over global zooms.
 5. **Compile** before rendering anything (60 s limit, kill on `TIMEOUT`):

@@ -299,16 +299,16 @@ Milkwave Visualizer is based on MilkDrop2, supporting all its options and settin
 Milkwave 3 introduced these addtional variables for preset authors to use:
 -  _bass_smooth, mid_smooth, treb_smooth, vol_smooth_
 
-These provide much more softed versions than the standard _\*\_att_ variables, meaning the value change is much more subtle between each frame. If you want to use them in your preset but also stay compatible with other MilkDrop based visualizers, you can use the following code snippet:
+These provide much more softed versions than the standard _\*\_att_ variables, meaning the value change is much more subtle between each frame.
+
+All Milkwave-only variables - _bass_smooth, mid_smooth, treb_smooth, vol_smooth, vis_intensity, vis_shift, vis_version_ - exist only in Milkwave (they are defines in Milkwave's _include.fx_). Other MilkDrop based visualizers do not know them, so **every use of them has to be inside an `#ifdef vis_version` block**; if _vis_version_ is not available, the preset must not reference any of them and should behave like its version 2. The Shader presets shipped with Milkwave all follow this pattern:
 ```
-#ifndef bass_smooth
-#define bass_smooth bass_att
-#endif
-```
-Or wrap your code in a conditional block:
-```
-#ifdef bass_smooth
-float3 myColor = float3(sin(bass_smooth)+1, 0, 0);
+#ifdef vis_version
+  if ((int)vis_version == 1)      myColor = float3(sin(bass_smooth)+1, 0, 0);
+  else if ((int)vis_version == 2) myColor = float3(sin(bass_att)+1, 0, 0);
+  else                            myColor = float3(1, 0, 0);
+#else
+  myColor = float3(sin(bass_att)+1, 0, 0);   // everywhere else: the version 2 look
 #endif
 ```
 ## "vis_intensity", "vis_shift" and "vis_version" preset variables
@@ -317,12 +317,7 @@ Presets can use these variables to modify the intensity or other appearance aspe
 
 See the Shader presets included with Milkwave for examples that make use of these parameters.
 
-As with the _smooth parameters above, you may want to use defines like this in your preset to stay compatible with other MilkDrop based visualizers:
-```
-#ifndef vis_intensity
-#define vis_intensity 1
-#endif
-```
+As with the _smooth parameters above, these variables (and _vis_version_ itself) are only available in Milkwave: keep every use of them inside an `#ifdef vis_version` block and write the version 2 look into the `#else` branch, so the preset still compiles and reacts in other MilkDrop based visualizers. Do not rely on `#ifndef vis_intensity` / `#define vis_intensity 1` - that leaves the names in the preset for the other visualizers to choke on.
 
 ## "colshift_hue", "colshift_saturation" and "colshift_brightness" preset variables
 

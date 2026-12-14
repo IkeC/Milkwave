@@ -61,7 +61,12 @@ ipc: SET_TIME=100*T ; CAPTURE           # wait ~350 ms before reading the PNG
   `PRESET_CHANGE_WITH_SONG=0` for a measuring session and `=1` back, or a capture silently shows
   another preset.
 - Capture filenames have 1 s resolution and the PNG can hold the previous frame: poll for a new file,
-  then wait 350 ms.
+  then wait 350 ms. A file is only new if the *name* changes, so two captures inside one second
+  overwrite each other - give consecutive shots >1 s or the second one silently reuses the first.
+- **A `PRESET=` sent inside a multi-message `ipc-send.ps1` burst (500 ms apart) can be dropped**
+  (the capture then still carries `szPresetStartup`'s name, here `CaYaDev - Event Horizon`). Send the
+  preset on its own with `-WaitMs 1000` or use `eh-shot.ps1`, and always check the capture's file
+  name before trusting a measurement.
 - Frames are exactly reproducible at a given `SET_TIME`, so a repeat measurement must give the same
   numbers; if it does not, suspect the capture, not the shader.
 
@@ -89,10 +94,7 @@ play a long cycle at 1x only once at the end.
 
 | Preset | What it is |
 | --- | --- |
-| `IkeC - Event Horizon` (single file) | Lensed liquid fall cycle, 161.4 s of engine time: the **black phase lasts 132 s** and the inverted phase 29.4 s (`period`/`durA`/`tc` + `u = lerp(tc/durA, (tc-durA)/(period-durA), inv)`), so the horizon grows at about a **fifth** of its old rate - that is the only slow part, and slowing the whole preset instead was rejected. `RsA = Rh*exp(1.611*pow(u,2.637))`: the `u^3.8` exponent keeps the old pace up to ~100 s and then accelerates into a ~1.3 s full black (a `u^2` exponent felt too linear and made the full black too long; the user asked twice for more acceleration). **The breathing zoom is the only thing slowed down** (`zoomF = 1+0.030*sin(time*0.0245)`, a quarter of the old rate, ~256 s per breath) - slowing the whole preset with its own time scale made the lens and the field feel dead and was rejected. **Black phase** (`inv=0`): `RsA = Rh*exp(2.35*pow(u,3))`, `Rh = 0.120` - appears at full size (no ramp - the user rejected it) with the interior exactly 0 and a sharp edge; the `u^3` tail keeps the near-black window at ~1.5 s (a `u^2` exponent made the full black feel too long). **Inverted phase** (`inv=1`): filled circle swells out of a dot (`grow = lerp(0.12,1.0,smoothstep(0,0.03,u))`), bursts, fills the frame by `u=0.62` (`RsB`), then a **white circle** swells up *inside* the content at `Rw = 0.140 + 0.055*wGrow` (it briefly expands
-to ~0.195 just before the loop end and recedes into the new horizon, reading as a supernova flash): `insideW = 1-smoothstep(Rw-0.022, Rw+0.048, r)`,
-`wCol = lerp(float3(1.10), colC, 0.30*(1-blendW))` (texture while it swells, **solid white at the peak**),
-`col = lerp(col, wCol, saturate((white+blendW)*insideW))`; the next cycle darkens it into the sharp horizon. `white = (1-inv)*(1-smoothstep(0,0.02,u))` (phase A), `blendW = inv*smoothstep(0.86,0.965,u)` (quick swell; a long slow ramp read as a pop and was shortened). Loop seam: the field is cross-faded to its cycle-start state (`fieldCol()` helper, `seamW = inv*smoothstep(0.78,0.995,u)`, second call with `time-58.8235`, `if (seamW > 0.002)`) and the horizon glow fades in after the seam (`hzIn = lerp(smoothstep(0,0.045,u), 1.0, inv)` multiplies every additive glow) -> MAPD ~4. Sphere/lens: `pSphere = c*0.55 + dirS*0.55*pow(saturate(r/Rs), 6.0)` - a **constant** sample scale, because `c*(0.55/Rs)` magnified the interior 5x while the disc was small and the lens only became visible once the disc was big; `wS = inv*edgeFade` with `edgeFade = saturate((1.02*corner-Rs)/(0.08*corner))` (a wider band faded the lens out too early), `kE = 0.195*aLens`. The infalling bubbles grow slightly with the audio band that matches their hue (see below). |
+| `IkeC - Event Horizon` (single file) | Lensed liquid fall cycle, 161.4 s of engine time: **black phase 132 s**, inverted phase 29.4 s (`period`/`durA`/`tc`, `u = lerp(tc/durA, (tc-durA)/(period-durA), inv)`). `RsA = Rh*exp(gA + extraA*smoothstep(0.90,0.993,u))` with `gA = 1.611*pow(u,2.637)`, `gEnd = 1.611*pow(0.993,2.637)`, `extraA = log(cover/Rh) - gEnd` (`Rh = 0.120`): the old slow-then-rushing curve up to `u 0.90`, then the horizon **flies past the frame corner** so the hole itself swallows the screen - ~1.6 s of complete black (luma 0.2) with no fade (`zoomFly = 1 + 0.55*(1-inv)*smoothstep(0.90,0.99,u)` zooms the field sample too so the background rushes out); the interior is exactly 0 (`col *= shadow` after every glow) and the disc appears at full size (a ramp was rejected). **Inverted phase**: filled sphere out of a dot (`grow = lerp(0.12,1.0,smoothstep(0,0.030,u))`, `RsB = 0.050+(cover-0.050)*(1-pow(1-tGrow,2.2))*grow`, `tGrow = saturate(u/0.62)`) that bursts and fills the frame, then a **white circle** swells inside the content at `Rw = 0.060+0.135*wGrow`, `wGrow = lerp(1-smoothstep(0,0.035,u), smoothstep(0.86,0.975,u), inv)`: `insideW = 1-smoothstep(Rw-0.022,Rw+0.048,r)`, `wCol = lerp(float3(1.10,1.10,1.16), colC, 0.30*(1-blendW))` (textured while it swells, **solid white at the peak**), `col = lerp(col, wCol, saturate((white+blendW)*insideW))`, `white = (1-inv)*(1-smoothstep(0,0.010,u))`, `blendW = inv*smoothstep(0.860,0.965,u)`. Sphere/lens: `pSphere = c*0.55 + dirS*0.55*pow(saturate(q),6)` - a **constant** sample scale (scaling by `1/Rs` magnified the interior and made the lens appear too late); `wS = inv*edgeFade` with `edgeFade = saturate((1.02*corner-Rs)/(0.08*corner))`, `kE = 0.195*aLens`. Field time `tm = time*0.026`, breathing zoom `zoomF = 1+0.030*sin(time*0.098)`, pan `panF` at 0.055/0.047. Loop seam: the field is cross-faded to the cycle-start state (`seamW = inv*smoothstep(0.78,0.995,u)`, second `fieldCol` call with `tm - 161.4*0.026`) and every glow is gated by `hzIn = lerp(smoothstep(0,0.045,u), 1.0, inv)`. Also carries the infalling bubbles (below), the orbiting bubbles (below) and a mouse look-around that pans the whole scene (`look = (mouse.xy*2-1)*0.22*saturate(mouse.z)` subtracted from `c` before `r`). |
 | `IkeC - Photon Sphere 1..5` | Procedural warped bands, palette across the radius. 1 wide slow orbit, 2 tighter bands, 3 inward drift, 4 most colourful, 5 silver sheen. |
 | `IkeC - Singularity 1..5` | Slow liquid swirl, rotated and anisotropically scaled so shapes are not rectangular. 1 slowest drift, 2 wide colour bands, 3 slowest clock, 4 fastest/most colourful, 5 wide bands, quicker flow. |
 | `IkeC - HAL 1..5` | Machined lattice, zoom 1.8-5.5 %, slow x/y drift, wandering pulsing red core. 1 circular, 2 diagonal, 3 wide slow, 4 figure-of-eight, 5 slowest zoom. |
@@ -123,9 +125,13 @@ do not add `1`/`2` unless they ask, and never change its colours.
   the field visible, luma 95 vs 140). Two working cures: fade the field out around the seam
   (`col *= lerp(smoothstep(0,0.06,u), 1.0-smoothstep(0.94,1.0,u), inv)`, apply the disc colour after it,
   gate MAPD < 1) or, when the content must stay visible, **cross-fade the field time** to the cycle start over
-  the last ~20 % (`fieldCol()` helper called twice, second with `time-58.8235` inside `if (seamW > 0.002)`,
-  gate MAPD ~5). Anything that only exists at one side of the seam (the horizon glow/rim, the white circle)
+  the last ~20 % (`fieldCol()` helper called twice, second with `tm - 161.4*0.026` inside
+  `if (seamW > 0.002)`, gate MAPD ~5 at equal dt). Anything that only exists at one side of the seam (the horizon glow/rim, the white circle)
   must be faded in/out explicitly (`hzIn`, `white`, `blendW`), or the seam shows as a brightness step.
+- Measure a seam like for like: `imgdiff` across the seam must be compared with a pair the same `dt`
+  apart inside a phase (0.04 s here = MAPD 5.5 inside the supernova, ~57 across the seam). The ~57 is
+  not the field: `blendW` reaches 1 at the peak so the white disc is solid white just before the flip
+  and textured (`0.30*(1-blendW)`) right after - the same value in round 39, so not a regression.
 - The **lens of a growing disc** must not be scaled by `1/Rs`: `pSphere = c*(0.55/Rs)` magnifies the
   interior ~5x while the disc is small (smooth blur, no lens), so the effect only reads once the disc is
   big - the user then says it "appears too late". Use a constant sample scale plus the radial
@@ -181,12 +187,16 @@ decelerates and reads as drifting, not as being pulled in.
 ## Orbiting bubbles (filled sphere)
 
 `orbitLayer(float2 c, float Rs, float corner, float tNow, aBass, aMid, aTreb)` -> same `float4`
-convention: 32 bubbles at `orbRad = Rs*(0.05+0.87*h2)` (right through the centre - a 0.30 inner limit left the middle empty), angle `+ sgn*tNow*(0.030+0.045*h3)` (a full
+convention: 32 bubbles at `orbRad = Rs*sqrt(0.02+0.93*frac(fk/32+0.137))` (area-uniform, stratified
+over the radius - a plain `0.05+0.87*h2` uniform-in-radius list clumped them toward the middle and
+was rejected as "not equally distributed"), angle `+ sgn*tNow*(0.030+0.045*h3)` (a full
 orbit every ~45-90 s), no inward pull. They must look like they sit *inside* the sphere, so each one
 gets a **depth** `dep = frac(fk*0.382+0.43)` that drives size
 (`(0.002+0.042*pow(saturate(Rs/corner),1.7)) * (0.55+0.45*h2) * szA * lerp(0.40,1.0,dep)`) and opacity
-(`alpha = lerp(0.10,1.0,pow(dep,0.55))` - the 0.55 exponent keeps more of them nearly opaque, and the
-  0.10 floor leaves a few barely visible ones for depth): big and solid in front, small and see-through behind. They therefore
+(`alpha = lerp(0.03,0.80,pow(dep,1.5))` - the user asked twice for **more** transparency: the whole
+sphere is dimmer now, the `1.5` exponent pushes most of them into the low range and the `0.03` floor
+leaves a few that are almost invisible, while the 0.80 cap keeps a handful clearly solid): big and
+solid in front, small and see-through behind. They therefore
 start tiny when the sphere is small and reach at most the infalling bubbles' size.
 
 The **supernova swallows them all at once** (the user asked for that explicitly): `nova =
@@ -211,8 +221,32 @@ fading on its own. The white circle itself fades out fast in the next cycle
   `aBass, aMid, aTreb`; the band is picked from the bubble's own hue:
   `wgt = saturate(hueC-0.42); wgt /= sum(wgt); aBand = wgt.r*aTreb + wgt.g*aMid + wgt.b*aBass;`
   then `szA = 1 - 0.35*saturate(1-aBand) + 0.75*saturate(aBand-1)` multiplies `size` (~0.92 .. 1.21).
-  The three factors follow the preset's `#ifdef bass_smooth` / `(int)vis_version > 2 ? 1.0` pattern, so
+  The three factors follow the preset's `#ifdef vis_version` block (see the rule below), so
   version 3 stays bit-identical (gate: one MD5).
+
+## Milkwave-only preset variables (hard rule)
+
+`vis_version`, `vis_intensity`, `vis_shift`, `bass_smooth`, `mid_smooth`, `treb_smooth` and
+`vol_smooth` are Milkwave defines (`Release\resources\data\include.fx`). Every use of them must sit
+inside one `#ifdef vis_version … #else … #endif` block; when `vis_version` is missing (MilkDrop 2
+/ ProjectM / NestDrop / BeatDrop / MilkDrop 3) **none of those names may appear in the compiled
+code**, so the `#else` branch is the whole preset for them and must be the **version-2 behaviour**
+(`bass_att`/`mid_att`/`treb_att` at the v2 amplitudes, no `vis_intensity`/`vis_shift` tail). The
+Milkwave Shader presets (`Milkwave\Shader`, all 60) are the reference - Event Horizon follows
+this since round 42.
+
+- Do not guard on `#ifdef bass_smooth` (older Conv presets: `Cloudy Circles`, `Collapse Cycle`,
+  `HAL`, `Singularity` still do) and do not use the `#ifndef vis_intensity` / `#define vis_intensity 1`
+  trick - neither keeps the names out of the source for other visualizers.
+- Nothing leaks: a `(int)vis_version == 1 ? … : …` in a declaration, a `bubK = vis_version == 1 ? …`
+  helper after the `#endif`, or `aLens = aLens*vis_intensity + vis_shift` applied outside all break
+  it. Declare the target (`float aLens;`) before the block and only assign inside it.
+- Verify with a compile against an include that has the seven `#define`s removed - the normal
+  compile proves nothing, Milkwave always defines them:
+  `shadercheck.exe "<preset.milk>" "$env:TEMP\include-novis.fx"` (drop the 7 `#define` lines from a
+  copy of `Release\resources\data\include.fx`). Gate: COMPILE OK on both.
+- Behaviour stays the same for Milkwave users: v1 = smooth bands, v2 = attack bands, v3+ = static
+  (`1.0 * vis_intensity + vis_shift`), all three verified with `audio-verify.ps1` (v3 one MD5).
 
 **Helper pitfalls (cost me three compile rounds).** A function parameter may **not** be called `time`
 (the wrapper expands it, error `unexpected token '.'`); local names `ang`, `rad`, `uv`, `uv_orig`,
@@ -221,10 +255,18 @@ here-string - PowerShell mangles long escaped strings, and `"\\r\\n"` in the Pyt
 literal backslash-`r` into the shader, which the compiler reports as `unexpected token '\'` on the
 merged line.
 
-**A full black window at the end of the black phase.** Without one the corners stay lit by the wide
-halo (`0.34*exp(-max(r-Rs,0)*3.2)), so the frame never goes completely black before the inversion. Fade
-everything out over the last ~0.5 s of the phase A: `col *= lerp(1.0 - smoothstep(0.990, 0.9962, u),
-1.0, inv);` right before `ret`. Gate: a capture at `u ~ 0.998` must give luma 0.0.
+**A full black window at the end of the black phase - by flying into the hole, not by fading.**
+Without one the corners stay lit by the wide halo (`0.34*exp(-max(r-Rs,0)*3.2)`), so the frame never
+goes black before the inversion. A global fade (`col *= lerp(1-smoothstep(0.975,0.991,u), 1.0, inv)`)
+does produce a black window, but the user rejected it: "the black phase must happen by fully
+zooming/flying into the hole, not blending". So make `RsA` end **above the frame corner**: keep the
+normal growth curve and add `extraA = log(cover/Rh) - 1.611*pow(0.993,2.637)` times
+`smoothstep(0.90,0.993,u)` to the exponent, so `Rs` reaches `cover` (`1.03*corner`) at `u 0.993`.
+`shadow = smoothstep(Rs-0.0035, Rs+0.0035, r)` then zeroes the whole frame because every glow is
+multiplied by it, and `zoomFly` zooms the field as the disc grows. A 0.5 s window is invisible at the
+1x clock - measure black in seconds of engine time, not in `u`. Gates (640x336, `corner = 1.075`):
+T=128.4 mostly covered with the rim at the corners, T=129.5 luma ~1 (corner slivers), T=130.4 /
+131.0 / 131.5 all luma 0.2.
 
 ## Mouse (Event Horizon)
 

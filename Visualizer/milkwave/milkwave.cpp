@@ -197,22 +197,42 @@ void Milkwave::PollMediaInfo() {
       const bool sessionChanged = !smtcSession || currentSession != smtcSession;
       smtcSession = currentSession;
       auto timeline = currentSession.GetTimelineProperties();
-      const auto timelineStartMs = timeline.StartTime().count() / 10000;
-      const auto timelineEndMs = timeline.EndTime().count() / 10000;
-      const auto timelinePositionMs = timeline.Position().count() / 10000 - timelineStartMs;
-      const auto timelineDurationMs = timelineEndMs - timelineStartMs;
-      const bool hasReportedTimeline = timelineDurationMs > 0 && timelinePositionMs >= 0;
+      std::int64_t timelinePositionMs = 0;
+      std::int64_t timelineDurationMs = 0;
+      std::int64_t timelineUpdatedUtcMs = 0;
+      bool hasReportedTimeline = false;
+      if (timeline) {
+        const auto timelineStartMs = timeline.StartTime().count() / 10000;
+        const auto timelineEndMs = timeline.EndTime().count() / 10000;
+        timelinePositionMs = timeline.Position().count() / 10000 - timelineStartMs;
+        timelineDurationMs = timelineEndMs - timelineStartMs;
+        hasReportedTimeline = timelineDurationMs > 0 && timelinePositionMs >= 0;
+        timelineUpdatedUtcMs = timeline.LastUpdatedTime().time_since_epoch().count() / 10000;
+      }
       auto playbackInfo = currentSession.GetPlaybackInfo();
-      const auto playbackStatus = playbackInfo.PlaybackStatus();
+      const bool hasPlaybackInfo = static_cast<bool>(playbackInfo);
+      const auto playbackStatus = hasPlaybackInfo
+          ? playbackInfo.PlaybackStatus()
+          : (isPlaying ? GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing
+                       : GlobalSystemMediaTransportControlsSessionPlaybackStatus::Paused);
       const bool nextIsPlaying = playbackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
-      const auto playbackRate = playbackInfo.PlaybackRate();
-      const double nextPlaybackRate = playbackRate ? playbackRate.Value() : 1.0;
+      double nextPlaybackRate = 1.0;
+      if (hasPlaybackInfo) {
+        const auto playbackRate = playbackInfo.PlaybackRate();
+        nextPlaybackRate = playbackRate ? playbackRate.Value() : 1.0;
+      }
+      const bool mediaTimingAvailable = static_cast<bool>(timeline) && hasPlaybackInfo;
+      if (!mediaTimingAvailable) {
+        // A media player can briefly return no timeline/playback info; clear the shared
+        // clock so polling never dereferences a null WinRT object or extrapolates stale data.
+        timelineClock.Reset();
+        hasReportedPosition = false;
+      }
       const auto nowSteadyMs = std::chrono::duration_cast<std::chrono::milliseconds>(current_time.time_since_epoch()).count();
       const auto nowUtcMs = winrt::clock::now().time_since_epoch().count() / 10000;
 
       if (hasReportedTimeline) {
-        const auto updatedUtcMs = timeline.LastUpdatedTime().time_since_epoch().count() / 10000;
-        timelineClock.Update(timelinePositionMs, timelineDurationMs, updatedUtcMs > 0 ? updatedUtcMs : nowUtcMs,
+        timelineClock.Update(timelinePositionMs, timelineDurationMs, timelineUpdatedUtcMs > 0 ? timelineUpdatedUtcMs : nowUtcMs,
                              nowUtcMs, nowSteadyMs, nextIsPlaying, nextPlaybackRate);
         currentPositionMs = timelineClock.Position(nowSteadyMs);
         currentDurationMs = timelineClock.Duration();
@@ -239,11 +259,11 @@ void Milkwave::PollMediaInfo() {
       // report both as "paused") clears the line that was on screen; the track metadata stays, so
       // the song info still identifies the track.
       lyricsStopped = !nextIsPlaying;
-      if (!hasReportedTimeline && playbackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Stopped) {
+      if (!hasReportedTimeline && hasPlaybackInfo && playbackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Stopped) {
         ResetTimeline();
         hasTimeline = !currentArtist.empty() || !currentTitle.empty();
         timelineApproximate = hasTimeline;
-      } else {
+      } else if (mediaTimingAvailable) {
         UpdateCurrentPosition(current_time);
       }
 
@@ -263,8 +283,7 @@ void Milkwave::PollMediaInfo() {
             currentAlbum = properties.AlbumTitle().c_str();
             if (hasReportedTimeline) {
               timelineClock.Reset();
-              timelineClock.Update(timelinePositionMs, timelineDurationMs,
-                                   timeline.LastUpdatedTime().time_since_epoch().count() / 10000,
+              timelineClock.Update(timelinePositionMs, timelineDurationMs, timelineUpdatedUtcMs,
                                    nowUtcMs, nowSteadyMs, nextIsPlaying, nextPlaybackRate);
               currentPositionMs = timelineClock.Position(nowSteadyMs);
               currentDurationMs = timelineClock.Duration();

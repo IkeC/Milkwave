@@ -3287,3 +3287,31 @@ void CPluginShell::ResetBufferAndFonts() {
     AllocateFonts(GetDevice());
   }
 }
+
+// A D3D9 Reset releases every resource created in the default pool: the preset's render targets
+// and textures, the fonts, the full-resolution text overlay and the HDR presenter's shared
+// surfaces. The device pointer and the buffer size do not change, so nothing else notices that
+// they are gone and the following frames stay black - which is what made Desktop Mode go black
+// after a device reset that no window resize followed. Re-create everything around the Reset,
+// exactly like the window resize handler does.
+bool CPluginShell::ResetDeviceAndResources(HRESULT* resetResult) {
+  if (resetResult)
+    *resetResult = E_FAIL;
+  if (!m_lpDX || !m_lpDX->m_lpDevice)
+    return false;
+
+  CleanUpDX9Stuff(0);
+
+  HRESULT hr = E_FAIL;
+  __try {
+    hr = m_lpDX->m_lpDevice->Reset(&d3dPp);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    hr = E_FAIL;
+  }
+  if (resetResult)
+    *resetResult = hr;
+  if (FAILED(hr))
+    return false;
+
+  return AllocateDX9Stuff() != 0;
+}

@@ -144,9 +144,15 @@ status changes. Record a short reason in Notes when a conversion is skipped.
    - Version 1 stays **calm**: `bass_smooth`/`mid_smooth`/`treb_smooth` (about a 1-second
      average). Version 2 is **snappy**: the `*_att` bands. Version 3 and above
      (`(int)vis_version > 2`) must be **completely static** — no audio term anywhere.
-   - Wrap the reaction in `#ifdef bass_smooth … #else … #endif`; the `#else` branch is a subtle
-     `*_att`-only fallback for other MilkDrop variants. End every branch, including the static
-     one, with `… * vis_intensity + vis_shift` so the Remote's Intensity/Shift knobs keep
+   - **Gate everything with `#ifdef vis_version … #else … #endif`.** `vis_version`,
+     `vis_intensity`, `vis_shift`, `bass_smooth`, `mid_smooth`, `treb_smooth` and `vol_smooth`
+     are Milkwave-only (defines in Milkwave's `include.fx`); when `vis_version` is missing none
+     of them may be referenced anywhere, so the `#else` branch must be the **version-2
+     behaviour** (`*_att` bands at the version-2 amplitudes, no intensity/shift tail). Not even a
+     declaration, a ternary or a helper outside the block may mention them. Verify with a compile
+     against an include that has those defines removed (`audio-reactivity.md`, Verification).
+   - End every branch inside the guard, including the static one, with
+     `… * vis_intensity + vis_shift` so the Remote's Intensity/Shift knobs keep
      working.
    - React by changing an **existing** parameter: the shape/size of an object (SDF blend,
      radius, edge, sun size), a position/depth offset, or a colour slice (channel gain,
@@ -183,7 +189,7 @@ status changes. Record a short reason in Notes when a conversion is skipped.
      [audio-reactivity.md](./references/audio-reactivity.md#reproducible-verification-no-live-audio).
    - Optional: offer a calm and a punchy variant as two preset files so the user can choose.
 7. **Add a mouse reaction** Mouse input is independent of the
-   audio contract: it must not touch `vis_version`, nothing goes into the `#ifdef bass_smooth`
+   audio contract: it must not touch `vis_version`, nothing goes into the `#ifdef vis_version`
    blocks, and version 3+ may still react to the mouse. `include.fx` supplies `mouse`
    (a `float4`; `mouse_x`, `mouse_y`, `mouse_pos` are aliases):
 
@@ -255,10 +261,15 @@ status changes. Record a short reason in Notes when a conversion is skipped.
 - Audio terms (`bass*`, `mid*`, `treb*`, `vol*`) may only live inside a version-guarded block,
   and **every** such block needs the `(int)vis_version > 2` static branch. `vis_version` 3 and
   above must be indistinguishable from an unreacted preset.
+- The guard is `#ifdef vis_version` and nothing outside it may name `vis_version`,
+  `vis_intensity`, `vis_shift`, `bass_smooth`, `mid_smooth`, `treb_smooth` or `vol_smooth` -
+  they are Milkwave-only defines (`include.fx`), and without them the preset must compile and
+  behave like version 2. Prove it with a compile against an include that has the seven defines
+  removed.
 - Audio reactivity is verified with injected bands (`AUDIO_TEST=`, `audio-verify.ps1`), never by
   relying on live music. The audible WAV (`audio-sim.ps1`) is only for presets reading `get_fft()`.
 - Mouse reactions are independent of the audio guards: keep `mouse`/`mouse_clicked` out of the
-  `#ifdef bass_smooth` blocks, and always scale the reaction with `saturate(mouse.z)` so the
+  `#ifdef vis_version` blocks, and always scale the reaction with `saturate(mouse.z)` so the
   frame without a pressed button is identical to the unreacted preset. Prefer tilting the scene
   or turning the camera; `mouse_clicked` (2 frames) is not a usable trigger.
 - **Budget: after 5 failed attempts, stop, note the reason and pick another shader.**
@@ -284,7 +295,8 @@ status changes. Record a short reason in Notes when a conversion is skipped.
 | Compile hangs for minutes | large loop body, or texture sampling inside a loop |
 | Visualizer freezes on load | shader too heavy for DX9; restart the engine and drop it |
 | Bright cores turn black (bright rims around black blobs) | negative or NaN accumulator reaching the output — e.g. `exp(...)/v` with `v` made negative by an audio-modulated blend weight, or `1/length()` at the centre. Use `tanh(max(O, 0.)/2e2)` and keep blend weights `saturate()`d |
-| Still reacts to audio at version 3 | an audio term outside the version guard, or a second `#ifdef bass_smooth` block without the `> 2` branch |
+| Still reacts to audio at version 3 | an audio term outside the version guard, or a second `#ifdef vis_version` block without the `> 2` branch |
+| `X3004: undeclared identifier 'vis_intensity'` in any other visualizer | a Milkwave-only variable used outside `#ifdef vis_version` (a declaration, ternary or helper after the `#endif`) - see `audio-reactivity.md`, Portability |
 | Mouse does nothing | `mouse_clicked` used as the trigger (2-frame pulse), `mouse.z` missing from the expression, or interactive mouse control is off (`Ctrl+M`) |
 | Mouse button registers but the pointer position does not (two pressed frames identical, while `pressed != baseline`) | the Visualizer window is topmost but **not activated** — `m_mouseX/Y` are polled from `GetCursorPos` and stop updating while another window has focus, whereas `mouse.z` arrives through window messages. Call `SetForegroundWindow($h)` after making the window topmost, then the two-pointer positions gate passes |
 | `X3020` on `p *= r90;` | GLSL row-vector times matrix; HLSL needs `p = mul(r90, p);`. Note the converter fills matrices by **rows** where GLSL fills by **columns**, so `mul(M, p)` with the converted matrix reproduces GLSL's `p * M` |

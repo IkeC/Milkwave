@@ -84,6 +84,12 @@ class CPluginShell {
   float GetEffectiveRenderQuality(int width, int height);
 
   void ResetBufferAndFonts();
+  // Resets the D3D9 device and re-creates everything that lives in the default pool (fonts,
+  // preset render targets and textures, the text overlay and the HDR presenter's shared
+  // surfaces) around it, like the window resize handler does. A bare Reset only releases those
+  // resources; the device pointer and the buffer size stay the same, so nothing would notice and
+  // the following frames would be black.
+  bool ResetDeviceAndResources(HRESULT* resetResult = nullptr);
   void UpdateBackBufferTracking(int width, int height);
 
   D3DPRESENT_PARAMETERS d3dPp;
