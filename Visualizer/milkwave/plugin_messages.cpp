@@ -477,6 +477,19 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
     return;
   }
 
+  if (wcsncmp(sMessage, L"DISCORD_PRESENCE", 16) == 0) {
+    if (wcscmp(sMessage, L"DISCORD_PRESENCE") == 0) {
+      SetDiscordPresenceEnabled(!m_bDiscordPresence);
+    } else if (wcscmp(sMessage, L"DISCORD_PRESENCE=1") == 0) {
+      SetDiscordPresenceEnabled(true);
+    } else if (wcscmp(sMessage, L"DISCORD_PRESENCE=0") == 0) {
+      SetDiscordPresenceEnabled(false);
+    } else {
+      AddNotification(L"Invalid DISCORD_PRESENCE value; use 0 or 1.");
+    }
+    return;
+  }
+
   if (wcsncmp(sMessage, L"MSG|", 4) == 0) {
     std::wstring message(sMessage + 4);  // Remove "MSG|"
     std::wstringstream ss(message);

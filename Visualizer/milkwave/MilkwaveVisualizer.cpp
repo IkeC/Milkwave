@@ -140,10 +140,10 @@ static HWND desktopWorkerW = nullptr;
 static float desktopModePreviousOpacity = 1.0f;
 static bool desktopModePreviousClickthrough = false;
 static bool desktopModePreviousColorKey = false;  // Transparency Mode (colour key) was in effect
-// Set when the taskbar jump list's "Toggle Desktop Mode" task starts this process
+// Set when the taskbar jump list's "Desktop Mode" task starts this process
 // because no running visualizer answered on the old instance's pipe.
 static bool startInDesktopModeFromJumpList = false;
-// Same for the "Toggle Watermark Mode" task.
+// Same for the "Watermark Mode" task.
 static bool startInWatermarkModeFromJumpList = false;
 // A Watermark Mode request that had to leave Desktop Mode first is remembered until the
 // restored window is shown again (see ToggleWatermarkMode and IDT_DESKTOP_MODE_RESHOW).
@@ -332,6 +332,15 @@ static bool IsWindowColorKey(HWND hWnd) {
   return GetLayeredWindowAttributes(hWnd, &colorKey, &alpha, &flags) && (flags & LWA_COLORKEY) != 0;
 }
 
+// A D3D9 device reset leaves layered windows opaque; restore the active mode's opacity right
+// away and once more on the next rendered frame so Desktop/Watermark Mode never flashes.
+void ReapplyWindowOpacityAfterDeviceReset() {
+  if (renderWindow != nullptr && IsWindow(renderWindow)) {
+    g_plugin.ApplyWindowOpacity(renderWindow, g_plugin.fOpacity);
+    opacityReapplyPending = true;
+  }
+}
+
 // Safe D3D device Reset with error logging. Returns true on success.
 static bool SafeResetDevice() {
   if (!pD3DDevice) return false;
@@ -341,12 +350,7 @@ static bool SafeResetDevice() {
   // released resources stay black.
   HRESULT hr = E_FAIL;
   if (g_plugin.ResetDeviceAndResources(&hr)) {
-    // A reset leaves layered windows opaque, so the opacity of the active mode has to
-    // be applied again (Desktop Mode and the normal window both use fOpacity).
-    if (renderWindow != nullptr && IsWindow(renderWindow)) {
-      g_plugin.ApplyWindowOpacity(renderWindow, g_plugin.fOpacity);
-      opacityReapplyPending = true;
-    }
+    ReapplyWindowOpacityAfterDeviceReset();
     return true;
   }
   wchar_t buf[256];
@@ -499,6 +503,9 @@ static void ToggleBorderlessFullscreen(HWND hWnd, bool watermarkMode) {
 
         borderless = g_plugin.m_WindowBorderless;  // Restore the borderless state
         fullscreen = false;
+        if (watermarkMode) {
+          g_plugin.AddNotification(L"Watermark Mode disabled");
+        }
       } else {
         // not in borderless fullscreen mode, so toggle to it
         // Save the current window dimensions, borderless state, clickthrough state, and opacity
@@ -546,6 +553,9 @@ static void ToggleBorderlessFullscreen(HWND hWnd, bool watermarkMode) {
         // topmost (see above), but the user's always-on-top setting has to survive the
         // round trip through fullscreen.
         borderless = true;
+        if (watermarkMode) {
+          g_plugin.AddNotification(L"Watermark Mode enabled");
+        }
       }
     }
   } catch (const std::exception& e) {
@@ -750,6 +760,40 @@ struct DesktopHostSearch {
   bool isDefViewHost = false;
 };
 
+// Explorer (and other shell components) also create tiny, hidden WorkerW helper windows.
+// Only the visible wallpaper WorkerW that covers the desktop may host the render window;
+// parenting into a hidden helper makes the visualizer disappear (e.g. after Show Desktop).
+static bool IsUsableWallpaperWorker(HWND worker, DWORD shellProcess, const RECT& hostRect) {
+  if (worker == NULL || !IsWindowVisible(worker)) {
+    return false;
+  }
+  DWORD workerProcess = 0;
+  GetWindowThreadProcessId(worker, &workerProcess);
+  if (shellProcess != 0 && workerProcess != shellProcess) {
+    return false;
+  }
+  if (FindWindowExW(worker, NULL, L"SHELLDLL_DefView", NULL) != NULL) {
+    return false;
+  }
+  RECT rect = {0};
+  if (!GetWindowRect(worker, &rect)) {
+    return false;
+  }
+  const LONG hostWidth = hostRect.right - hostRect.left;
+  const LONG hostHeight = hostRect.bottom - hostRect.top;
+  if (hostWidth <= 0 || hostHeight <= 0) {
+    return false;
+  }
+  const LONG left = (std::max)(rect.left, hostRect.left);
+  const LONG top = (std::max)(rect.top, hostRect.top);
+  const LONG right = (std::min)(rect.right, hostRect.right);
+  const LONG bottom = (std::min)(rect.bottom, hostRect.bottom);
+  const long long width = (std::max)(0L, right - left);
+  const long long height = (std::max)(0L, bottom - top);
+  const long long hostArea = static_cast<long long>(hostWidth) * hostHeight;
+  return width * height * 4 >= hostArea * 3;
+}
+
 static BOOL CALLBACK FindDesktopWorkerWProc(HWND hwnd, LPARAM lParam) {
   const HWND icons = FindWindowExW(hwnd, NULL, L"SHELLDLL_DefView", NULL);
   if (icons == NULL) {
@@ -758,27 +802,25 @@ static BOOL CALLBACK FindDesktopWorkerWProc(HWND hwnd, LPARAM lParam) {
 
   // The wallpaper WorkerW belongs to the same Explorer process as the icon view and sits
   // directly behind the window that hosts the icons. Ignore WorkerW windows owned by other
-  // processes and ones that contain their own icon view.
+  // processes, hidden helper WorkerW windows and ones that contain their own icon view.
   DWORD shellProcess = 0;
   GetWindowThreadProcessId(icons, &shellProcess);
+  RECT hostRect = {0};
+  if (!GetWindowRect(hwnd, &hostRect)) {
+    hostRect = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+  }
   DesktopHostSearch* search = reinterpret_cast<DesktopHostSearch*>(lParam);
-  for (HWND worker = hwnd; (worker = FindWindowExW(NULL, worker, L"WorkerW", NULL)) != NULL;) {
-    DWORD workerProcess = 0;
-    GetWindowThreadProcessId(worker, &workerProcess);
-    if ((shellProcess == 0 || workerProcess == shellProcess) &&
-        FindWindowExW(worker, NULL, L"SHELLDLL_DefView", NULL) == NULL) {
-      search->host = worker;
+  for (HWND childWorker = FindWindowExW(hwnd, NULL, L"WorkerW", NULL); childWorker != NULL;
+       childWorker = FindWindowExW(hwnd, childWorker, L"WorkerW", NULL)) {
+    if (IsUsableWallpaperWorker(childWorker, shellProcess, hostRect)) {
+      search->host = childWorker;
       search->isDefViewHost = false;
       return FALSE;
     }
   }
-  HWND childWorker = FindWindowExW(hwnd, NULL, L"WorkerW", NULL);
-  if (childWorker != NULL) {
-    DWORD workerProcess = 0;
-    GetWindowThreadProcessId(childWorker, &workerProcess);
-    if ((shellProcess == 0 || workerProcess == shellProcess) &&
-        FindWindowExW(childWorker, NULL, L"SHELLDLL_DefView", NULL) == NULL) {
-      search->host = childWorker;
+  for (HWND worker = hwnd; (worker = FindWindowExW(NULL, worker, L"WorkerW", NULL)) != NULL;) {
+    if (IsUsableWallpaperWorker(worker, shellProcess, hostRect)) {
+      search->host = worker;
       search->isDefViewHost = false;
       return FALSE;
     }
@@ -1180,10 +1222,10 @@ void ChangeWindowOpacityByStep(bool increase) {
   g_plugin.SetOpacity(renderWindow);  // notifies the Remote and shows the percentage
 }
 
-// The taskbar opacity buttons scale the value by 30% of the current opacity.
+// The taskbar opacity buttons scale the value by 20% of the current opacity.
 static void ScaleWindowOpacity(bool increase) {
   static constexpr float kMinOpacity = 0.01f;  // same floor as the Shift+mouse wheel shortcut
-  static constexpr float kFactor = 0.3f;       // 30% of the current value per click
+  static constexpr float kFactor = 0.2f;       // 20% of the current value per click
 
   if (renderWindow == nullptr || !IsWindow(renderWindow)) {
     return;
@@ -1365,7 +1407,7 @@ static void DestroyDesktopControllerWindow() {
 }
 
 // Adds the taskbar button's right-click menu entries (jump list tasks):
-// "Flash Info", "Toggle Desktop Mode", "Toggle Watermark Mode" and "Open Milkwave Remote". Clicking
+// "Flash Info", "Desktop Mode", "Watermark Mode" and "Open Milkwave Remote". Clicking
 // one starts this exe again with "--<action>=<pid>"; that instance forwards the action over the
 // pipe and exits, see ForwardJumpListTask().
 static void BuildTaskbarJumpList() {
@@ -1396,8 +1438,8 @@ static void BuildTaskbarJumpList() {
             const wchar_t* iconPath;
           } jumpListTasks[] = {
               {L"Flash Info", kFlashInfoJumpListArgument, exePath},
-              {L"Toggle Desktop Mode", kDesktopModeJumpListArgument, exePath},
-              {L"Toggle Watermark Mode", kWatermarkModeJumpListArgument, exePath},
+              {L"Desktop Mode", kDesktopModeJumpListArgument, exePath},
+              {L"Watermark Mode", kWatermarkModeJumpListArgument, exePath},
               {L"Open Milkwave Remote", kOpenRemoteJumpListArgument, hasRemoteExe ? remoteExePath.c_str() : exePath},
           };
 
@@ -2429,6 +2471,8 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         ToggleStretch(hWnd);
       } else if (wParam == VK_C && (GetKeyState(VK_CONTROL) & 0x8000) != 0) {
         CycleCoverStyle();  // Ctrl+Alt+C
+      } else if (wParam == 'Q' && (GetKeyState(VK_CONTROL) & 0x8000) != 0) {
+        g_plugin.ToggleDiscordPresence();  // Ctrl+Alt+Q
       } else if (wParam == VK_RETURN) {
         // Ctrl+Alt+Enter toggles borderless fullscreen; Alt+Enter the exclusive fullscreen.
         if (GetKeyState(VK_CONTROL) & 0x8000) {
@@ -2584,6 +2628,10 @@ LRESULT CALLBACK StaticWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
 
     case WM_USER_DESKTOP_MODE:  // SIGNAL|DESKTOP_MODE
       ToggleDesktopMode(hWnd);
+      return 0;
+
+    case WM_USER_DISCORD_PRESENCE:  // SIGNAL|DISCORD_PRESENCE
+      g_plugin.ToggleDiscordPresence();
       return 0;
 
     case WM_USER_OPEN_REMOTE:  // SIGNAL|OPEN_REMOTE
@@ -2923,12 +2971,12 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
   // Use WM_USER as signal base (Milkwave uses WM_USER+N, not WM_APP+N)
   g_pipeServer.Start(hwnd, WM_USER_PIPE_IPC_MESSAGE, WM_USER);
 
-  // Right-click on the taskbar button -> "Flash Info", "Toggle Desktop Mode", "Toggle Watermark
-  // Mode" / "Open Milkwave Remote"
+  // Right-click on the taskbar button -> "Flash Info", "Desktop Mode", "Watermark Mode" /
+  // "Open Milkwave Remote"
   BuildTaskbarJumpList();
 
   // Desktop Mode was still active when the app was closed -> restore it. A taskbar
-  // "Toggle Desktop Mode" task that could not reach a running instance also starts
+  // "Desktop Mode" task that could not reach a running instance also starts
   // this new process directly in Desktop Mode. The same applies after Explorer destroyed
   // the window we were attached to: retry briefly, because the replacement host is
   // (re-)created asynchronously by Explorer.
@@ -2945,7 +2993,7 @@ unsigned __stdcall CreateWindowAndRun(void* data) {
   desktopModeRestorePending = false;
   startInDesktopModeFromJumpList = false;
 
-  // A taskbar "Toggle Watermark Mode" task that could not reach a running instance starts a
+  // A taskbar "Watermark Mode" task that could not reach a running instance starts a
   // fresh process: it is not in Watermark Mode yet, so toggling enters it.
   if (startInWatermarkModeFromJumpList) {
     ToggleWatermarkMode(hwnd);
@@ -3537,7 +3585,7 @@ void SeTranslatorFunction(unsigned int code, _EXCEPTION_POINTERS* ep) {
 // A click on a taskbar jump list task starts a second process with
 // "--<action>=<pid>". Ask the running instance to perform the action through
 // its pipe and exit without starting another visualizer. If no instance answers,
-// "Toggle Desktop Mode", "Toggle Watermark Mode" and "Flash Info" fall through to a normal
+// "Desktop Mode", "Watermark Mode" and "Flash Info" fall through to a normal
 // start if there is no running instance. The arguments must match the JumpListArgument
 // constants above.
 static bool ForwardJumpListTask(LPCSTR cmdLine) {
@@ -3907,6 +3955,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
     baseDir += L'\\';
   }
 
+  // Relative paths on the command line and in settings.ini (e.g. a relative startup
+  // preset saved from an older run) are resolved against the Visualizer folder, not the
+  // folder the launcher happened to start the process in.
+  SetCurrentDirectoryW(baseDir.c_str());
   wcscpy_s(g_plugin.m_szBaseDir, MAX_PATH, baseDir.c_str());
 #endif
   int res = 0;

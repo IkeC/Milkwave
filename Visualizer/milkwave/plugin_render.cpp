@@ -116,6 +116,10 @@ void CPlugin::MyRenderFn(int redraw) {
       m_fNextPresetTime = -1.0f;  // flags UpdateTime() to recompute this.
     }
 
+    if (m_discordPresence.Enabled()) {
+      m_discordPresence.Update(m_pState ? std::wstring_view(m_pState->m_szDesc) : std::wstring_view());
+    }
+
     // if (!m_bPresetListReady)
     //     UpdatePresetList(true);//UpdatePresetRatings(); // read in a few each frame, til they're all in
   }

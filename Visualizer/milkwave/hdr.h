@@ -18,6 +18,9 @@ public:
     HdrPresenter();
     ~HdrPresenter();
     void Reset();
+    // Keeps the last presented HDR frame on screen (without its D3D9 resources) while the
+    // caller resets the D3D9 device. The replacement presenter destroys it once it is visible.
+    void SuspendForDeviceReset();
     bool Prepare(IDirect3DDevice9* source, HWND window, std::wstring& reason);
     bool BeginFrame(IDirect3DDevice9* source);
     bool EndFrame(IDirect3DDevice9* source);
@@ -57,6 +60,7 @@ public:
 private:
     struct Impl;
     std::unique_ptr<Impl> p;
+    std::unique_ptr<Impl> previous;
     std::wstring lastFailure;
 };
 

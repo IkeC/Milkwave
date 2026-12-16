@@ -701,6 +701,7 @@ void CPlugin::MyReadConfig() {
 
   m_WindowBorderless = GetPrivateProfileBoolW(L"Milkwave", L"WindowBorderless", m_WindowBorderless, pIni);
   m_WindowDesktopMode = GetPrivateProfileBoolW(L"Milkwave", L"WindowDesktopMode", m_WindowDesktopMode, pIni);
+  m_bDiscordPresence = GetPrivateProfileBoolW(L"Milkwave", L"DiscordPresence", m_bDiscordPresence, pIni);
   {
     wchar_t monitorMode[64] = L"";
     GetPrivateProfileStringW(L"Milkwave", L"DesktopModeMonitors", L"all", monitorMode, _countof(monitorMode), pIni);
@@ -943,6 +944,7 @@ void CPlugin::MyWriteConfig() {
 
   WritePrivateProfileIntW(m_WindowBorderless, L"WindowBorderless", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_WindowDesktopMode, L"WindowDesktopMode", pIni, L"Milkwave");
+  WritePrivateProfileIntW(m_bDiscordPresence, L"DiscordPresence", pIni, L"Milkwave");
   WritePrivateProfileStringW(L"Milkwave", L"DesktopModeMonitors",
                              GetDesktopModeMonitorSettingName(m_DesktopModeMonitor, m_DesktopModeMonitorDevice).c_str(), pIni);
   WritePrivateProfileIntW(m_bAlwaysOnTop, L"WindowAlwaysOnTop", pIni, L"Milkwave");

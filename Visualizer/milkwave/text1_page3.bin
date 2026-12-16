@@ -7,6 +7,7 @@ CTRL + N                Show network server status
 SHIFT + CTRL + N        Toggle network server on/off
 CTRL + Q                Double quality factor (range 0.01 - 1.0)
 SHIFT + CTRL + Q        Half quality factor (pixellize)
+CTRL + ALT + Q          Toggle Discord Rich Presence
 CTRL + V                Cycle visual version 1/2/3
 CTRL + H                Shift Hue
 CTRL + L                Toggle Lyrics

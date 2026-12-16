@@ -1439,8 +1439,33 @@ void CPlugin::SendSettingsInfoToMilkwaveRemote() {
          L"|HDR_HIGHLIGHTS=" + std::to_wstring(m_hdr.settings.highlights) +
          L"|HDR_COMPRESSION=" + std::to_wstring(m_hdr.settings.compression) +
          L"|HDR_TITLE_BRIGHTNESS=" + std::to_wstring(m_hdr.settings.titleBrightness) +
-         L"|HDR_LYRICS_BRIGHTNESS=" + std::to_wstring(m_hdr.settings.lyricsBrightness);
+         L"|HDR_LYRICS_BRIGHTNESS=" + std::to_wstring(m_hdr.settings.lyricsBrightness) +
+         L"|DISCORD_PRESENCE=" + std::wstring(m_bDiscordPresence ? L"1" : L"0");
   SendMessageToMilkwaveRemote(msg.c_str(), true);
+}
+
+void CPlugin::SetDiscordPresenceEnabled(bool active, bool notify) {
+  if (m_bDiscordPresence == active) {
+    return;
+  }
+
+  if (!m_discordPresence.SetEnabled(active)) {
+    if (notify) {
+      AddNotification(L"Could not enable Discord Rich Presence");
+    }
+    return;
+  }
+
+  m_bDiscordPresence = active;
+  WritePrivateProfileIntW(m_bDiscordPresence, L"DiscordPresence", GetConfigIniFile(), L"Milkwave");
+  if (notify) {
+    AddNotification(active ? L"Discord Rich Presence enabled" : L"Discord Rich Presence disabled");
+  }
+  SendSettingsInfoToMilkwaveRemote();
+}
+
+void CPlugin::ToggleDiscordPresence(bool notify) {
+  SetDiscordPresenceEnabled(!m_bDiscordPresence, notify);
 }
 
 void CPlugin::SetHdrActive(bool active, bool notify) {
@@ -2727,12 +2752,8 @@ bool CPlugin::CheckDX9DLL() {
       GetPrivateProfileIntW(L"Milkwave", L"DirectXRedistributionAccepted", 0, GetConfigIniFile()) != 1) {
     const int response = MessageBoxW(
         GetPluginWindow(),
-        L"Milkwave includes Microsoft's DirectX D3DX9 runtime component.\n\n"
-        L"By choosing YES, you confirm that you have read and agree to the applicable Microsoft "
-        L"terms summarized in DirectX-Redistribution.txt.\n\n"
-        L"Use this component only as part of "
-        L"Milkwave on Windows; do not redistribute it separately, alter its notices, or imply "
-        L"Microsoft endorsement.\n\n"
+        L"Milkwave includes Microsoft's DirectX legacy runtime so you don't have to download it separately.\n\n"
+        L"Choose YES to confirm once you've read and agree to the Microsoft terms summarized in DirectX-Redistribution.txt.\n\n"
         L"Choose NO to exit without using the component.",
         L"Microsoft DirectX Component Terms",
         MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST);

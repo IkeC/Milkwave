@@ -654,6 +654,11 @@ bool CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
 
     wchar_t buf[1024];
     swprintf(buf, wasabiApiLangString(IDS_ERROR_PRESET_NOT_FOUND_X), fullPath);
+    if (milkwave) {
+      wchar_t logBuf[MAX_PATH + 64];
+      swprintf_s(logBuf, L"Preset not found: %s", fullPath);
+      milkwave->LogInfo(logBuf);
+    }
     AddError(buf, 6.0f, ERR_PRESET, true);
     m_fPresetStartTime = GetTime();
     m_fNextPresetTime = -1.0f;  // flags UpdateTime() to recompute this

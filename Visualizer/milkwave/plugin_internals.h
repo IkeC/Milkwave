@@ -54,6 +54,8 @@ void ToggleStretch(HWND hwnd);
 void ResetWindow(HWND hwnd);
 void SetWindowFixedDimensions(HWND hwnd);
 void ChangeWindowOpacityByStep(bool increase);
+// Restores the active mode's layered window opacity after a D3D9 device reset.
+void ReapplyWindowOpacityAfterDeviceReset();
 void SetDefaultAudioDevice();
 void ShowAudioDeviceName();
 

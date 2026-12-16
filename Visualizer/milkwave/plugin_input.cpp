@@ -689,6 +689,11 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
               m_bHardCutsDisabled = false;
               AddNotification(L"Hard Cut Mode: Normal");
               case 'Q': {
+                if (bCtrlHeldDown && !bShiftHeldDown &&
+                    (GetKeyState(VK_MENU) & 0x8000) != 0) {
+                  ToggleDiscordPresence();
+                  return 0;
+                }
                 if (bCtrlHeldDown) {
                   const float multiplier = bShiftHeldDown ? 2.0f : 0.5f;
                   SetRenderQuality(m_fRenderQuality * multiplier);  // notifies "Quality NN%"

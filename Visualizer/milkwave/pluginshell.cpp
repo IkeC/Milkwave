@@ -144,6 +144,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "AutoCharFn.h"
 #include <mmsystem.h>
 #include "plugin.h"
+#include "plugin_internals.h"
 #pragma comment(lib, "comctl32.lib")
 
 extern CPlugin g_plugin;
@@ -1057,12 +1058,16 @@ void CPluginShell::OnUserResizeWindow() {
         UpdateBackBufferTracking(d3dPp.BackBufferWidth, d3dPp.BackBufferHeight);
 
         LPDIRECT3DDEVICE9EX pDevice = GetDevice();
+        HRESULT resetResult = E_FAIL;
         if (pDevice) {
           __try {
-            pDevice->Reset(&d3dPp);
+            resetResult = pDevice->Reset(&d3dPp);
           } __except (EXCEPTION_EXECUTE_HANDLER) {
             // Ignore
           }
+        }
+        if (SUCCEEDED(resetResult)) {
+          ReapplyWindowOpacityAfterDeviceReset();
         }
       }
       // if (m_lpDX->m_REAL_client_width != new_REAL_client_w || m_lpDX->m_REAL_client_height != new_REAL_client_h) {
@@ -3270,16 +3275,23 @@ void CPluginShell::ResetBufferAndFonts() {
   // full-resolution text overlay must be recreated afterwards.
   ResetFullResTextOverlay();
   // The HDR presenter owns default-pool textures and a swap chain that the
-  // Reset would invalidate.
-  g_plugin.m_hdr.Reset();
+  // Reset would invalidate; keep its last frame visible until the replacement
+  // presenter has presented, so Desktop Mode does not flash the SDR window.
+  g_plugin.m_hdr.SuspendForDeviceReset();
 
   LPDIRECT3DDEVICE9EX pDevice = GetDevice();
+  HRESULT resetResult = E_FAIL;
   if (pDevice) {
     __try {
-      pDevice->Reset(&d3dPp);
+      resetResult = pDevice->Reset(&d3dPp);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
       // Ignore
     }
+  }
+  if (SUCCEEDED(resetResult)) {
+    ReapplyWindowOpacityAfterDeviceReset();
+  } else {
+    g_plugin.m_hdr.Reset();
   }
 
   if (m_lpDX->m_client_width != 0 && m_lpDX->m_client_height != 0) {

@@ -84,6 +84,10 @@ int CPlugin::AllocateMyNonDx9Stuff() {
 
   // LoadRandomPreset(0.0f);   -avoid this here; causes some DX9 stuff to happen.
 
+  if (!m_discordPresence.SetEnabled(m_bDiscordPresence)) {
+    m_bDiscordPresence = false;
+  }
+
   return true;
 }
 
@@ -93,6 +97,8 @@ void CPlugin::CleanUpMyNonDx9Stuff() {
   // This gets called only once, when your plugin exits.
   // Be sure to clean up any objects here that were
   //   created/initialized in AllocateMyNonDx9Stuff.
+
+  m_discordPresence.Shutdown();
 
   // Clean up video capture
   if (m_pVideoCapture) {
@@ -1059,7 +1065,10 @@ int CPlugin::AllocateMyDX9Stuff() {
         ChangePresetDir(szNewPath, m_szPresetDir, false);
       }
 
-      LoadPreset(szStartupPreset, 0.0f);
+      if (!LoadPreset(szStartupPreset, 0.0f)) {
+        // A missing startup preset must not leave the Visualizer on a black scene.
+        LoadRandomPreset(0.0f);
+      }
 
       // try to set the current preset index
       for (size_t i = 0; i < m_presets.size(); i++) {

@@ -44,6 +44,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "state.h"
 #include "VideoCapture.h"
 #include "hdr.h"
+#include "discord_presence.h"
 #include <vector>
 #include <array>
 #include <cmath>
@@ -362,6 +363,8 @@ class CPlugin : public CPluginShell {
   bool OpenSender(unsigned int width, unsigned int height);
   void OpenMilkwaveRemote();
   void SetHdrActive(bool active, bool notify = true);
+  void SetDiscordPresenceEnabled(bool active, bool notify = true);
+  void ToggleDiscordPresence(bool notify = true);
   // HDR start throttling: a failed start is retried a few times (the D3D9 device is often
   // reset right after the window opens) before the Visualizer falls back to SDR.
   bool CanAttemptHdr();
@@ -389,6 +392,7 @@ class CPlugin : public CPluginShell {
   int m_nHdrRetryCount = 0;
   double m_fHdrNextAttemptTime = 0.0;
   HdrPresenter m_hdr;
+  DiscordPresence m_discordPresence;
 
   bool bEnablePresetStartup;
   bool bAutoLockPresetWhenNoMusic;
@@ -459,6 +463,7 @@ class CPlugin : public CPluginShell {
 
   bool m_WindowBorderless = false;
   bool m_WindowDesktopMode = false;  // persisted state: Desktop Mode is restored on the next start
+  bool m_bDiscordPresence = true;    // Discord Rich Presence is on by default (Ctrl+Alt+Q toggles it)
   float m_WindowWatermarkModeOpacity = 0.3f;
   float m_WindowDesktopModeOpacity = 1.0f;
   int m_WindowX = 0;
@@ -792,6 +797,7 @@ class CPlugin : public CPluginShell {
 #define WM_USER_BORDERLESS_FS WM_USER + 162
 #define WM_USER_DESKTOP_MODE WM_USER + 169
 #define WM_USER_OPEN_REMOTE WM_USER + 170  // bring Milkwave Remote to the front, start it if needed
+#define WM_USER_DISCORD_PRESENCE WM_USER + 171  // toggle Discord Rich Presence
 // System-wide hotkey registered while Desktop Mode is active (Ctrl+F9)
 #define MW_HOTKEY_DESKTOP_MODE 0xBD01
 // System-wide hotkey registered while Desktop Mode is active (Shift+F9: cycle the covered area)

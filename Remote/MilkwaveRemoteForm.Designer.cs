@@ -2111,7 +2111,7 @@ namespace MilkwaveRemote
       lblFactorFrame.TabIndex = 140;
       lblFactorFrame.Text = "Frame";
       lblFactorFrame.TextAlign = ContentAlignment.MiddleRight;
-      toolTip1.SetToolTip(lblFactorFrame, "Frames added to the internal frame counter per rendered frame (whole numbers; 1 = normal, 0 freezes frame-based code)\r\nSpeeds up or slows down preset code that uses the frame variable, e.g. frame%60\r\nDoes not change animation that comes from the feedback loop (blur, decay, motion blur)\r\nClick: Set 1");
+      toolTip1.SetToolTip(lblFactorFrame, resources.GetString("lblFactorFrame.ToolTip"));
       lblFactorFrame.Click += lblFactorFrame_Click;
       // 
       // lblFactorTime
@@ -2122,7 +2122,7 @@ namespace MilkwaveRemote
       lblFactorTime.TabIndex = 138;
       lblFactorTime.Text = "Time";
       lblFactorTime.TextAlign = ContentAlignment.MiddleRight;
-      toolTip1.SetToolTip(lblFactorTime, "Speed of the animation clock (1 = normal, 0 = frozen)\r\nScales everything that uses time: per-frame/per-pixel code, shapes, the warp/comp shader time and progress\r\nNotifications, messages, song titles, preset info, lyrics, the album cover and the preset cross-fade keep their real-time timing\r\nSteps by 0.05, like Ctrl+T / Ctrl+Shift+T in the Visualizer; changes made here or there update the other side, show a notification in the Visualizer and are saved for the next start\r\nDoes not change animation that comes from the feedback loop (blur, decay, motion blur)\r\nClick: Set 1");
+      toolTip1.SetToolTip(lblFactorTime, resources.GetString("lblFactorTime.ToolTip"));
       lblFactorTime.Click += lblFactorTime_Click;
       // 
       // lblFactorFPS
@@ -2133,7 +2133,7 @@ namespace MilkwaveRemote
       lblFactorFPS.TabIndex = 142;
       lblFactorFPS.Text = "FPS";
       lblFactorFPS.TextAlign = ContentAlignment.MiddleRight;
-      toolTip1.SetToolTip(lblFactorFPS, "Frame rate that preset code assumes (1 = normal), without changing the real frame rate\r\nPreset code divides per-second rates by fps, so values below 1 make those presets move faster and values above 1 slower\r\nDoes not change the animation clock or feedback-loop animation (blur, decay, motion blur)\r\nClick: Set 1");
+      toolTip1.SetToolTip(lblFactorFPS, resources.GetString("lblFactorFPS.ToolTip"));
       lblFactorFPS.Click += lblFactorFPS_Click;
       // 
       // btnSettingsOpenFile
@@ -5213,7 +5213,7 @@ namespace MilkwaveRemote
       // 
       btnQualityDouble.Location = new Point(273, 150);
       btnQualityDouble.Name = "btnQualityDouble";
-      btnQualityDouble.Size = new Size(67, 23);
+      btnQualityDouble.Size = new Size(64, 23);
       btnQualityDouble.TabIndex = 163;
       btnQualityDouble.Text = "Double";
       btnQualityDouble.UseVisualStyleBackColor = true;

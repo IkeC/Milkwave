@@ -549,6 +549,26 @@ Examples:
 "calm &amp; dark" -&gt; must match both of there tags
 "calm &amp; !colorful" -&gt; must match first tag and may not contain second</value>
   </data>
+  <data name="lblFactorFrame.ToolTip" xml:space="preserve">
+    <value>Frames added to the internal frame counter per rendered frame (whole numbers; 1 = normal, 0 freezes frame-based code)
+Speeds up or slows down preset code that uses the frame variable, e.g. frame%60
+Does not change animation that comes from the feedback loop (blur, decay, motion blur)
+Click: Set 1</value>
+  </data>
+  <data name="lblFactorTime.ToolTip" xml:space="preserve">
+    <value>Speed of the animation clock (1 = normal, 0 = frozen)
+Scales everything that uses time: per-frame/per-pixel code, shapes, the warp/comp shader time and progress
+Notifications, messages, song titles, preset info, lyrics, the album cover and the preset cross-fade keep their real-time timing
+Steps by 0.05, like Ctrl+T / Ctrl+Shift+T in the Visualizer; changes made here or there update the other side, show a notification in the Visualizer and are saved for the next start
+Does not change animation that comes from the feedback loop (blur, decay, motion blur)
+Click: Set 1</value>
+  </data>
+  <data name="lblFactorFPS.ToolTip" xml:space="preserve">
+    <value>Frame rate that preset code assumes (1 = normal), without changing the real frame rate
+Preset code divides per-second rates by fps, so values below 1 make those presets move faster and values above 1 slower
+Does not change the animation clock or feedback-loop animation (blur, decay, motion blur)
+Click: Set 1</value>
+  </data>
   <data name="lblVisIntensity.ToolTip" xml:space="preserve">
     <value>A parameter introduced by Milkwave which presets can read to adjust the intensity of a preset effect
 For Milkwaves "Shader" presets, this will adjust how much the preset reacts to audio input

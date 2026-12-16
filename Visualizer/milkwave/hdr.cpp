@@ -374,6 +374,30 @@ struct HdrPresenter::Impl {
     // The preset scene always renders into this texture; scene9 only exists when the back
     // buffer is smaller than the display.
     IDirect3DTexture9* SceneTexture() const { return scene9?scene9.Get():shared9.Get(); }
+    // Releases everything owned by the D3D9 device before a device Reset, while keeping the
+    // D3D11 device, swap chain and child window so the last presented frame stays visible.
+    void ReleaseD3D9Resources() {
+        originalTarget.Reset();
+        ready9.Reset();
+        textPixelShader.Reset();
+        presetHighlights.Reset();
+        titleVertex.Reset();
+        sdrExport.Reset();
+        copyShader.Reset();
+        legacy.display.Reset();
+        legacy.texture.Reset();
+        shared11.Reset();
+        sharedTex11.Reset();
+        shared9.Reset();
+        scene9.Reset();
+        cleanSdr.Reset();
+        presetDisplay.Reset();
+        sourceDevice.Reset();
+        exportReady=false;
+        fullResCaptured=false;
+        sharedPopulated=false;
+        frameReady=false;
+    }
     ~Impl() { if(originalTarget&&sourceDevice) sourceDevice->SetRenderTarget(0,originalTarget.Get()); if(context) {context->ClearState();context->Flush();} if(child && IsWindow(child)) DestroyWindow(child); }
     bool Initialize(IDirect3DDevice9* source,HWND window) {
         sourceDevice=source; parent=window;
@@ -468,7 +492,13 @@ struct HdrPresenter::Impl {
 };
 HdrPresenter::HdrPresenter()=default;
 HdrPresenter::~HdrPresenter()=default;
-void HdrPresenter::Reset(){p.reset();}
+void HdrPresenter::Reset(){p.reset();previous.reset();}
+void HdrPresenter::SuspendForDeviceReset() {
+    if(!p) return;
+    p->ReleaseD3D9Resources();
+    previous.reset();
+    previous=std::move(p);
+}
 bool HdrPresenter::Active()const{return p&&p->chain;}
 std::wstring HdrPresenter::TakeContentCheck(){if(!p||p->checkResult.empty())return {};std::wstring r=p->checkResult;p->checkResult.clear();return r;}
 std::wstring HdrPresenter::LastFailure()const{return lastFailure;}
@@ -708,5 +738,6 @@ bool HdrPresenter::Present(IDirect3DDevice9* source,float opacity,std::wstring& 
     const auto start=std::chrono::steady_clock::now();
     for(;;){const HRESULT done=p->context->GetData(p->done11.Get(),nullptr,0,0);if(done==S_OK)break;if(FAILED(done)||std::chrono::steady_clock::now()-start>std::chrono::milliseconds(250)){reason=L"HDR GPU synchronization failed; SDR output restored.";Reset();return false;}SwitchToThread();}
     ResizeChildToParent();
+    if(p->childShown&&previous)previous.reset();
     return true;
 }

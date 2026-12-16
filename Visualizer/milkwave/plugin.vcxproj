@@ -200,6 +200,7 @@
     <ClCompile Include="hdr.cpp">
       <AdditionalIncludeDirectories>$(WindowsSdkDir)Include\$(WindowsTargetPlatformVersion)\um;$(WindowsSdkDir)Include\$(WindowsTargetPlatformVersion)\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
+    <ClCompile Include="discord_presence.cpp" />
     <ClCompile Include="fft.cpp" />
     <ClCompile Include="menu.cpp" />
     <ClCompile Include="Lyrics.cpp" />
@@ -248,6 +249,7 @@
     <ClInclude Include="defines.h" />
     <ClInclude Include="dxcontext.h" />
     <ClInclude Include="hdr.h" />
+    <ClInclude Include="discord_presence.h" />
     <ClInclude Include="fft.h" />
     <ClInclude Include="md_defines.h" />
     <ClInclude Include="menu.h" />

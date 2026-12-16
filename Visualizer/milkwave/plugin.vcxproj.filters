@@ -100,6 +100,9 @@
     <ClCompile Include="MilkwaveVisualizer.cpp">
       <Filter>library\sources</Filter>
     </ClCompile>
+    <ClCompile Include="discord_presence.cpp">
+      <Filter>library\sources</Filter>
+    </ClCompile>
     <ClCompile Include="milkwave.cpp">
       <Filter>library\sources</Filter>
     </ClCompile>
@@ -199,6 +202,9 @@
       <Filter>library\ns-eel</Filter>
     </ClInclude>
     <ClInclude Include="milkwave.h">
+      <Filter>library\headers</Filter>
+    </ClInclude>
+    <ClInclude Include="discord_presence.h">
       <Filter>library\headers</Filter>
     </ClInclude>
     <ClInclude Include="api.h">
