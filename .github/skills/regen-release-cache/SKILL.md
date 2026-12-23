@@ -1,6 +1,6 @@
 ---
 name: regen-release-cache
-description: 'Regenerate the precompiled shader cache that ships in Release\cache: clear the cache, compile every preset under Release\resources\presets\Milkwave (recursively), and keep only the cache files whose preset took more than 0.3 s to compile. Use when preparing a release, after presets or resources\data\include.fx changed, or when asked to regenerate/refresh/prune the release shader cache.'
+description: 'Regenerate the precompiled shader cache that ships in Release\cache: clear the cache, compile every preset under Release\resources\presets\Milkwave (recursively, except the Conv working folder), and keep only the cache files whose preset took more than 0.3 s to compile. Use when preparing a release, after presets or resources\data\include.fx changed, or when asked to regenerate/refresh/prune the release shader cache.'
 argument-hint: '[optional minimum compile time in ms, default 300]'
 ---
 
@@ -23,6 +23,15 @@ entries whose profile or checksum does not match are simply recompiled there. Ed
 `include.fx` invalidates its entries, which is why the cache is regenerated per release.
 `cache\compiled.txt` is both a log and the marker that stops the Visualizer from precompiling on
 startup, so it must ship with the cache.
+
+## Excluded folders
+
+`Release\resources\presets\Milkwave\Conv` is the **working folder** for presets that are still
+being developed (including its `intermediate\` and `4.3\` subfolders). It is **not part of a
+release**, so the script skips the whole folder — nothing under `Conv\` may end up in
+`Release\cache` (neither a `.shader` file nor a line in `cache\compiled.txt`). The folder name is
+the default of `-ExcludeDir` (relative to the preset root); do not remove that exclusion, and do
+not list `Conv` presets in the cache exclusions file instead.
 
 ## Exclusion list
 
@@ -58,8 +67,8 @@ threshold; `-ExcludeList <path>` points the script at a different file.
 
    It takes roughly twice the compile time of the presets that are not in the exclusion list
    (about 10–20 minutes on this machine). Run it in the background and poll the shell, do not kill
-   it mid-pass. The first lines report how many presets were found and how many the exclusion list
-   skipped.
+   it mid-pass. The first lines report how many presets were found, how many were skipped in the
+   excluded folder(s) (default `Conv`) and how many the exclusion list skipped.
 
 2. The script does two passes and stops on any inconsistency:
    - **Pass 1** clears `Release\cache`, compiles the whole preset tree through
@@ -82,6 +91,8 @@ threshold; `-ExcludeList <path>` points the script at a different file.
    ```
 
    - `compiled.txt` lists only presets above the threshold and no line at or below it.
+   - `compiled.txt` contains **no** path under `resources\presets\Milkwave\Conv\` (grep for
+     `\Conv\` — it must be empty); the `Conv` working folder is not part of the release.
    - The `.shader` count is greater than zero and belongs to the retained profiles the script
      reported (for example `ps_3_0`, `vs_3_0` on this AMD machine).
    - The `Compare-Object` prints nothing; a difference means the original `precompile.txt` was not
@@ -90,7 +101,7 @@ threshold; `-ExcludeList <path>` points the script at a different file.
 ## Report
 
 ```text
-Presets compiled: <n> (<n> found, <n> skipped by the exclusion list)
+Presets compiled: <n> (<n> found, <n> skipped in Conv, <n> skipped by the exclusion list)
 Cached presets (><threshold> ms): <n>
 Cache files: <n> (<MB> MB); profiles <ps_3_0=.., vs_3_0=..>
 Slowest: <preset> <ms>, ...
@@ -106,6 +117,8 @@ as it is; they fail when `cache\compiled.txt` is missing, so regenerate the cach
 
 - Do not edit presets, `resources\data\include.fx`, `settings.ini`, or `Build\precompile.txt`.
   Regenerate instead of patching the cache by hand.
+- Never add presets from `Release\resources\presets\Milkwave\Conv` to the cache: that folder is
+  not part of a release. `-ExcludeDir` defaults to `Conv`.
 - Add a preset to [Build/cache-exclusions.txt](../../../Build/cache-exclusions.txt) only when a run
   showed it below the threshold; delete its line to measure it again if it may have become heavy.
 - Do not commit `Release\cache` or `Release\precompile.txt`; `/Release/*` is gitignored, and the

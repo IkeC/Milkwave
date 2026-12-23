@@ -48,9 +48,10 @@ echo Creating base archive (excluding all textures)...
  -xr!resources\presets\IkeC ^
  -xr!resources\presets\Incubo_ ^
  -xr!resources\presets\Milkdrop2077 ^
- -xr!resources\presets\Milkwave\Shader\Conv\* ^
+ -xr!resources\presets\Milkwave\Conv ^
  -xr!resources\presets\Quicksave ^
  -xr!resources\presets\Quicksave2 ^
+ "-xr!resources\presets\MilkDrop 135k+ Presets MegaPack 2026" ^
  
 
 echo.

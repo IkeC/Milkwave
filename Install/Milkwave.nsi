@@ -82,7 +82,9 @@ Section "Milkwave" SecMilkwave
   File /r "${RELDIR}resources\docs\*"
 
   SetOutPath "$INSTDIR\resources\presets\Milkwave\"
-  File "${RELDIR}resources\presets\Milkwave\*"
+  ; Conv holds working presets and is not part of a release: File is not recursive, /x Conv keeps
+  ; it out explicitly (Basic and Shader have their own sections below).
+  File /x Conv "${RELDIR}resources\presets\Milkwave\*"
 
   SetOutPath "$INSTDIR\resources\presets\Milkwave\Shader\"
   File "${RELDIR}resources\presets\Milkwave\Shader\*"

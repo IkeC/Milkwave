@@ -39,10 +39,11 @@ pushd "%RELEASE_DIR%"
  -xr!capture ^
  -x!resources\*.json ^
  -xr!resources\presets\CreamOfTheCrop ^
- -xr!resources\presets\Milkwave\Shader\Conv\* ^
+ -xr!resources\presets\Milkwave\Conv ^
  -xr!resources\presets\IkeC ^
  -xr!resources\presets\Quicksave ^
- -xr!resources\presets\Quicksave2
+ -xr!resources\presets\Quicksave2 ^
+ "-xr!resources\presets\MilkDrop 135k+ Presets MegaPack 2026"
 
 echo Created: "%OUTPUT%"
 "%SEVENZ%" l "%OUTPUT%"
@@ -51,7 +52,7 @@ echo Created: "%OUTPUT%"
 ::cls
 "%SEVENZ%" d "%OUTPUT%" "resources\shader"
 "%SEVENZ%" d "%OUTPUT%" "resources\lyrics"
-"%SEVENZ%" d "%OUTPUT%" "resources\presets\Milkwave\Shader\Conv"
+"%SEVENZ%" d "%OUTPUT%" "resources\presets\Milkwave\Conv"
 
 popd
 if /i not "%MILKWAVE_NO_PAUSE%"=="1" pause
