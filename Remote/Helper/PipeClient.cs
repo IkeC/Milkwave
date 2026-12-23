@@ -100,15 +100,38 @@ namespace MilkwaveRemote.Helper {
     }
 
     /// <summary>
+    /// True when a discovered visualizer is still there: its process is running and its pipe
+    /// still exists. Connecting to an instance that was closed in the meantime waits out the
+    /// whole connect timeout, which is why a Multi-send must check this first.
+    /// </summary>
+    public static bool IsVisualizerAlive(int pid) {
+      try {
+        using var proc = Process.GetProcessById(pid);
+        if (proc.HasExited)
+          return false;
+      } catch {
+        return false; // process no longer exists
+      }
+
+      try {
+        return File.Exists($@"\\.\pipe\Milkwave_{pid}");
+      } catch {
+        return true; // pipe lookup failed - let Connect() decide
+      }
+    }
+
+    /// <summary>
     /// Connect to a visualizer by PID.
     /// </summary>
-    public bool Connect(int pid) {
+    /// <param name="timeoutMs">Connect timeout. Fan-out sends use a short one so a
+    /// vanishing instance cannot freeze the UI for seconds.</param>
+    public bool Connect(int pid, int timeoutMs = 2000) {
       Disconnect();
 
       try {
         string pipeName = $"Milkwave_{pid}";
         _pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
-        _pipe.Connect(2000); // 2 second timeout
+        _pipe.Connect(timeoutMs);
         _pipe.ReadMode = PipeTransmissionMode.Message;
         _connectedPid = pid;
 

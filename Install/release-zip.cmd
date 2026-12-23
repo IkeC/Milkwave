@@ -3,7 +3,7 @@ rem Create a release zip named Milkwave-Portable-<version>.zip using7-Zip.
 rem This script stages files into a temp folder (excluding unwanted dirs) and archives that folder.
 
 rem Resolve script and release directories
-set "VERSION=4.2"
+set "VERSION=4.3"
 
 set "SCRIPT_DIR=%~dp0"
 set "RELEASE_DIR=%SCRIPT_DIR%..\Release"
@@ -20,6 +20,13 @@ for %%F in (MDropDX12.exe settings.ini messages.ini sprites.ini) do (
   )
 )
 
+if not exist "%RELEASE_DIR%\cache\compiled.txt" (
+  echo ERROR: Missing Release\cache\compiled.txt
+  echo Run /regen-release-cache ^(Build\regen-release-cache.ps1^) before creating the zip.
+  pause
+  exit /b 1
+)
+
 if exist "%OUTPUT%" del /f /q "%OUTPUT%" 2>nul
 
 pushd "%RELEASE_DIR%"
@@ -29,7 +36,6 @@ pushd "%RELEASE_DIR%"
  -x!*error.txt ^
  -xr!log ^
  -xr!backup ^
- -xr!cache ^
  -xr!capture ^
  -x!resources\*.json ^
  -xr!resources\presets\CreamOfTheCrop ^

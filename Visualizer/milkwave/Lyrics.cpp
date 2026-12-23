@@ -1,10 +1,13 @@
 #include "Lyrics.h"
 
 #include <algorithm>
+#include <cmath>
 #include <codecvt>
+#include <cstdlib>
 #include <cwctype>
 #include <fstream>
 #include <iomanip>
+#include <limits>
 #include <locale>
 #include <sstream>
 
@@ -269,6 +272,15 @@ std::optional<bool> JsonBoolean(const winrt::Windows::Data::Json::JsonObject& ob
   }
 }
 
+std::optional<double> JsonNumber(const winrt::Windows::Data::Json::JsonObject& object,
+                                 std::wstring_view name) {
+  try {
+    return object.GetNamedNumber(JsonKey(name), 0.0);
+  } catch (const winrt::hresult_error&) {
+    return std::nullopt;
+  }
+}
+
 LyricsDocument ParseLrclibObject(const winrt::Windows::Data::Json::JsonObject& object) {
   if (JsonBoolean(object, L"instrumental") == true) {
     LyricsDocument document;
@@ -285,6 +297,107 @@ LyricsDocument ParseLrclibObject(const winrt::Windows::Data::Json::JsonObject& o
     document.plainText = *plainLyrics;
   }
   return document;
+}
+
+// LRCLIB's /search can return up to 20 records for the same title and artist (studio, live,
+// cover and remaster versions), so pick the one that fits the playing track best instead of
+// taking the first record that carries lyrics.
+constexpr std::int64_t kCandidateDurationToleranceMs = 2000;
+
+enum class LrclibCandidateTier {
+  Synced = 0,
+  Plain = 1,
+  Instrumental = 2,
+  Unusable = 3,
+};
+
+struct LrclibCandidate {
+  LyricsDocument document;
+  LrclibCandidateTier tier = LrclibCandidateTier::Unusable;
+  std::int64_t durationMs = 0;
+  std::wstring album;
+};
+
+LrclibCandidate ParseLrclibCandidate(const winrt::Windows::Data::Json::JsonObject& object) {
+  LrclibCandidate candidate;
+  candidate.document = ParseLrclibObject(object);
+  if (candidate.document.state == LyricsDocumentState::Loaded) {
+    candidate.tier = !candidate.document.lines.empty()
+                         ? LrclibCandidateTier::Synced
+                         : (candidate.document.plainText.empty() ? LrclibCandidateTier::Unusable
+                                                                 : LrclibCandidateTier::Plain);
+  } else if (candidate.document.state == LyricsDocumentState::Instrumental) {
+    candidate.tier = LrclibCandidateTier::Instrumental;
+  }
+  if (const auto duration = JsonNumber(object, L"duration"); duration && *duration > 0) {
+    candidate.durationMs = static_cast<std::int64_t>(std::llround(*duration * 1000.0));
+  }
+  if (const auto album = JsonString(object, L"albumName")) candidate.album = *album;
+  return candidate;
+}
+
+std::wstring FoldCase(std::wstring_view text) {
+  std::wstring folded(text);
+  std::transform(folded.begin(), folded.end(), folded.begin(),
+                 [](wchar_t character) { return static_cast<wchar_t>(std::towlower(character)); });
+  return folded;
+}
+
+bool AlbumsMatch(std::wstring_view left, std::wstring_view right) {
+  const auto foldedLeft = FoldCase(Trim(left));
+  return !foldedLeft.empty() && foldedLeft == FoldCase(Trim(right));
+}
+
+struct LrclibCandidateRank {
+  LrclibCandidateTier tier = LrclibCandidateTier::Unusable;
+  bool durationClose = false;
+  bool albumMatch = false;
+  std::int64_t durationDeltaMs = (std::numeric_limits<std::int64_t>::max)();
+};
+
+LrclibCandidateRank RankCandidate(const LrclibCandidate& candidate, const LyricsTrackIdentity& track) {
+  LrclibCandidateRank rank;
+  rank.tier = candidate.tier;
+  if (track.durationMs > 0 && candidate.durationMs > 0) {
+    rank.durationDeltaMs = std::llabs(candidate.durationMs - track.durationMs);
+  }
+  rank.durationClose = rank.durationDeltaMs <= kCandidateDurationToleranceMs;
+  rank.albumMatch = AlbumsMatch(track.album, candidate.album);
+  return rank;
+}
+
+// Synced lyrics beat plain lyrics, which beat an instrumental record. Within a tier a duration
+// within LRCLIB's ±2 s tolerance wins, then a matching album, then the closest duration.
+bool IsBetterCandidate(const LrclibCandidateRank& candidate, const LrclibCandidateRank& current) {
+  if (candidate.tier != current.tier) return candidate.tier < current.tier;
+  if (candidate.durationClose != current.durationClose) return candidate.durationClose;
+  if (candidate.albumMatch != current.albumMatch) return candidate.albumMatch;
+  return candidate.durationDeltaMs < current.durationDeltaMs;
+}
+
+LyricsResolution SelectLyricsCandidate(const winrt::Windows::Data::Json::JsonArray& values,
+                                       const LyricsTrackIdentity& track) {
+  LyricsResolution result;
+  std::vector<LrclibCandidate> candidates;
+  candidates.reserve(values.Size());
+  std::optional<std::size_t> bestIndex;
+  LrclibCandidateRank bestRank;
+  for (std::uint32_t index = 0; index < values.Size(); ++index) {
+    candidates.push_back(ParseLrclibCandidate(values.GetObjectAt(index)));
+    if (candidates.back().tier == LrclibCandidateTier::Unusable) continue;
+    const auto rank = RankCandidate(candidates.back(), track);
+    if (!bestIndex || IsBetterCandidate(rank, bestRank)) {
+      bestIndex = candidates.size() - 1;
+      bestRank = rank;
+    }
+  }
+  if (bestIndex) {
+    result.document = std::move(candidates[*bestIndex].document);
+    result.source = LyricsSource::Lrclib;
+  } else {
+    result.document.state = LyricsDocumentState::NotFound;
+  }
+  return result;
 }
 
 LyricsResolution ParseLrclibResponse(const HttpResponse& response) {
@@ -309,26 +422,19 @@ LyricsResolution ParseLrclibResponse(const HttpResponse& response) {
   return result;
 }
 
-LyricsResolution ParseLrclibSearchResponse(const HttpResponse& response) {
+LyricsResolution ParseLrclibSearchResponse(const HttpResponse& response, const LyricsTrackIdentity& track) {
   LyricsResolution result;
   result.httpStatus = response.status;
   result.error = response.error;
   if (!response.error.empty()) return result;
   try {
     const auto values = winrt::Windows::Data::Json::JsonArray::Parse(winrt::to_hstring(response.body));
-    for (std::uint32_t index = 0; index < values.Size(); ++index) {
-      auto document = ParseLrclibObject(values.GetObjectAt(index));
-      if (document.state == LyricsDocumentState::Loaded || document.state == LyricsDocumentState::Instrumental) {
-        result.document = std::move(document);
-        result.source = LyricsSource::Lrclib;
-        return result;
-      }
-    }
-    result.document.state = LyricsDocumentState::NotFound;
+    result = SelectLyricsCandidate(values, track);
   } catch (const winrt::hresult_error& error) {
     result.document.state = LyricsDocumentState::Invalid;
     result.error = error.message().c_str();
   }
+  result.httpStatus = response.status;
   return result;
 }
 
@@ -467,7 +573,7 @@ LyricsResolution FetchLyricsFromLrclib(const LyricsTrackIdentity& track,
   if (response.status == 404 && response.error.empty()) {
     const std::wstring searchPath = L"/search?track_name=" + Utf8ToWide(UrlEncode(track.title)) +
                                     L"&artist_name=" + Utf8ToWide(UrlEncode(track.artist));
-    return ParseLrclibSearchResponse(GetLrclib(apiUrl, searchPath, userAgent));
+    return ParseLrclibSearchResponse(GetLrclib(apiUrl, searchPath, userAgent), track);
   }
   if (response.status < 200 || response.status >= 300) {
     LyricsResolution result;

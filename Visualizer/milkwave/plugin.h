@@ -43,15 +43,30 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "texmgr.h"
 #include "state.h"
 #include "VideoCapture.h"
+#include "hdr.h"
+#include "discord_presence.h"
 #include <vector>
 #include <array>
-#include <mutex>
-#include <string>
-#include <utility>
+#include <cmath>
 #include "../ns-eel2-shim/ns-eel.h"
 #include "milkwave.h"
 
 // #include <core/sdk/IPlaybackService.h>
+
+// 8-bit layered-window alpha for a 0..1 window opacity. The percentage is perceptual
+// (alpha = round(255 * opacity^1.25)), so 1% maps to alpha byte 1, 2% to 2, 100% to 255.
+inline BYTE WindowOpacityToAlphaByte(float opacity) {
+  if (!(opacity > 0.0f))
+    return 0;
+  if (opacity >= 1.0f)
+    return 255;
+  return static_cast<BYTE>(std::lround(std::pow(opacity, 1.25f) * 255.0f));
+}
+
+// The same value as a 0..1 factor, for fading rendered content (HDR presenter).
+inline float WindowOpacityToAlpha(float opacity) {
+  return WindowOpacityToAlphaByte(opacity) / 255.0f;
+}
 
 extern "C" int (*warand)(void);
 
@@ -144,9 +159,9 @@ enum {
 
 // Area covered by Desktop Mode ([Milkwave] DesktopModeMonitors / DESKTOP_MODE_MONITORS=...)
 enum {
-  DESKTOP_MODE_MONITOR_ALL = 0,      // the whole virtual desktop (default)
-  DESKTOP_MODE_MONITOR_PRIMARY = 1,  // the primary monitor only
-  DESKTOP_MODE_MONITOR_CURRENT = 2,  // the monitor the window is on
+  DESKTOP_MODE_MONITOR_ALL = 0,       // the whole virtual desktop (default)
+  DESKTOP_MODE_MONITOR_PRIMARY = 1,   // the primary monitor only
+  DESKTOP_MODE_MONITOR_SPECIFIC = 2,  // the monitor named by m_DesktopModeMonitorDevice
 };
 
 typedef struct {
@@ -347,6 +362,15 @@ class CPlugin : public CPluginShell {
   bool bInitialized;           // did it work ?
   bool OpenSender(unsigned int width, unsigned int height);
   void OpenMilkwaveRemote();
+  void SetHdrActive(bool active, bool notify = true);
+  void SetDiscordPresenceEnabled(bool active, bool notify = true);
+  void ToggleDiscordPresence(bool notify = true);
+  // HDR start throttling: a failed start is retried a few times (the D3D9 device is often
+  // reset right after the window opens) before the Visualizer falls back to SDR.
+  bool CanAttemptHdr();
+  void OnHdrStarted();
+  void HandleHdrFailure(const std::wstring& reason);
+  void SaveHdrSettings();
   void SetAudioDeviceDisplayName(const wchar_t* displayName, bool isRenderDevice);
   void SetAMDFlag();
 
@@ -356,10 +380,19 @@ class CPlugin : public CPluginShell {
   uint32_t crc32(const char* data, size_t length);
 
   bool CheckDX9DLL();
-  bool CheckForDirectX9c();
   void ShowDirectXMissingMessage();
 
   bool bSpoutChanged;  // set to write config on exit
+  bool m_bHdrEnabled = false;
+  // settings.ini said "bHdrEnabled=detect": HDR output follows the display's own HDR mode
+  // instead of a fixed choice, so the value is re-detected on every launch and saved back
+  // as "detect" until the user toggles HDR explicitly.
+  bool m_bHdrDetect = false;
+  bool m_bHdrDetectLogged = false;  // the detection result is logged on the first frame
+  int m_nHdrRetryCount = 0;
+  double m_fHdrNextAttemptTime = 0.0;
+  HdrPresenter m_hdr;
+  DiscordPresence m_discordPresence;
 
   bool bEnablePresetStartup;
   bool bAutoLockPresetWhenNoMusic;
@@ -430,6 +463,7 @@ class CPlugin : public CPluginShell {
 
   bool m_WindowBorderless = false;
   bool m_WindowDesktopMode = false;  // persisted state: Desktop Mode is restored on the next start
+  bool m_bDiscordPresence = true;    // Discord Rich Presence is on by default (Ctrl+Alt+Q toggles it)
   float m_WindowWatermarkModeOpacity = 0.3f;
   float m_WindowDesktopModeOpacity = 1.0f;
   int m_WindowX = 0;
@@ -442,8 +476,10 @@ class CPlugin : public CPluginShell {
   // Desktop Mode (window re-parented behind the desktop icons)
   bool m_bDesktopMode = false;
   // Which area Desktop Mode covers ([Milkwave] DesktopModeMonitors): all monitors (virtual
-  // desktop), the primary monitor only, or the monitor the window is on.
+  // desktop), the primary monitor only, or a specific monitor.
   int m_DesktopModeMonitor = DESKTOP_MODE_MONITOR_ALL;
+  // GDI device name of the specific monitor (e.g. "\\.\DISPLAY2"), empty otherwise.
+  std::wstring m_DesktopModeMonitorDevice;
   RECT m_desktop_lastRect = {0};
   LONG_PTR m_desktop_lastStyle = 0;
   LONG_PTR m_desktop_lastStyleEx = 0;
@@ -475,13 +511,20 @@ class CPlugin : public CPluginShell {
 
   bool m_ChangePresetWithSong = true;
   float m_SongInfoDisplaySeconds = 5.0f;
-  bool m_bShowSongInfo = false;  // 'b' pins the song info to the screen (persisted)
+  bool m_bShowSongInfo = false;  // "Always" song display mode (persisted)
   bool m_DisplayCover = true;
-  bool m_DisplayCoverWhenPressingB = true;
-  // Album cover: 0 = small, 1 = medium (default), 2 = large lower-right thumbnail, 3 = fullscreen
-  // zoom (the classic MilkDrop centre zoom). Exposed to sprite code as "cover_style" so [img00]
-  // in sprites.ini can pick the matching behaviour.
+  bool m_DisplayCoverAlways = false;
+  bool m_bCoverSpriteNeedsRestore = false;
+  // Album cover: 0-2 = lower-right thumbnails, 3 = fullscreen move, 4 = fullscreen fit, 5-6 = DVD Video.
+  // Exposed to sprite code as "cover_style" so [img00] in sprites.ini can choose the behaviour.
   int m_CoverStyle = 1;
+  // Cover opacity in percent (1..100), exposed to sprite code as "cover_opacity".
+  int m_CoverOpacity = 90;
+  // Border drawn around the album cover: width in pixels (0 = off, 2 px by default) and color.
+  int m_CoverBorder = 2;
+  int m_CoverBorderColorR = 0;
+  int m_CoverBorderColorG = 0;
+  int m_CoverBorderColorB = 0;
   // Show the preset info for PresetInfoOnChangeSeconds seconds on every preset
   // change while it is not shown permanently (F4). Toggle with Ctrl+F4.
   bool m_bPresetInfoOnChange = true;
@@ -593,12 +636,14 @@ class CPlugin : public CPluginShell {
   bool m_bPresetLockedByCode;
   bool m_ShaderCaching = true;
   bool m_ShaderPrecompileOnStartup = true;
-  bool m_CheckDirectXOnStartup = true;
   int m_LogLevel = 1;  // 0 = Off, 1 = Error, 2 = Info
   bool m_ShowLockSymbol = true;
   float m_fAnimTime;
   float m_fStartTime;
   float m_fPresetStartTime;
+  // Baseline for the N-key monitor's elapsed time. Unlike m_fPresetStartTime it is
+  // not re-armed by the lock/menu freeze, so the display keeps counting there.
+  float m_fPresetDisplayStartTime;
   float m_fNextPresetTime;
   float m_fSnapPoint;
   CState* m_pState;     // points to current CState
@@ -663,7 +708,9 @@ class CPlugin : public CPluginShell {
   Milk2Sprite m_milk2Sprites[MAX_MILK2_SPRITES];
   int m_nMilk2SpriteCount = 0;
   int m_nMilk2SpriteSlots[MAX_MILK2_SPRITES] = {-1, -1, -1, -1};  // texmgr slot for each milk2 sprite
-  void LaunchMilk2Sprites();
+  bool m_bMilk2SpriteRestoreSlots[MAX_MILK2_SPRITES] = {};
+  bool m_bMilk2SpritesNeedRestore = false;
+  void LaunchMilk2Sprites(const bool* restoreMask = nullptr);
   void KillMilk2Sprites();
 
   ui_mode m_UI_mode;  // can be UI_REGULAR, UI_LOAD, UI_SAVEHOW, or UI_SAVEAS
@@ -698,6 +745,10 @@ class CPlugin : public CPluginShell {
   //   Note that this is NOT the same as the currently-highlighted preset! (that's m_nPresetListCurPos)
   //   Be careful - this can be -1 if the user changed dir. & a new preset hasn't been loaded yet.
   wchar_t m_szCurrentPresetFile[512];  // w/o path.  this is always valid (unless no presets were found)
+  // Full path of a preset that a rebuilt preset list must select once the scan is done. Set when a
+  // folder is re-read for a preset that was opened from Explorer or dropped onto the window: the
+  // scan then starts before the load, so m_szCurrentPresetFile still names the old preset.
+  wchar_t m_szPresetSelectAfterScan[MAX_PATH] = {};
   PresetList m_presets;
   void UpdatePresetList(bool bBackground = false, bool bForce = false, bool bTryReselectCurrentPreset = true);
   wchar_t m_szUpdatePresetMask[MAX_PATH];
@@ -746,6 +797,7 @@ class CPlugin : public CPluginShell {
 #define WM_USER_BORDERLESS_FS WM_USER + 162
 #define WM_USER_DESKTOP_MODE WM_USER + 169
 #define WM_USER_OPEN_REMOTE WM_USER + 170  // bring Milkwave Remote to the front, start it if needed
+#define WM_USER_DISCORD_PRESENCE WM_USER + 171  // toggle Discord Rich Presence
 // System-wide hotkey registered while Desktop Mode is active (Ctrl+F9)
 #define MW_HOTKEY_DESKTOP_MODE 0xBD01
 // System-wide hotkey registered while Desktop Mode is active (Shift+F9: cycle the covered area)
@@ -874,6 +926,18 @@ class CPlugin : public CPluginShell {
   td_custom_msg m_CustomMessage[MAX_CUSTOM_MESSAGES];
 
   texmgr m_texmgr;  // for user sprites
+  int m_nSpriteRestoreIds[NUM_TEX] = {};
+  float m_fSpriteRestoreStartTimes[NUM_TEX] = {};
+  int m_nSpriteRestoreStartFrames[NUM_TEX] = {};
+  bool m_bSpriteRestoreSlots[NUM_TEX] = {};
+
+  // Cover sprites the preset pass deferred to the full-resolution overlay.
+  int m_nDeferredCoverSprites[NUM_TEX] = {};
+  int m_nDeferredCoverSpriteCount = 0;
+  // Real-time sprite motion clock: ignores the time factor and animation clock resets.
+  double m_spriteMotionTime = 0.0;
+  float m_spriteMotionLastAnimationTime = 0.0f;
+  bool m_bSpriteMotionTimeInitialized = false;
 
   bool m_blackmode = false;
   int m_AMDDetectionMode = 0;  // 0 = Auto detect, 1 = Force AMD, 2 = Force non-AMD
@@ -1019,6 +1083,8 @@ class CPlugin : public CPluginShell {
   void CompilePresetShadersToFile(wchar_t* m_szCurrentPresetFile, bool bSkipIfCached = false);
   void StartPendingPresetCompile();
   void StopPendingPresetCompile(bool wait);
+  // Non-blocking: asks a running background compile to stop (used by the device reset path).
+  void CancelPendingPresetCompile();
   bool CancelPendingPresetLoad();  // ESC while a preset compiles: keep the current preset
   static unsigned __stdcall PendingPresetCompileThreadProc(void* param);
   void CompilePendingPresetShaders();
@@ -1031,7 +1097,10 @@ class CPlugin : public CPluginShell {
   void dumpmsg(wchar_t* s);
   void Randomize();
   void LoadRandomPreset(float fBlendTime);
-  void LoadPreset(const wchar_t* szPresetFilename, float fBlendTime);
+  // Returns false when the load did not start (missing file, empty name, or a
+  // background shader compile still running). Callers that move the preset
+  // history position before the call must undo that move on false.
+  bool LoadPreset(const wchar_t* szPresetFilename, float fBlendTime);
   void LoadPresetTick();
   bool ParseMilk2File(const wchar_t* szPath, wchar_t* outTemp1, wchar_t* outTemp2, int& outMixType, float& outProgress, float& outDirection, unsigned int& outSeed);
   void FindValidPresetDir();
@@ -1050,11 +1119,24 @@ class CPlugin : public CPluginShell {
   void ClearGraphicsWindow();  // for windowed mode only
   void LaunchCustomMessage(int nMsgNum);
   void LaunchMessage(wchar_t* sMessage);
+  void SetSongDisplayMode(int mode);
+  void SetCoverDisplayMode(int mode);
+  // Album cover display mode: 0 = always, 1 = on song change, 2 = off.
+  int GetCoverDisplayMode() const { return !m_DisplayCover ? 2 : m_DisplayCoverAlways ? 0 : 1; }
+  void SetCoverStyle(int style);
+  void SetCoverOpacity(int opacity);
+  void SetCoverBorder(int width);
+  void SetCoverBorderColor(int r, int g, int b);
+  void SetPresetDisplayMode(int mode);
   void SendPresetChangedInfoToMilkwaveRemote();
   void SendPresetWaveInfoToMilkwaveRemote();
   void SendSettingsInfoToMilkwaveRemote();
   void SetTransitionType(int mixType, bool notifyRemote);
-  void CycleTransitionType();
+  void CycleTransitionType(bool reverse = false);
+  void AdjustTimeFactor(float delta);
+  void ResetTimeFactor();
+  void ShowTimeFactorNotification();
+  void NotifyTimeFactorChanged();
   void SetWaveParamsFromMessage(std::wstring& message);
   void ApplyVisVersion(float version, bool notifyRemote);
   void CycleVisVersion();
@@ -1069,6 +1151,19 @@ class CPlugin : public CPluginShell {
   void DrawCustomWaves();
   void DrawCustomShapes();
   void DrawSprites();
+
+  // DrawUserSprites() passes. When a reduced render quality would pixelate the
+  // album cover, the preset pass defers it and DrawDeferredCoverSprites() replays
+  // it at full resolution on the overlay (and at backbuffer resolution for
+  // Spout/captures).
+  enum eSpritePass {
+    SPRITE_PASS_PRESET = 0,        // normal preset pass (also runs the sprite code)
+    SPRITE_PASS_COVER_BACKBUFFER,  // low-res cover copy for Spout/captures
+    SPRITE_PASS_COVER_OVERLAY      // crisp cover on the full-resolution overlay
+  };
+  void DrawUserSprites(eSpritePass nPass = SPRITE_PASS_PRESET);
+  void DrawDeferredCoverSprites(eSpritePass nPass);
+  bool IsCoverSpriteSlot(int iSlot) const;
   void ComputeGridAlphaValues();
 
   // Input mixing methods
@@ -1090,7 +1185,6 @@ class CPlugin : public CPluginShell {
   void BlurPasses();
   void GetSafeBlurMinMax(CState* pState, float* blur_min, float* blur_max);
   void RunPerFrameEquations(int code);
-  void DrawUserSprites();
   void MergeSortPresets(int left, int right);
   void BuildMenus();
   void SetMenusForPresetVersion(int WarpPSVersion, int CompPSVersion);
@@ -1124,6 +1218,7 @@ class CPlugin : public CPluginShell {
   virtual void CleanUpMyDX9Stuff(int final_cleanup);
   virtual void MyRenderFn(int redraw);
   virtual void MyRenderUI(int* upper_left_corner_y, int* upper_right_corner_y, int* lower_left_corner_y, int* lower_right_corner_y, int xL, int xR);
+  virtual void OnAnimationTimeChanged() override;
   void ToggleAlwaysOnTop(HWND hwnd);
   void SetOpacity(HWND hwnd);
   // Applies an opacity to the window, adding or removing the layered style as needed so
@@ -1135,7 +1230,10 @@ class CPlugin : public CPluginShell {
   virtual LRESULT MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lParam);
   void KillAllSprites();
   void KillAllSupertexts();
-  bool ChangePresetDir(wchar_t* newDir, wchar_t* oldDir, bool bBackground = true);
+  bool ChangePresetDir(wchar_t* newDir, wchar_t* oldDir, bool bBackground = true, bool bTryReselectCurrentPreset = false);
+  // Re-reads the folder of szPresetFile in the background, even when it already is the current
+  // preset folder, and keeps that preset selected in the rebuilt list.
+  void RefreshPresetFolderForFile(const wchar_t* szPresetFile);
   int ToggleSpout();
   int SetSpoutFixedSize(bool toggleSwitch, bool showNotifications);
   virtual void OnAltK();

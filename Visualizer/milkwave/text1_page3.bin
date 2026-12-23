@@ -7,9 +7,13 @@ CTRL + N                Show network server status
 SHIFT + CTRL + N        Toggle network server on/off
 CTRL + Q                Double quality factor (range 0.01 - 1.0)
 SHIFT + CTRL + Q        Half quality factor (pixellize)
+CTRL + ALT + Q          Toggle Discord Rich Presence
 CTRL + V                Cycle visual version 1/2/3
 CTRL + H                Shift Hue
 CTRL + L                Toggle Lyrics
+CTRL + T                Slow Down Time (0-4x)
+SHIFT + CTRL + T        Speed Up Time
+CTRL + ALT + T          Normal Time Speed (1.0x)
 
 K                       Toggle sprite/message mode
 SHIFT + K               Enter sprite kill mode
@@ -19,7 +23,7 @@ DEL                     Clear latest sprite from the slot/message
 SHIFT + DEL             Clear oldest sprite from the slot/message
 SHIFT + CTRL + DEL      Clear all the sprites/messages
 CTRL + K                Kills all the sprites
-CTRL + T                Kills custom messages/song titles
+CTRL + Y                Kills custom messages/song titles
 
 A   Do random mini-mash-up      Q / q   Wave echo zoom +/-      [ / ]   X +/-
 D   Toggle shader locks         P / p   Video echo alpha +/-    { / }   Y +/-

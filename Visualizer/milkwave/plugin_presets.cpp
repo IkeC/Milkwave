@@ -12,6 +12,16 @@
 #include "wasabi.h"
 #include <process.h>
 
+// Upper bound for waiting on the background preset shader compile. A compile can take long or
+// never finish (pathological shaders), so nothing on the render/UI path may block on it forever.
+static constexpr DWORD kPresetCompileWaitMs = 1500;
+
+// The first preset of a session (a file opened from Explorer, or the configured startup preset) has
+// no previous preset to keep rendering, so a short compile is allowed to finish before the first
+// frame is presented - otherwise every start would flash an empty black window. Presets that need
+// longer keep compiling in the background, where the "Compiling <name>" notification can be shown.
+static constexpr DWORD kStartupPresetCompileWaitMs = 400;
+
 void CPlugin::PrevPreset(float fBlendTime) {
   if (m_RemotePresetLink) {
     PostMessageToMilkwaveRemote(WM_USER_PREV_PRESET);
@@ -32,9 +42,13 @@ void CPlugin::PrevPreset(float fBlendTime) {
     LoadPreset(szFile, fBlendTime);
   } else {
     int prev = (m_presetHistoryPos - 1 + PRESET_HIST_LEN) % PRESET_HIST_LEN;
-    if (m_presetHistoryPos != m_presetHistoryBackFence) {
+    if (m_presetHistoryPos != m_presetHistoryBackFence && !m_presetHistory[prev].empty()) {
+      int pos = m_presetHistoryPos;
       m_presetHistoryPos = prev;
-      LoadPreset(m_presetHistory[m_presetHistoryPos].c_str(), fBlendTime);
+      // Keep the old position when the load is dropped (e.g. compile in progress),
+      // so the history cannot drift onto slots that were never written.
+      if (!LoadPreset(m_presetHistory[m_presetHistoryPos].c_str(), fBlendTime))
+        m_presetHistoryPos = pos;
     }
   }
 }
@@ -81,10 +95,12 @@ void CPlugin::LoadRandomPreset(float fBlendTime) {
   // if we have history to march back forward through, do that first
   if (!m_bSequentialPresetOrder) {
     int next = (m_presetHistoryPos + 1) % PRESET_HIST_LEN;
-    if (next != m_presetHistoryFwdFence && !bHistoryEmpty) {
+    if (next != m_presetHistoryFwdFence && !bHistoryEmpty && !m_presetHistory[next].empty()) {
+      int pos = m_presetHistoryPos;
       m_presetHistoryPos = next;
-      LoadPreset(m_presetHistory[m_presetHistoryPos].c_str(), fBlendTime);
-      return;
+      if (LoadPreset(m_presetHistory[m_presetHistoryPos].c_str(), fBlendTime))
+        return;
+      m_presetHistoryPos = pos;  // load was dropped; stay where we were
     }
   }
 
@@ -154,10 +170,14 @@ void CPlugin::LoadRandomPreset(float fBlendTime) {
   lstrcpyW(szFile, m_szPresetDir);  // note: m_szPresetDir always ends with '\'
   lstrcatW(szFile, m_presets[m_nCurrentPreset].szFilename.c_str());
 
+  const int prevHistoryPos = m_presetHistoryPos;
   if (!bHistoryEmpty)
     m_presetHistoryPos = (m_presetHistoryPos + 1) % PRESET_HIST_LEN;
 
-  LoadPreset(szFile, fBlendTime);
+  // LoadPreset() writes the new entry into the slot we just stepped to;
+  // if it refuses to start, undo the step to keep position and content in sync.
+  if (!LoadPreset(szFile, fBlendTime))
+    m_presetHistoryPos = prevHistoryPos;
 }
 
 void CPlugin::ClearPreset() {
@@ -527,12 +547,51 @@ void CPlugin::StartPendingPresetCompile() {
 
 void CPlugin::StopPendingPresetCompile(bool wait) {
   if (m_hPresetCompileThread) {
-    DWORD result = WaitForSingleObject(m_hPresetCompileThread, wait ? INFINITE : 0);
-    if (result != WAIT_OBJECT_0)
+    if (wait) {
+      // A preset shader compile can take far longer than a frame, and a hung/pathological
+      // shader never finishes at all. Waiting for it without a bound used to block the window
+      // (or the device reset) until it was done, which looked like a frozen Visualizer - e.g.
+      // when a preset was dropped onto the window or a resize happened during the compile.
+      // Ask it to stop at its next checkpoint and only wait a short while.
+      InterlockedExchange(&m_nPresetCompileCancel, 1);
+      const ULONGLONG waitStart = GetTickCount64();
+      const DWORD result = WaitForSingleObject(m_hPresetCompileThread, kPresetCompileWaitMs);
+      const ULONGLONG waited = GetTickCount64() - waitStart;
+      if (waited >= 250 && milkwave) {
+        wchar_t buf[256];
+        swprintf_s(buf, L"Waited %llums for the preset shader compile%s", waited,
+                   result == WAIT_OBJECT_0 ? L"" : L" (still running, continuing without it)");
+        milkwave->LogInfo(buf);
+      }
+      if (result != WAIT_OBJECT_0)
+        return;  // still compiling; leave the status/notification intact
+    } else if (WaitForSingleObject(m_hPresetCompileThread, 0) != WAIT_OBJECT_0) {
       return;  // still compiling; leave the status/notification intact
+    }
     CloseHandle(m_hPresetCompileThread);
     m_hPresetCompileThread = NULL;
   }
+  InterlockedExchange(&m_nPresetCompileCancel, 0);
+  InterlockedExchange(&m_nPresetCompileStatus, 0);
+  m_bPresetCompileNotificationShown = false;
+  ClearErrors(ERR_PRESET_COMPILING);
+}
+
+void CPlugin::CancelPendingPresetCompile() {
+  // Used on paths that must not block (device reset): ask the compile to stop and move on.
+  // The thread only writes the shader cache, so letting it finish in the background is safe;
+  // a later StopPendingPresetCompile() reaps it.
+  if (!m_hPresetCompileThread)
+    return;
+
+  InterlockedExchange(&m_nPresetCompileCancel, 1);
+  if (WaitForSingleObject(m_hPresetCompileThread, 0) != WAIT_OBJECT_0) {
+    if (milkwave)
+      milkwave->LogInfo(L"Preset shader compile still running; continuing without waiting");
+    return;
+  }
+  CloseHandle(m_hPresetCompileThread);
+  m_hPresetCompileThread = NULL;
   InterlockedExchange(&m_nPresetCompileCancel, 0);
   InterlockedExchange(&m_nPresetCompileStatus, 0);
   m_bPresetCompileNotificationShown = false;
@@ -559,7 +618,11 @@ bool CPlugin::CancelPendingPresetLoad() {
   return true;
 }
 
-void CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
+bool CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
+  // An empty name can only come from a stale history slot - nothing to load.
+  if (!szPresetFilename || !szPresetFilename[0])
+    return false;
+
   // clear old error msg...
   if (m_nFramesSinceResize > 4)
     ClearErrors(ERR_PRESET);
@@ -580,24 +643,32 @@ void CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
   // make sure preset still exists.  (might not if they are using the "back"/fwd buttons
   //  in RANDOM preset order and a file was renamed or deleted!)
   if (GetFileAttributesW(szPresetFilename) == 0xFFFFFFFF) {
-    wchar_t fullPath[MAX_PATH];
-    GetFullPathNameW(szPresetFilename, MAX_PATH, fullPath, NULL);
+    // GetFullPathNameW leaves the buffer untouched when it fails -> fall back to
+    // the name we got, otherwise the message would show uninitialized garbage.
+    wchar_t fullPath[MAX_PATH] = {0};
+    if (GetFullPathNameW(szPresetFilename, MAX_PATH, fullPath, NULL) == 0)
+      lstrcpynW(fullPath, szPresetFilename, MAX_PATH);
     // Log the full path (to debugger or console)
     OutputDebugStringW(fullPath);
     OutputDebugStringW(L"\n");
 
     wchar_t buf[1024];
     swprintf(buf, wasabiApiLangString(IDS_ERROR_PRESET_NOT_FOUND_X), fullPath);
+    if (milkwave) {
+      wchar_t logBuf[MAX_PATH + 64];
+      swprintf_s(logBuf, L"Preset not found: %s", fullPath);
+      milkwave->LogInfo(logBuf);
+    }
     AddError(buf, 6.0f, ERR_PRESET, true);
     m_fPresetStartTime = GetTime();
     m_fNextPresetTime = -1.0f;  // flags UpdateTime() to recompute this
-    return;
+    return false;
   }
 
   // Do not start a second load while a background shader build is still running;
   // the current preset keeps rendering and the compile notification stays visible.
   if (m_nPresetCompileStatus == 1)
-    return;
+    return false;
   StopPendingPresetCompile(false);
 
   if (!m_bSequentialPresetOrder) {
@@ -637,7 +708,7 @@ void CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
       swprintf(buf, L"Error: Failed to parse .milk2 file: %s", szPresetFilename);
       AddError(buf, 6.0f, ERR_PRESET, true);
       m_bLoadingMilk2 = false;
-      return;
+      return false;
     }
     m_nMilk2MixType = mixType;
     m_fMilk2BlendDirection = direction;
@@ -702,7 +773,7 @@ void CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
     DeleteFileW(m_szMilk2Temp2);
 
     NumTotalPresetsLoaded++;
-    return;
+    return true;
   }
 
   // Set up the load. Shader presets compile their bytecode on a background
@@ -725,13 +796,26 @@ void CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
 
   const bool hasPresetShaders =
       (m_pNewState->m_nWarpPSVersion > 0 || m_pNewState->m_nCompPSVersion > 0);
-  // Compile on the background thread for the first preset of a session as well: a heavy preset
-  // can keep D3DXCompileShader busy for minutes, and doing that on the render thread freezes the
-  // window for the whole time. Until the compile is done the window shows the empty scene.
+  // Shader presets compile their bytecode on a background thread so the current preset can keep
+  // rendering while that happens; that also applies to the very first preset of a session. Compiling
+  // it on the render thread instead (as it used to) blocked the whole window: a slow preset opened
+  // from Explorer started with a frozen, empty window and no "Compiling <name>" notification, because
+  // the render loop that draws the notification never got to run.
   const bool bBackgroundCompile = m_ShaderCaching && m_nMaxPSVersion > 0 && hasPresetShaders;
   if (bBackgroundCompile) {
     m_nLoadingPreset = 1;  // LoadPresetTick() waits for the compile to finish
     StartPendingPresetCompile();
+
+    // First preset of the session: let a cached or quick build finish right here, so the preset is
+    // applied (as before) before the first frame is presented. A slower one is left to the render
+    // loop, which shows the notification over the still empty scene instead of hanging.
+    if (!m_bInitialPresetSelected && fBlendTime == 0 && m_hPresetCompileThread &&
+        WaitForSingleObject(m_hPresetCompileThread, kStartupPresetCompileWaitMs) == WAIT_OBJECT_0) {
+      StopPendingPresetCompile(false);
+      LoadShaders(&m_NewShaders, m_pNewState, false, false);
+      m_nLoadingPreset = 8;
+      LoadPresetTick();
+    }
   } else if (fBlendTime == 0) {
     // No background compile: load shaders now (if caching is disabled) and apply immediately.
     if (hasPresetShaders && m_nMaxPSVersion > 0)
@@ -741,6 +825,7 @@ void CPlugin::LoadPreset(const wchar_t* szPresetFilename, float fBlendTime) {
   } else {
     m_nLoadingPreset = 1;
   }
+  return true;
 }
 
 void CPlugin::OnFinishedLoadingPreset() {
@@ -762,7 +847,7 @@ void CPlugin::OnFinishedLoadingPreset() {
 
 void CPlugin::FlashPresetInfo() {
   if (m_bPresetInfoOnChange && !m_bShowPresetInfo) {
-    m_fShowPresetInfoUntilThisTime = GetTime() + m_PresetInfoOnChangeSeconds;
+    m_fShowPresetInfoUntilThisTime = GetRealTime() + m_PresetInfoOnChangeSeconds;
   }
 }
 // IPC via Named Pipe
@@ -887,8 +972,10 @@ void CPlugin::LoadPresetTick() {
       RandomizeBlendPattern();
     }
 
+    // The cross-fade between presets runs on the real clock (see the blend progress update
+    // in RenderFrame), so the time factor cannot slow it down or freeze it.
     if (m_fLoadingPresetBlendTime >= 0.001f)
-      m_pState->StartBlendFrom(m_pOldState, GetTime(), m_fLoadingPresetBlendTime);
+      m_pState->StartBlendFrom(m_pOldState, GetRealTime(), m_fLoadingPresetBlendTime);
 
     // .milk2: activate permanent blend â€” pin progress immediately at target value (no animation)
     if (m_bLoadingMilk2) {
@@ -904,6 +991,7 @@ void CPlugin::LoadPresetTick() {
     }
 
     m_fPresetStartTime = GetTime();
+    m_fPresetDisplayStartTime = GetTime();
     m_fNextPresetTime = -1.0f;  // flags UpdateTime() to recompute this
 
     // release stuff from m_OldShaders, then move m_shaders to m_OldShaders, then load the new shaders.
@@ -992,6 +1080,7 @@ char* NextLine(char* p) {
 static unsigned int WINAPI __UpdatePresetList(void* lpVoid) {
   // NOTE - this is run in a separate thread!!!
 
+  const ULONGLONG scanStart = GetTickCount64();
   DWORD flags = (DWORD)lpVoid;
   bool bForce = (flags & 1) ? true : false;
   bool bTryReselectCurrentPreset = (flags & 2) ? true : false;
@@ -1259,21 +1348,40 @@ retry:
     // finally, try to re-select the most recently-used preset in the list
     g_plugin.m_nPresetListCurPos = 0;
     if (bTryReselectCurrentPreset) {
-      if (g_plugin.m_szCurrentPresetFile[0]) {
+      // A preset that was just opened (dropped onto the window or started from Explorer) wins over
+      // the one that is still playing: its folder is re-read before the load starts, so the scan
+      // can end before m_szCurrentPresetFile names it.
+      const wchar_t* szReselect = g_plugin.m_szPresetSelectAfterScan[0] ? g_plugin.m_szPresetSelectAfterScan
+                                                                      : g_plugin.m_szCurrentPresetFile;
+      if (szReselect[0]) {
         // try to automatically seek to the last preset loaded
-        wchar_t* p = wcsrchr(g_plugin.m_szCurrentPresetFile, L'\\');
-        p = (p) ? (p + 1) : g_plugin.m_szCurrentPresetFile;
+        const wchar_t* p = wcsrchr(szReselect, L'\\');
+        p = (p) ? (p + 1) : szReselect;
         for (int i = g_plugin.m_nDirs; i < g_plugin.m_nPresets; i++) {
           if (wcscmp(p, g_plugin.m_presets[i].szFilename.c_str()) == 0) {
             g_plugin.m_nPresetListCurPos = i;
+            // keep next/previous and the preset list overlay on the preset that is playing
+            g_plugin.m_nCurrentPreset = i;
             break;
           }
         }
       }
     }
+    g_plugin.m_szPresetSelectAfterScan[0] = 0;
   }
 
   LeaveCriticalSection(&g_cs);
+
+  // A full scan opens and parses every preset in the folder; on a big folder that takes seconds,
+  // so log the slow ones. They run in the background, but they still delay the Remote's list and
+  // can be confused with other slowness.
+  const ULONGLONG scanMs = GetTickCount64() - scanStart;
+  if (scanMs >= 500) {
+    wchar_t scanBuf[512];
+    swprintf_s(scanBuf, L"Preset list scan: %d entries in %llums (%s)", g_plugin.m_nPresets, scanMs,
+               g_plugin.m_szPresetDir);
+    milkwave.LogInfo(scanBuf);
+  }
 
   g_bThreadAlive = false;
   _endthreadex(0);
@@ -1577,6 +1685,6 @@ void CPlugin::SetCurrentPresetRating(float fNewRating) {
   // show a message
   if (!m_bShowRating) {
     // see also: DrawText() in milkdropfs.cpp
-    m_fShowRatingUntilThisTime = GetTime() + 2.0f;
+    m_fShowRatingUntilThisTime = GetRealTime() + 2.0f;
   }
 }

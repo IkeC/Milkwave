@@ -1420,8 +1420,121 @@ void CPlugin::SendSettingsInfoToMilkwaveRemote() {
   m_lastSentLyricsLine = lyricsLine;
   m_lastSentLyricsFile = lyricsFile;
 
-  std::wstring msg = L"SETTINGS|ACTIVE=" + std::wstring(bSpoutOut ? L"1" : L"0") + L"|FIXEDSIZE=" + std::wstring(bSpoutFixedSize ? L"1" : L"0") + L"|FIXEDWIDTH=" + std::to_wstring(nSpoutFixedWidth) + L"|FIXEDHEIGHT=" + std::to_wstring(nSpoutFixedHeight) + L"|QUALITY=" + std::to_wstring(m_fRenderQuality) + L"|AUTO=" + std::wstring(bQualityAuto ? L"1" : L"0") + L"|HUE=" + std::to_wstring(m_ColShiftHue) + L"|LOCKED=" + std::wstring(m_bPresetLockedByUser ? L"1" : L"0") + L"|RANDOM=" + std::wstring(m_bSequentialPresetOrder ? L"0" : L"1") + L"|MIXTYPE=" + std::to_wstring(m_nMixType) + L"|CHANGEWITHSONG=" + std::wstring(m_ChangePresetWithSong ? L"1" : L"0") + L"|DISPLAYCOVER=" + std::wstring(m_DisplayCover ? L"1" : L"0") + L"|COVERSTYLE=" + std::to_wstring(m_CoverStyle) + L"|SONGINFOPOLLING=" + std::wstring(m_SongInfoPollingEnabled ? L"1" : L"0") + L"|PRESETINFOONCHANGE=" + std::wstring(m_bPresetInfoOnChange ? L"1" : L"0") + L"|PRESETINFO=" + std::wstring(m_bShowPresetInfo ? L"1" : L"0") + L"|INVERTPRESET=" + std::wstring(m_InvertPresetOutput ? L"1" : L"0") + L"|INPUTTOP=" + std::wstring(m_bInputMixOnTop ? L"1" : L"0") + L"|LUMAACTIVE=" + std::wstring(m_bInputMixLumaActive ? L"1" : L"0") + L"|LUMATHR=" + std::to_wstring((int)(m_fInputMixLumakeyThreshold * 100.0f)) + L"|LUMASOFT=" + std::to_wstring((int)(m_fInputMixLumakeySoftness * 100.0f)) + L"|EQATTACK=" + std::to_wstring(m_fEQAttackGlobal) + L"|EQDECAY=" + std::to_wstring(m_fEQDecayGlobal) + L"|EQBOOST=" + std::to_wstring(m_fEQBoostGlobal) + L"|LYRICSACTIVE=" + std::wstring(m_lyricsDisplayEnabled ? L"1" : L"0") + L"|LYRICSAUTO=" + std::wstring(m_bLyricsAutoLoad ? L"1" : L"0") + L"|LYRICSSTATUS=" + lyricsStatus + L"|LYRICSLINE=" + lyricsLine + L"|LYRICSFILE=" + lyricsFile + L"|LYRICSFONT=" + lyricsFont + L"|LYRICSFONTSIZE=" + std::to_wstring(m_lyricsFontSize) + L"|LYRICSFONTBOLD=" + std::wstring(m_lyricsFontBold ? L"1" : L"0") + L"|LYRICSFONTITALIC=" + std::wstring(m_lyricsFontItalic ? L"1" : L"0") + L"|LYRICSFONTAA=" + std::wstring(m_lyricsFontAA ? L"1" : L"0") + L"|LYRICSCOLORR=" + std::to_wstring(m_lyricsColorR) + L"|LYRICSCOLORG=" + std::to_wstring(m_lyricsColorG) + L"|LYRICSCOLORB=" + std::to_wstring(m_lyricsColorB) + L"|LYRICSPOSX=" + std::to_wstring(m_lyricsPositionX) + L"|LYRICSPOSY=" + std::to_wstring(m_lyricsPositionY) + L"|LYRICSSTARTX=" + std::to_wstring(m_lyricsStartX) + L"|LYRICSSTARTY=" + std::to_wstring(m_lyricsStartY) + L"|LYRICSZOOM=" + std::to_wstring(m_lyricsZoom) + L"|LYRICSFADE=" + std::to_wstring(m_lyricsFade) + L"|LYRICSOFFSET=" + std::to_wstring((float)m_lyricsOffsetMs / 1000.0f) + L"|LYRICSWIDTH=" + std::to_wstring(m_lyricsMaxWidth) + L"|LYRICSBURN=" + std::to_wstring(m_lyricsBurnTime) + L"|LYRICSBURNTYPE=" + std::to_wstring(m_lyricsBurnType) + L"|LYRICSSHADOW=" + std::to_wstring(m_lyricsShadow) + L"|LYRICSOUTLINE=" + std::to_wstring(m_lyricsOutlineMode) + L"|LYRICSOUTLINEAMOUNT=" + std::to_wstring(m_lyricsOutlineAmount) + L"|LYRICSOUTLINECOLORR=" + std::to_wstring(m_lyricsOutlineColorR) + L"|LYRICSOUTLINECOLORG=" + std::to_wstring(m_lyricsOutlineColorG) + L"|LYRICSOUTLINECOLORB=" + std::to_wstring(m_lyricsOutlineColorB) + L"|LYRICSAUTOSCALE=" + std::wstring(m_lyricsAutoScale ? L"1" : L"0") + L"|SHOWTABPRESET=" + std::wstring(m_ShowTabPreset ? L"1" : L"0") + L"|SHOWTABMESSAGE=" + std::wstring(m_ShowTabMessage ? L"1" : L"0") + L"|SHOWTABINOUT=" + std::wstring(m_ShowTabInOut ? L"1" : L"0") + L"|SHOWTABSETTINGS=" + std::wstring(m_ShowTabSettings ? L"1" : L"0") + L"|SHOWTABLYRICS=" + std::wstring(m_ShowTabLyrics ? L"1" : L"0") + L"|SHOWTABFONTS=" + std::wstring(m_ShowTabFonts ? L"1" : L"0") + L"|SHOWTABMIDI=" + std::wstring(m_ShowTabMidi ? L"1" : L"0") + L"|SHOWTABWAVE=" + std::wstring(m_ShowTabWave ? L"1" : L"0") + L"|SHOWTABSHADER=" + std::wstring(m_ShowTabShader ? L"1" : L"0") + L"|TEXTBORDER=" + std::to_wstring(m_textBorder) + L"|TEXTBORDERCOLORR=" + std::to_wstring(m_textBorderColorR) + L"|TEXTBORDERCOLORG=" + std::to_wstring(m_textBorderColorG) + L"|TEXTBORDERCOLORB=" + std::to_wstring(m_textBorderColorB) + L"|DESKTOMMONITORS=" + std::wstring(GetDesktopModeMonitorName(m_DesktopModeMonitor));
+  std::wstring msg = L"SETTINGS|HDR_ACTIVE=" + std::wstring(m_bHdrEnabled ? L"1" : L"0") + L"|HDR_RUNNING=" + std::wstring(m_hdr.Active() ? L"1" : L"0") + L"|ACTIVE=" + std::wstring(bSpoutOut ? L"1" : L"0") + L"|FIXEDSIZE=" + std::wstring(bSpoutFixedSize ? L"1" : L"0") + L"|FIXEDWIDTH=" + std::to_wstring(nSpoutFixedWidth) + L"|FIXEDHEIGHT=" + std::to_wstring(nSpoutFixedHeight) + L"|QUALITY=" + std::to_wstring(m_fRenderQuality) + L"|AUTO=" + std::wstring(bQualityAuto ? L"1" : L"0") + L"|HUE=" + std::to_wstring(m_ColShiftHue) + L"|LOCKED=" + std::wstring(m_bPresetLockedByUser ? L"1" : L"0") + L"|RANDOM=" + std::wstring(m_bSequentialPresetOrder ? L"0" : L"1") + L"|MIXTYPE=" + std::to_wstring(m_nMixType) + L"|CHANGEWITHSONG=" + std::wstring(m_ChangePresetWithSong ? L"1" : L"0") + L"|DISPLAYCOVER=" + std::wstring(m_DisplayCover ? L"1" : L"0") + L"|COVERSTYLE=" + std::to_wstring(m_CoverStyle) + L"|COVEROPACITY=" + std::to_wstring(m_CoverOpacity) + L"|COVERBORDER=" + std::to_wstring(m_CoverBorder) + L"|COVERBORDERCOLORR=" + std::to_wstring(m_CoverBorderColorR) + L"|COVERBORDERCOLORG=" + std::to_wstring(m_CoverBorderColorG) + L"|COVERBORDERCOLORB=" + std::to_wstring(m_CoverBorderColorB) + L"|SONGINFOPOLLING=" + std::wstring(m_SongInfoPollingEnabled ? L"1" : L"0") + L"|PRESETINFOONCHANGE=" + std::wstring(m_bPresetInfoOnChange ? L"1" : L"0") + L"|PRESETINFO=" + std::wstring(m_bShowPresetInfo ? L"1" : L"0") + L"|INVERTPRESET=" + std::wstring(m_InvertPresetOutput ? L"1" : L"0") + L"|INPUTTOP=" + std::wstring(m_bInputMixOnTop ? L"1" : L"0") + L"|LUMAACTIVE=" + std::wstring(m_bInputMixLumaActive ? L"1" : L"0") + L"|LUMATHR=" + std::to_wstring((int)(m_fInputMixLumakeyThreshold * 100.0f)) + L"|LUMASOFT=" + std::to_wstring((int)(m_fInputMixLumakeySoftness * 100.0f)) + L"|EQATTACK=" + std::to_wstring(m_fEQAttackGlobal) + L"|EQDECAY=" + std::to_wstring(m_fEQDecayGlobal) + L"|EQBOOST=" + std::to_wstring(m_fEQBoostGlobal) + L"|LYRICSACTIVE=" + std::wstring(m_lyricsDisplayEnabled ? L"1" : L"0") + L"|LYRICSAUTO=" + std::wstring(m_bLyricsAutoLoad ? L"1" : L"0") + L"|LYRICSSTATUS=" + lyricsStatus + L"|LYRICSLINE=" + lyricsLine + L"|LYRICSFILE=" + lyricsFile + L"|LYRICSFONT=" + lyricsFont + L"|LYRICSFONTSIZE=" + std::to_wstring(m_lyricsFontSize) + L"|LYRICSFONTBOLD=" + std::wstring(m_lyricsFontBold ? L"1" : L"0") + L"|LYRICSFONTITALIC=" + std::wstring(m_lyricsFontItalic ? L"1" : L"0") + L"|LYRICSFONTAA=" + std::wstring(m_lyricsFontAA ? L"1" : L"0") + L"|LYRICSCOLORR=" + std::to_wstring(m_lyricsColorR) + L"|LYRICSCOLORG=" + std::to_wstring(m_lyricsColorG) + L"|LYRICSCOLORB=" + std::to_wstring(m_lyricsColorB) + L"|LYRICSPOSX=" + std::to_wstring(m_lyricsPositionX) + L"|LYRICSPOSY=" + std::to_wstring(m_lyricsPositionY) + L"|LYRICSSTARTX=" + std::to_wstring(m_lyricsStartX) + L"|LYRICSSTARTY=" + std::to_wstring(m_lyricsStartY) + L"|LYRICSZOOM=" + std::to_wstring(m_lyricsZoom) + L"|LYRICSFADE=" + std::to_wstring(m_lyricsFade) + L"|LYRICSOFFSET=" + std::to_wstring((float)m_lyricsOffsetMs / 1000.0f) + L"|LYRICSWIDTH=" + std::to_wstring(m_lyricsMaxWidth) + L"|LYRICSBURN=" + std::to_wstring(m_lyricsBurnTime) + L"|LYRICSBURNTYPE=" + std::to_wstring(m_lyricsBurnType) + L"|LYRICSSHADOW=" + std::to_wstring(m_lyricsShadow) + L"|LYRICSOUTLINE=" + std::to_wstring(m_lyricsOutlineMode) + L"|LYRICSOUTLINEAMOUNT=" + std::to_wstring(m_lyricsOutlineAmount) + L"|LYRICSOUTLINECOLORR=" + std::to_wstring(m_lyricsOutlineColorR) + L"|LYRICSOUTLINECOLORG=" + std::to_wstring(m_lyricsOutlineColorG) + L"|LYRICSOUTLINECOLORB=" + std::to_wstring(m_lyricsOutlineColorB) + L"|LYRICSAUTOSCALE=" + std::wstring(m_lyricsAutoScale ? L"1" : L"0") + L"|SHOWTABPRESET=" + std::wstring(m_ShowTabPreset ? L"1" : L"0") + L"|SHOWTABMESSAGE=" + std::wstring(m_ShowTabMessage ? L"1" : L"0") + L"|SHOWTABINOUT=" + std::wstring(m_ShowTabInOut ? L"1" : L"0") + L"|SHOWTABSETTINGS=" + std::wstring(m_ShowTabSettings ? L"1" : L"0") + L"|SHOWTABLYRICS=" + std::wstring(m_ShowTabLyrics ? L"1" : L"0") + L"|SHOWTABFONTS=" + std::wstring(m_ShowTabFonts ? L"1" : L"0") + L"|SHOWTABMIDI=" + std::wstring(m_ShowTabMidi ? L"1" : L"0") + L"|SHOWTABWAVE=" + std::wstring(m_ShowTabWave ? L"1" : L"0") + L"|SHOWTABSHADER=" + std::wstring(m_ShowTabShader ? L"1" : L"0") + L"|TEXTBORDER=" + std::to_wstring(m_textBorder) + L"|TEXTBORDERCOLORR=" + std::to_wstring(m_textBorderColorR) + L"|TEXTBORDERCOLORG=" + std::to_wstring(m_textBorderColorG) + L"|TEXTBORDERCOLORB=" + std::to_wstring(m_textBorderColorB) + L"|DESKTOMMONITORS=" + GetDesktopModeMonitorSettingName(m_DesktopModeMonitor, m_DesktopModeMonitorDevice);
+  const int songDisplayMode = m_bShowSongInfo ? 0 : m_SongInfoPollingEnabled ? 1 : 2;
+  const int coverDisplayMode = GetCoverDisplayMode();
+  const int presetDisplayMode = m_bShowPresetInfo ? 0 : m_bPresetInfoOnChange ? 1 : 2;
+  msg += L"|SONGDISPLAYMODE=" + std::to_wstring(songDisplayMode) +
+         L"|COVERDISPLAYMODE=" + std::to_wstring(coverDisplayMode) +
+         L"|PRESETDISPLAYMODE=" + std::to_wstring(presetDisplayMode);
+  {
+    wchar_t timeFactorValue[32];
+    swprintf_s(timeFactorValue, L"%.2f", m_timeFactor);
+    for (wchar_t* p = timeFactorValue; *p; p++)
+      if (*p == L',') *p = L'.';  // the Remote parses this with the invariant culture
+    msg += L"|TIMEFACTOR=" + std::wstring(timeFactorValue);
+  }
+  msg += L"|HDR_PAPERWHITE=" + std::to_wstring(m_hdr.settings.paperWhite) +
+         L"|HDR_PEAK=" + std::to_wstring(m_hdr.settings.peak) +
+         L"|HDR_HIGHLIGHTS=" + std::to_wstring(m_hdr.settings.highlights) +
+         L"|HDR_COMPRESSION=" + std::to_wstring(m_hdr.settings.compression) +
+         L"|HDR_TITLE_BRIGHTNESS=" + std::to_wstring(m_hdr.settings.titleBrightness) +
+         L"|HDR_LYRICS_BRIGHTNESS=" + std::to_wstring(m_hdr.settings.lyricsBrightness) +
+         L"|DISCORD_PRESENCE=" + std::wstring(m_bDiscordPresence ? L"1" : L"0");
   SendMessageToMilkwaveRemote(msg.c_str(), true);
+}
+
+void CPlugin::SetDiscordPresenceEnabled(bool active, bool notify) {
+  if (m_bDiscordPresence == active) {
+    return;
+  }
+
+  if (!m_discordPresence.SetEnabled(active)) {
+    if (notify) {
+      AddNotification(L"Could not enable Discord Rich Presence");
+    }
+    return;
+  }
+
+  m_bDiscordPresence = active;
+  WritePrivateProfileIntW(m_bDiscordPresence, L"DiscordPresence", GetConfigIniFile(), L"Milkwave");
+  if (notify) {
+    AddNotification(active ? L"Discord Rich Presence enabled" : L"Discord Rich Presence disabled");
+  }
+  SendSettingsInfoToMilkwaveRemote();
+}
+
+void CPlugin::ToggleDiscordPresence(bool notify) {
+  SetDiscordPresenceEnabled(!m_bDiscordPresence, notify);
+}
+
+void CPlugin::SetHdrActive(bool active, bool notify) {
+  // notify marks an explicit choice (Ctrl+Alt+H, the Remote, a pipe command), which replaces
+  // auto-detect. The silent fallbacks keep "detect" so the next launch retries with whatever
+  // the display reports then.
+  if (m_bHdrEnabled == active && (!notify || !m_bHdrDetect))
+    return;
+
+  m_bHdrEnabled = active;
+  if (notify)
+    m_bHdrDetect = false;
+  m_nHdrRetryCount = 0;
+  m_fHdrNextAttemptTime = 0.0;
+  m_hdr.Reset();
+  SaveHdrSettings();
+  if (notify) {
+    wchar_t status[] = L"HDR output disabled";
+    if (active)
+      lstrcpyW(status, L"HDR output enabled");
+    AddNotification(status);
+  }
+  SendSettingsInfoToMilkwaveRemote();
+}
+
+bool CPlugin::CanAttemptHdr() {
+  // A frame can be drawn before the window has a client area (right after startup, and again
+  // while the window is being destroyed). The HDR presenter sizes its swap chain from the client
+  // rect, so wait for one instead of treating that as a failure.
+  HWND window = GetPluginWindow();
+  if (!window)
+    return false;
+  RECT client = {};
+  if (!GetClientRect(window, &client) || client.right <= 0 || client.bottom <= 0)
+    return false;
+  // The presenter is built from the client rect and the D3D9 back buffer. The back buffer is
+  // window-sized while the client area is smaller, so the presenter renders the preset into its
+  // own scene texture and copies it into the shared one; Present() handles that copy.
+  return m_nHdrRetryCount == 0 || GetRealTime() >= m_fHdrNextAttemptTime;
+}
+
+void CPlugin::OnHdrStarted() {
+  m_nHdrRetryCount = 0;
+  m_fHdrNextAttemptTime = 0.0;
+}
+
+void CPlugin::HandleHdrFailure(const std::wstring& reason) {
+  m_hdr.Reset();
+  // Starting HDR can fail once while the D3D9 device is still settling: the window is usually
+  // repositioned or resized right after creation, which resets the device while the presenter
+  // is being created. Retry for a few seconds instead of dropping to SDR for the whole session.
+  const int maxAttempts = 2;
+  const double retryDelaySeconds = 1.0;
+  if (m_nHdrRetryCount + 1 < maxAttempts) {
+    m_nHdrRetryCount++;
+    m_fHdrNextAttemptTime = GetRealTime() + retryDelaySeconds;
+    return;
+  }
+
+  m_nHdrRetryCount = 0;
+  m_fHdrNextAttemptTime = 0.0;
+  SetHdrActive(false, false);
+  wchar_t reasonMessage[256] = {};
+  wcsncpy_s(reasonMessage, _countof(reasonMessage), reason.c_str(), _TRUNCATE);
+  AddNotification(reasonMessage);
+  if (milkwave) {
+    const std::wstring detail = m_hdr.LastFailure();
+    milkwave->LogInfo(detail.empty() ? reason : reason + L" [" + detail + L"]");
+  }
 }
 
 void CPlugin::SetRenderQuality(float newQuality, bool notify) {
@@ -1701,6 +1814,15 @@ bool CPlugin::LaunchSprite(int nSpriteNum, int nSlot) {
     pStr[char_pos++] = 0;  // null-terminate
   }
 
+  if (nSlot == -1 && nSpriteNum == 0) {
+    for (int x = 0; x < NUM_TEX; x++) {
+      if (m_texmgr.m_tex[x].pSurface && IsCoverSpriteSlot(x)) {
+        nSlot = x;
+        break;
+      }
+    }
+  }
+
   if (nSlot == -1) {
     // find first empty slot; if none, chuck the oldest sprite & take its slot.
     int oldest_index = 0;
@@ -1726,8 +1848,11 @@ bool CPlugin::LaunchSprite(int nSpriteNum, int nSlot) {
   m_texmgr.m_fTitleDur = m_fSongTitleAnimDuration;
   m_texmgr.m_fAspect = (GetHeight() > 0) ? (float)GetWidth() / (float)GetHeight() : 1.7778f;
   m_texmgr.m_fCoverStyle = (float)m_CoverStyle;
+  m_texmgr.m_fCoverAlways = m_DisplayCoverAlways ? 1.0f : 0.0f;
+  m_texmgr.m_fCoverOpacity = m_CoverOpacity / 100.0f;
   m_texmgr.m_fTaskbar = GetDesktopModeBottomInset();
-  int ret = m_texmgr.LoadTex(img, nSlot, initcode, code, GetTime(), GetFrame(), ck);
+  const float spriteStartTime = (nSpriteNum == 0) ? GetRealTime() : GetTime();
+  int ret = m_texmgr.LoadTex(img, nSlot, initcode, code, spriteStartTime, GetFrame(), ck);
   m_texmgr.m_tex[nSlot].nUserData = nSpriteNum;
   wchar_t buf[1024];
   switch (ret & TEXMGR_ERROR_MASK) {
@@ -1785,10 +1910,13 @@ void CPlugin::KillMilk2Sprites() {
   }
 }
 
-void CPlugin::LaunchMilk2Sprites() {
+void CPlugin::LaunchMilk2Sprites(const bool* restoreMask) {
   KillMilk2Sprites();
 
   for (int si = 0; si < m_nMilk2SpriteCount; si++) {
+    if (restoreMask && !restoreMask[si])
+      continue;
+
     Milk2Sprite& spr = m_milk2Sprites[si];
     if (!spr.valid) continue;
 
@@ -2574,54 +2702,83 @@ void CPlugin::SetAMDFlag() {
 }
 
 #include <fstream>
+#include <string>
+#include <delayimp.h>
+
+namespace {
+HMODULE g_d3dx9Module = nullptr;
+
+FARPROC WINAPI MilkwaveDelayLoadHook(unsigned notification, PDelayLoadInfo delayInfo) {
+  if (notification == dliNotePreLoadLibrary && delayInfo && delayInfo->szDll &&
+      _stricmp(delayInfo->szDll, "d3dx9_43.dll") == 0 && g_d3dx9Module) {
+    return reinterpret_cast<FARPROC>(g_d3dx9Module);
+  }
+  return nullptr;
+}
+}  // namespace
+
+extern "C" const PfnDliHook __pfnDliNotifyHook2 = MilkwaveDelayLoadHook;
 
 bool CPlugin::CheckDX9DLL() {
-  // Try to load the DLL manually
-  HMODULE hD3DX = LoadLibrary(TEXT("D3DX9_43.dll"));
+  if (g_d3dx9Module)
+    return true;
+
+  HMODULE hD3DX = nullptr;
+  bool packaged = false;
+  wchar_t executablePath[MAX_PATH] = {};
+  const DWORD executableLength = GetModuleFileNameW(nullptr, executablePath, _countof(executablePath));
+  if (executableLength > 0 && executableLength < _countof(executablePath)) {
+    std::wstring packagedPath(executablePath, executableLength);
+    const std::wstring::size_type separator = packagedPath.find_last_of(L"\\/");
+    if (separator != std::wstring::npos) {
+      packagedPath.resize(separator + 1);
+      packagedPath += L"d3dx9_43.dll";
+      if (GetFileAttributesW(packagedPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        hD3DX = LoadLibraryW(packagedPath.c_str());
+        packaged = hD3DX != nullptr;
+      }
+    }
+  }
+
+  if (!hD3DX)
+    hD3DX = LoadLibraryW(L"d3dx9_43.dll");
 
   if (!hD3DX) {
     ShowDirectXMissingMessage();
     return false;
   }
 
-  // If successful, free the DLL (optional if you're linking statically)
-  FreeLibrary(hD3DX);
+  if (packaged &&
+      GetPrivateProfileIntW(L"Milkwave", L"DirectXRedistributionAccepted", 0, GetConfigIniFile()) != 1) {
+    const int response = MessageBoxW(
+        GetPluginWindow(),
+        L"Milkwave includes Microsoft's DirectX legacy runtime so you don't have to download it separately.\n\n"
+        L"Choose YES to confirm once you've read and agree to the Microsoft terms summarized in DirectX-Redistribution.txt.\n\n"
+        L"Choose NO to exit without using the component.",
+        L"Microsoft DirectX Component Terms",
+        MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST);
+    if (response != IDYES) {
+      FreeLibrary(hD3DX);
+      return false;
+    }
 
-  return true;
-}
-
-// Test for DirectX installation and warn if not installed
-//
-// Registry method only works for DirectX 9 and lower but that is OK
-bool CPlugin::CheckForDirectX9c() {
-  // HKLM\Software\Microsoft\DirectX\Version should be 4.09.00.0904
-  // handy information : http://en.wikipedia.org/wiki/DirectX
-  HKEY hRegKey;
-  LONG regres;
-  DWORD dwSize, major, minor, revision, notused;
-  char value[256];
-  dwSize = 256;
-
-  // Does the key exist
-  regres = RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\DirectX", NULL, KEY_READ, &hRegKey);
-  if (regres == ERROR_SUCCESS) {
-    // Read the key
-    regres = RegQueryValueExA(hRegKey, "Version", 0, NULL, (LPBYTE)value, &dwSize);
-    // Decode the string : 4.09.00.0904
-    sscanf_s(value, "%d.%d.%d.%d", &major, &minor, &notused, &revision);
-    // printf("DirectX registry : [%s] (%d.%d.%d.%d)\n", value, major, minor, notused, revision);
-    RegCloseKey(hRegKey);
-    if (major == 4 && minor == 9 && revision == 904)
-      return true;
+    if (!WritePrivateProfileStringW(L"Milkwave", L"DirectXRedistributionAccepted", L"1", GetConfigIniFile())) {
+      MessageBoxW(
+          GetPluginWindow(),
+          L"Your acceptance could not be saved. You may be asked to accept these terms again next time.",
+          L"Milkwave",
+          MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST);
+    }
   }
-  // If we get here, DirectX 9c is not installed
-  ShowDirectXMissingMessage();
-  return false;
+
+  // Keep the module loaded for delay-loaded D3DX imports throughout the process.
+  g_d3dx9Module = hD3DX;
+  return true;
 }
 
 void CPlugin::ShowDirectXMissingMessage() {
   if (MessageBoxA(NULL,
-                  "Milkwave Visualizer needs Microsoft DirectX End-User Runtime to work.\n\nInstalling this does not affect your current DirectX installation.\n\nOpen Microsoft Download Website now?",
+                  "Milkwave Visualizer could not load d3dx9_43.dll. The application-local component or an installed DirectX End-User Runtime is required.\n\nOpen the Microsoft DirectX download page now?",
                   "Milkwave Visualizer", MB_YESNO | MB_SETFOREGROUND | MB_TOPMOST) == IDYES) {
     // open website in browser
     ShellExecuteA(NULL, "open", "https://www.microsoft.com/en-us/download/details.aspx?id=35", NULL, NULL, SW_SHOWNORMAL);

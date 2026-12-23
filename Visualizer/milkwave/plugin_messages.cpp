@@ -10,6 +10,74 @@
 #include "shell_defines.h"
 #include "wasabi.h"
 #include <strsafe.h>
+#include <cmath>
+#include <cwchar>
+
+namespace {
+bool ParseHdrSettingsCommand(const wchar_t* command, HdrSettings& settings) {
+  constexpr size_t fieldCount = 6;
+  const wchar_t* names[fieldCount] = {
+      L"PAPERWHITE", L"PEAK", L"HIGHLIGHTS", L"COMPRESSION",
+      L"TITLEBRIGHTNESS", L"LYRICSBRIGHTNESS"};
+  const float minimums[fieldCount] = {0.0f, 0.0f, 0.0f, 0.25f, 0.1f, 0.1f};
+  const float maximums[fieldCount] = {1000.0f, 10000.0f, 4.0f, 4.0f, 4.0f, 4.0f};
+  float parsedValues[fieldCount] = {};
+  bool found[fieldCount] = {};
+
+  if (wcsncmp(command, L"HDR_SETTINGS|", 13) != 0)
+    return false;
+
+  std::wstring payload(command + 13);
+  size_t start = 0;
+  while (start < payload.size()) {
+    const size_t end = payload.find(L'|', start);
+    const std::wstring field = payload.substr(start, end == std::wstring::npos ? end : end - start);
+    const size_t separator = field.find(L'=');
+    if (separator == std::wstring::npos || separator == 0 || separator + 1 >= field.size())
+      return false;
+
+    size_t index = 0;
+    for (; index < fieldCount; ++index) {
+      if (field.compare(0, separator, names[index]) == 0 &&
+          wcslen(names[index]) == separator)
+        break;
+    }
+    if (index == fieldCount || found[index])
+      return false;
+
+    const wchar_t* value = field.c_str() + separator + 1;
+    wchar_t* parsedEnd = nullptr;
+    const float parsed = std::wcstof(value, &parsedEnd);
+    if (parsedEnd == value || *parsedEnd != L'\0' || !std::isfinite(parsed) ||
+        parsed < minimums[index] || parsed > maximums[index])
+      return false;
+
+    parsedValues[index] = parsed;
+    found[index] = true;
+    if (end == std::wstring::npos)
+      break;
+    start = end + 1;
+    if (start == payload.size())
+      return false;
+  }
+
+  for (bool present : found) {
+    if (!present)
+      return false;
+  }
+  if (parsedValues[0] > 0.0f && parsedValues[1] > 0.0f &&
+      parsedValues[1] < parsedValues[0])
+    return false;
+
+  settings.paperWhite = parsedValues[0];
+  settings.peak = parsedValues[1];
+  settings.highlights = parsedValues[2];
+  settings.compression = parsedValues[3];
+  settings.titleBrightness = parsedValues[4];
+  settings.lyricsBrightness = parsedValues[5];
+  return true;
+}
+}  // namespace
 
 void CPlugin::ReadCustomMessages() {
   int n;
@@ -199,7 +267,7 @@ void CPlugin::LaunchCustomMessage(int nMsgNum) {
       }
     }*/
 
-    m_supertexts[nextFreeSupertextIndex].fStartTime = GetTime();
+    m_supertexts[nextFreeSupertextIndex].fStartTime = GetRealTime();
   }
   // no free supertext slots available
   return;
@@ -229,7 +297,7 @@ void CPlugin::LaunchSongTitleAnim(int supertextIndex) {
   m_supertexts[supertextIndex].nColorG = 255;
   m_supertexts[supertextIndex].nColorB = 255;
 
-  m_supertexts[supertextIndex].fStartTime = GetTime();
+  m_supertexts[supertextIndex].fStartTime = GetRealTime();
 }
 
 // Convert std::wstring to LPCWSTR
@@ -237,7 +305,191 @@ LPCWSTR ConvertToLPCWSTR(const std::wstring& wstr) {
   return wstr.c_str();
 }
 
+// Display mode indices match the Remote dropdowns: Always, Song Change, Off.
+void CPlugin::SetSongDisplayMode(int mode) {
+  if (mode < 0 || mode > 2) {
+    AddNotification(L"Invalid song display mode. Use 0, 1, or 2.");
+    return;
+  }
+
+  const bool showSongInfo = mode == 0;
+  const bool pollSongInfo = mode != 2;
+  if (m_bShowSongInfo == showSongInfo && m_SongInfoPollingEnabled == pollSongInfo)
+    return;
+
+  m_bShowSongInfo = showSongInfo;
+  m_SongInfoPollingEnabled = pollSongInfo;
+  ::milkwave.doPoll = pollSongInfo;
+  WritePrivateProfileIntW(m_bShowSongInfo, L"ShowSongInfo", GetConfigIniFile(), L"Milkwave");
+  WritePrivateProfileIntW(m_SongInfoPollingEnabled, L"SongInfoPollingEnabled", GetConfigIniFile(), L"Milkwave");
+
+  if (showSongInfo) {
+    ::milkwave.doPollExplicit = true;
+    AddNotification(L"Song info: always visible");
+  } else {
+    ::milkwave.doPollExplicit = false;
+    ClearErrors(ERR_MSG_BOTTOM_EXTRA_1);
+    ClearErrors(ERR_MSG_BOTTOM_EXTRA_2);
+    ClearErrors(ERR_MSG_BOTTOM_EXTRA_3);
+    if (!pollSongInfo) {
+      ::milkwave.currentArtist = L"";
+      ::milkwave.currentTitle = L"";
+      ::milkwave.currentAlbum = L"";
+      ::milkwave.doPollExplicit = false;
+      AddNotification(L"Song info: off");
+    } else {
+      AddNotification(L"Song info: on track change only");
+    }
+  }
+
+  SendSettingsInfoToMilkwaveRemote();
+}
+
+void CPlugin::SetCoverDisplayMode(int mode) {
+  if (mode < 0 || mode > 2) {
+    AddNotification(L"Invalid cover display mode. Use 0, 1, or 2.");
+    return;
+  }
+
+  const bool displayCover = mode != 2;
+  // The cover sprite reads this mode to keep its image visible until it changes.
+  const bool displayCoverAlways = mode == 0;
+  if (m_DisplayCover == displayCover && m_DisplayCoverAlways == displayCoverAlways)
+    return;
+
+  m_DisplayCover = displayCover;
+  m_DisplayCoverAlways = displayCoverAlways;
+  ::milkwave.doSaveCover = displayCover;
+  m_texmgr.m_fCoverAlways = displayCoverAlways ? 1.0f : 0.0f;
+  if (mode == 0) {
+    ::milkwave.doPollCoverExplicit = true;
+  } else {
+    ::milkwave.doPollCoverExplicit = false;
+  }
+  WritePrivateProfileIntW(mode, L"CoverDisplayMode", GetConfigIniFile(), L"Milkwave");
+  AddNotification(mode == 0 ? L"Cover display: always" :
+                  mode == 1 ? L"Cover display: on song change" : L"Cover display: off");
+  SendSettingsInfoToMilkwaveRemote();
+}
+
+void CPlugin::SetCoverStyle(int style) {
+  if (style < 0) style = 0;
+  if (style > 6) style = 6;
+  if (style == m_CoverStyle)
+    return;
+
+  m_CoverStyle = style;
+  m_texmgr.m_fCoverStyle = static_cast<float>(style);
+  if (m_DisplayCover) {
+    ::milkwave.doPollCoverExplicit = true;
+  }
+  WritePrivateProfileIntW(style, L"CoverStyle", GetConfigIniFile(), L"Milkwave");
+  AddNotification(style == 0 ? L"Cover: Corner (small)" :
+                  style == 1 ? L"Cover: Corner (medium)" :
+                  style == 2 ? L"Cover: Corner (large)" :
+                  style == 3 ? L"Cover: Fullscreen (Move)" :
+                  style == 4 ? L"Cover: Fullscreen" :
+                  style == 5 ? L"Cover: DVD Video (medium)" : L"Cover: DVD Video (large)");
+  SendSettingsInfoToMilkwaveRemote();
+}
+
+void CPlugin::SetCoverOpacity(int opacity) {
+  if (opacity < 1) opacity = 1;
+  if (opacity > 100) opacity = 100;
+  if (opacity == m_CoverOpacity)
+    return;
+
+  m_CoverOpacity = opacity;
+  m_texmgr.m_fCoverOpacity = opacity / 100.0f;
+  // Sprite code reads cover_opacity every frame, so the change applies without relaunching.
+  WritePrivateProfileIntW(opacity, L"CoverOpacity", GetConfigIniFile(), L"Milkwave");
+  SendSettingsInfoToMilkwaveRemote();
+}
+
+void CPlugin::SetCoverBorder(int width) {
+  if (width < 0) width = 0;
+  if (width > 16) width = 16;
+  if (width == m_CoverBorder)
+    return;
+
+  m_CoverBorder = width;
+  // Drawn together with the cover sprite every frame, so no sprite code change is needed.
+  WritePrivateProfileIntW(width, L"CoverBorder", GetConfigIniFile(), L"Milkwave");
+  SendSettingsInfoToMilkwaveRemote();
+}
+
+void CPlugin::SetCoverBorderColor(int r, int g, int b) {
+  if (r < 0) r = 0;
+  if (r > 255) r = 255;
+  if (g < 0) g = 0;
+  if (g > 255) g = 255;
+  if (b < 0) b = 0;
+  if (b > 255) b = 255;
+  if (r == m_CoverBorderColorR && g == m_CoverBorderColorG && b == m_CoverBorderColorB)
+    return;
+
+  m_CoverBorderColorR = r;
+  m_CoverBorderColorG = g;
+  m_CoverBorderColorB = b;
+  WritePrivateProfileIntW(r, L"CoverBorderColorR", GetConfigIniFile(), L"Milkwave");
+  WritePrivateProfileIntW(g, L"CoverBorderColorG", GetConfigIniFile(), L"Milkwave");
+  WritePrivateProfileIntW(b, L"CoverBorderColorB", GetConfigIniFile(), L"Milkwave");
+  SendSettingsInfoToMilkwaveRemote();
+}
+
+void CPlugin::SetPresetDisplayMode(int mode) {
+  if (mode < 0 || mode > 2) {
+    AddNotification(L"Invalid preset display mode. Use 0, 1, or 2.");
+    return;
+  }
+
+  const bool showPresetInfo = mode == 0;
+  // Keep the on-change option underneath permanent mode so F4 can return to it.
+  const bool presetInfoOnChange = mode == 0 ? m_bPresetInfoOnChange : mode == 1;
+  if (m_bShowPresetInfo == showPresetInfo && m_bPresetInfoOnChange == presetInfoOnChange)
+    return;
+
+  m_bShowPresetInfo = showPresetInfo;
+  m_bPresetInfoOnChange = presetInfoOnChange;
+  m_fShowPresetInfoUntilThisTime = 0.0f;
+  WritePrivateProfileIntW(m_bShowPresetInfo, L"bShowPresetInfo", GetConfigIniFile(), L"Settings");
+  WritePrivateProfileIntW(m_bPresetInfoOnChange, L"PresetInfoOnChange", GetConfigIniFile(), L"Milkwave");
+  AddNotification(mode == 0 ? L"Preset info: always visible" :
+                  mode == 1 ? L"Preset info: on change" : L"Preset info: off");
+  SendSettingsInfoToMilkwaveRemote();
+}
+
 void CPlugin::LaunchMessage(wchar_t* sMessage) {
+  // Cover border commands are handled here instead of in the long else-if chain below,
+  // which is already at the compiler's block-nesting limit.
+  if (wcsncmp(sMessage, L"COVER_BORDER", 12) == 0) {
+    if (wcsncmp(sMessage, L"COVER_BORDER_COLOR=", 19) == 0) {
+      // "COVER_BORDER_COLOR=r,g,b": border color around the cover.
+      int r = 0, g = 0, b = 0;
+      if (swscanf_s(sMessage + 19, L"%d,%d,%d", &r, &g, &b) == 3) {
+        SetCoverBorderColor(r, g, b);
+      }
+    } else if (wcsncmp(sMessage, L"COVER_BORDER=", 13) == 0) {
+      // "COVER_BORDER=0..16": border width around the cover, in pixels (0 = off).
+      std::wstring borderValue(sMessage + 13);
+      SetCoverBorder(_wtoi(borderValue.c_str()));
+    }
+    return;
+  }
+
+  if (wcsncmp(sMessage, L"DISCORD_PRESENCE", 16) == 0) {
+    if (wcscmp(sMessage, L"DISCORD_PRESENCE") == 0) {
+      SetDiscordPresenceEnabled(!m_bDiscordPresence);
+    } else if (wcscmp(sMessage, L"DISCORD_PRESENCE=1") == 0) {
+      SetDiscordPresenceEnabled(true);
+    } else if (wcscmp(sMessage, L"DISCORD_PRESENCE=0") == 0) {
+      SetDiscordPresenceEnabled(false);
+    } else {
+      AddNotification(L"Invalid DISCORD_PRESENCE value; use 0 or 1.");
+    }
+    return;
+  }
+
   if (wcsncmp(sMessage, L"MSG|", 4) == 0) {
     std::wstring message(sMessage + 4);  // Remove "MSG|"
     std::wstringstream ss(message);
@@ -438,18 +690,18 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
       m_supertexts[nextFreeSupertextIndex].fBoxBottom = std::stof(params[L"box_bottom"]);
     }
 
-    m_supertexts[nextFreeSupertextIndex].fStartTime = GetTime();
+    m_supertexts[nextFreeSupertextIndex].fStartTime = GetRealTime();
 
     for (int i = 0; i < NUM_SUPERTEXTS; i++) {
       if (i != nextFreeSupertextIndex && m_supertexts[i].fStartTime != -1.0f && m_supertexts[i].fStartX == -100 && m_supertexts[i].fStartY == -100 && m_supertexts[i].fX == m_supertexts[nextFreeSupertextIndex].fX && m_supertexts[i].fY == m_supertexts[nextFreeSupertextIndex].fY) {
         // If the new supertext overlaps with an existing non-animated one, end it
-        float fProgress = (GetTime() - m_supertexts[i].fStartTime) / m_supertexts[i].fDuration;
+        float fProgress = (GetRealTime() - m_supertexts[i].fStartTime) / m_supertexts[i].fDuration;
         // If text was growing, try keeping the current size
         if (m_supertexts[i].fGrowth != 1) {
           m_supertexts[i].fGrowth *= fProgress;
         }
         // set duration to the elapsed time, so burn-in is still applied
-        m_supertexts[i].fDuration = GetTime() - m_supertexts[i].fStartTime;
+        m_supertexts[i].fDuration = GetRealTime() - m_supertexts[i].fStartTime;
       }
     }
   } else if (wcsncmp(sMessage, L"AMP|", 4) == 0) {
@@ -478,44 +730,44 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
         milkwave_amp_right = 1.0f;  // Default value
       }
     }
-  } else if (wcsncmp(sMessage, L"PRESET=", 7) == 0) {
-    // Find the position of ".milk" in the string
-    // wchar_t* pos = wcsstr(sMessage, L".milk");
-    // if (pos) {
-    //   // Keep everything up to and including ".milk"
-    //   pos[5] = L'\0'; // Truncate the string after ".milk"
-    // }
-    std::wstring message(sMessage + 7);  // Remove "PRESET="
+  } else if (wcsncmp(sMessage, L"PRESET=", 7) == 0 || wcsncmp(sMessage, L"OPEN_PRESET=", 12) == 0) {
+    // OPEN_PRESET= is what opening a .milk file in Explorer sends to a running Visualizer: that
+    // file's folder is re-read, so presets that were deleted from it outside the Visualizer do not
+    // stay in the list. PRESET= (Remote, scripts) selects a file the Visualizer already lists and
+    // only switches the folder when it really differs.
+    const bool bReopenFolder = (wcsncmp(sMessage, L"OPEN_PRESET=", 12) == 0);
+    std::wstring message(sMessage + (bReopenFolder ? 12 : 7));
 
-    size_t pos = message.find_last_of(L"\\/");
-    std::wstring sPath;
-    std::wstring sFilename;
-    if (pos != std::wstring::npos) {
-      // Extract the path up to and including the last separator
-      sPath = message.substr(0, pos + 1);
-      // Extract the filename after the last separator
-      sFilename = message.substr(pos + 1);
+    if (bReopenFolder) {
+      g_plugin.RefreshPresetFolderForFile(message.c_str());
     } else {
-      // If no separator is found, assume the fullPath is just a filename
-      sFilename = message;
-    }
+      size_t pos = message.find_last_of(L"\\/");
+      std::wstring sFilename;
+      if (pos != std::wstring::npos) {
+        // Extract the path up to and including the last separator
+        std::wstring sPath = message.substr(0, pos + 1);
+        // Extract the filename after the last separator
+        sFilename = message.substr(pos + 1);
 
-    if (sPath.length() > 0) {
-      // Ensure 'sNewPath' is zero-terminated before using it in wcscmp
-      wchar_t sNewPath[MAX_PATH];
-      wcscpy_s(sNewPath, sPath.c_str());
-      // ensure it is zero-terminated
-      sNewPath[MAX_PATH - 1] = L'\0';
-      if (wcscmp(sNewPath, g_plugin.m_szPresetDir) != 0) {
-        g_plugin.ChangePresetDir(sNewPath, g_plugin.m_szPresetDir);
+        // Ensure 'sNewPath' is zero-terminated before using it in wcscmp
+        wchar_t sNewPath[MAX_PATH];
+        wcscpy_s(sNewPath, sPath.c_str());
+        // ensure it is zero-terminated
+        sNewPath[MAX_PATH - 1] = L'\0';
+        if (wcscmp(sNewPath, g_plugin.m_szPresetDir) != 0) {
+          g_plugin.ChangePresetDir(sNewPath, g_plugin.m_szPresetDir);
+        }
+      } else {
+        // If no separator is found, assume the fullPath is just a filename
+        sFilename = message;
       }
-    }
 
-    // try to set the current preset index
-    for (size_t i = 0; i < m_presets.size(); i++) {
-      if (wcscmp(m_presets[i].szFilename.c_str(), sFilename.c_str()) == 0) {
-        m_nCurrentPreset = (int)i;
-        break;
+      // try to set the current preset index
+      for (size_t i = 0; i < m_presets.size(); i++) {
+        if (wcscmp(m_presets[i].szFilename.c_str(), sFilename.c_str()) == 0) {
+          m_nCurrentPreset = (int)i;
+          break;
+        }
       }
     }
 
@@ -580,6 +832,28 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
     std::wstring message(sMessage + 8);
     fOpacity = std::stof(message);
     SetOpacity(GetPluginWindow());
+  } else if (wcscmp(sMessage, L"HDR_ACTIVE") == 0) {
+    SetHdrActive(!m_bHdrEnabled);
+  } else if (wcscmp(sMessage, L"HDR_ACTIVE=1") == 0) {
+    SetHdrActive(true);
+  } else if (wcscmp(sMessage, L"HDR_ACTIVE=0") == 0) {
+    SetHdrActive(false);
+  } else if (wcsncmp(sMessage, L"HDR_ACTIVE", 10) == 0) {
+    wchar_t error[] = L"Invalid HDR_ACTIVE value; use 0 or 1.";
+    AddNotification(error);
+  } else if (wcsncmp(sMessage, L"HDR_SETTINGS|", 13) == 0) {
+    HdrSettings settings;
+    if (!ParseHdrSettingsCommand(sMessage, settings)) {
+      wchar_t error[] = L"Invalid HDR_SETTINGS values; check the ranges and display peak.";
+      AddNotification(error);
+    } else {
+      m_hdr.settings = settings;
+      m_hdr.Reset();
+      SaveHdrSettings();
+      wchar_t status[] = L"HDR settings saved";
+      AddNotification(status);
+      SendSettingsInfoToMilkwaveRemote();
+    }
   } else if (wcsncmp(sMessage, L"STATE", 5) == 0) {
     int display = static_cast<int>(std::ceil(100 * fOpacity));
     wchar_t buf[1024];
@@ -595,12 +869,22 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
   } else if (wcsncmp(sMessage, L"LINK=", 5) == 0) {
     std::wstring message(sMessage + 5);
     m_RemotePresetLink = std::stoi(message);
+  } else if (wcsncmp(sMessage, L"SONG_DISPLAY_MODE=", 18) == 0) {
+    SetSongDisplayMode(_wtoi(sMessage + 18));
+  } else if (wcsncmp(sMessage, L"COVER_DISPLAY_MODE=", 19) == 0) {
+    SetCoverDisplayMode(_wtoi(sMessage + 19));
+  } else if (wcsncmp(sMessage, L"PRESET_DISPLAY_MODE=", 20) == 0) {
+    SetPresetDisplayMode(_wtoi(sMessage + 20));
   } else if (wcsncmp(sMessage, L"PRESET_CHANGE_WITH_SONG", 23) == 0) {
     // "PRESET_CHANGE_WITH_SONG=1/0" sets the state (Remote checkbox), the bare
     // "PRESET_CHANGE_WITH_SONG" (command buttons / scripts) toggles it like Ctrl+A.
     const bool enabled = (sMessage[23] == L'=') ? (sMessage[24] == L'1') : !g_plugin.m_ChangePresetWithSong;
     if (enabled != g_plugin.m_ChangePresetWithSong) {
       g_plugin.m_ChangePresetWithSong = enabled;
+      if (enabled && g_plugin.m_bPresetLockedByUser) {
+        g_plugin.m_bPresetLockedByUser = false;
+        g_plugin.AddNotification(L"Preset unlocked");
+      }
       WritePrivateProfileIntW(enabled, L"ChangePresetWithSong", g_plugin.GetConfigIniFile(), L"Milkwave");
       g_plugin.AddNotification(enabled ? L"Auto Preset Change enabled" : L"Auto Preset Change disabled");
       // "Change with song" replaces the "After" interval, so re-arm the timer: it
@@ -610,28 +894,18 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
     }
   } else if (wcsncmp(sMessage, L"DISPLAY_COVER", 13) == 0) {
     // "DISPLAY_COVER=1/0" sets the state (Remote checkbox), the bare
-    // "DISPLAY_COVER" (command buttons / scripts) toggles it like Ctrl+C.
-    const bool enabled = (sMessage[13] == L'=') ? (sMessage[14] == L'1') : !g_plugin.m_DisplayCover;
-    if (enabled != g_plugin.m_DisplayCover) {
-      g_plugin.m_DisplayCover = enabled;
-      ::milkwave.doSaveCover = enabled;
-      WritePrivateProfileIntW(enabled, L"DisplayCover", g_plugin.GetConfigIniFile(), L"Milkwave");
-      g_plugin.AddNotification(enabled ? L"Cover Display enabled" : L"Cover Display disabled");
-      g_plugin.SendSettingsInfoToMilkwaveRemote();
-    }
+    // "DISPLAY_COVER" (command buttons / scripts) cycles the cover display modes like Ctrl+C.
+    const int currentMode = g_plugin.GetCoverDisplayMode();
+    const int nextMode = (sMessage[13] == L'=') ? (sMessage[14] == L'1' ? 0 : 2) : (currentMode + 1) % 3;
+    g_plugin.SetCoverDisplayMode(nextMode);
   } else if (wcsncmp(sMessage, L"COVER_STYLE=", 12) == 0) {
-    // "COVER_STYLE=0/1/2/3": 0 = small, 1 = medium, 2 = large lower-right thumbnail, 3 = fullscreen zoom.
+    // "COVER_STYLE=0..6": corner sizes, fullscreen move, fullscreen fit, DVD Video medium/large.
     std::wstring styleValue(sMessage + 12);
-    int style = _wtoi(styleValue.c_str());
-    if (style < 0) style = 0;
-    if (style > 3) style = 3;
-    if (style != g_plugin.m_CoverStyle) {
-      g_plugin.m_CoverStyle = style;
-      WritePrivateProfileIntW(style, L"CoverStyle", g_plugin.GetConfigIniFile(), L"Milkwave");
-      g_plugin.AddNotification(style == 0 ? L"Cover: Corner (small)" : style == 1 ? L"Cover: Corner (medium)" : style == 2 ? L"Cover: Corner (large)"
-                                                                                                                                     : L"Cover: fullscreen zoom");
-      g_plugin.SendSettingsInfoToMilkwaveRemote();
-    }
+    SetCoverStyle(_wtoi(styleValue.c_str()));
+  } else if (wcsncmp(sMessage, L"COVER_OPACITY=", 14) == 0) {
+    // "COVER_OPACITY=1..100": cover sprite alpha in percent.
+    std::wstring opacityValue(sMessage + 14);
+    SetCoverOpacity(_wtoi(opacityValue.c_str()));
   } else if (wcsncmp(sMessage, L"SONGINFO_POLLING", 16) == 0) {
     // "SONGINFO_POLLING=1/0" sets the state (Remote checkbox), the bare
     // "SONGINFO_POLLING" (command buttons / scripts) toggles it like Ctrl+B.
@@ -718,7 +992,7 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
     // used to leave the name on screen even when it had been switched off).
     if (!g_plugin.m_bShowPresetInfo) {
       const float previewSeconds = (g_plugin.m_PresetInfoOnChangeSeconds > 0.0f) ? g_plugin.m_PresetInfoOnChangeSeconds : 6.5f;
-      g_plugin.m_fShowPresetInfoUntilThisTime = GetTime() + previewSeconds;
+      g_plugin.m_fShowPresetInfoUntilThisTime = GetRealTime() + previewSeconds;
     }
     g_plugin.AddNotification(L"This is a notification");
   } else if (wcsncmp(sMessage, L"CLEARPRESET", 11) == 0) {
@@ -727,9 +1001,29 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
     g_plugin.KillAllSprites();
   } else if (wcsncmp(sMessage, L"CLEARTEXTS", 10) == 0) {
     g_plugin.KillAllSupertexts();
+  } else if (wcsncmp(sMessage, L"SET_TIME=", 9) == 0) {
+    const wchar_t* value = sMessage + 9;
+    wchar_t* end = nullptr;
+    float time = wcstof(value, &end);
+    if (end == value || *end != L'\0' || !g_plugin.SetAnimationTime(time))
+      g_plugin.AddError(L"SET_TIME must be a number from 0 to less than 250000", 2.0f, ERR_NOTIFY, false);
   } else if (wcsncmp(sMessage, L"VAR_TIME=", 9) == 0) {
-    std::wstring message(sMessage + 9);
-    g_plugin.m_timeFactor = std::stof(message);
+    const wchar_t* value = sMessage + 9;
+    wchar_t* end = nullptr;
+    float factor = wcstof(value, &end);
+    const float previousFactor = g_plugin.m_timeFactor;
+    if (end == value || *end != L'\0' || !g_plugin.SetTimeFactor(factor))
+      g_plugin.AddError(L"VAR_TIME must be a finite number", 2.0f, ERR_NOTIFY, false);
+    else if (g_plugin.m_timeFactor != previousFactor) {
+      g_plugin.NotifyTimeFactorChanged();
+      g_plugin.ShowTimeFactorNotification();
+    }
+  } else if (wcsncmp(sMessage, L"TIME_SPEED_UP", 13) == 0) {
+    g_plugin.AdjustTimeFactor(0.05f);
+  } else if (wcsncmp(sMessage, L"TIME_SLOW_DOWN", 14) == 0) {
+    g_plugin.AdjustTimeFactor(-0.05f);
+  } else if (wcsncmp(sMessage, L"TIME_SPEED_RESET", 16) == 0) {
+    g_plugin.ResetTimeFactor();
   } else if (wcsncmp(sMessage, L"VAR_FRAME=", 10) == 0) {
     std::wstring message(sMessage + 10);
     g_plugin.m_frameFactor = std::stof(message);
@@ -1246,9 +1540,11 @@ void CPlugin::LaunchMessage(wchar_t* sMessage) {
   } else if (wcsncmp(sMessage, L"STRETCH_MONITORS", 16) == 0) {
     ToggleStretch(GetPluginWindow());  // Alt+S
   } else if (wcsncmp(sMessage, L"DESKTOP_MODE_MONITORS=", 22) == 0) {
-    // Area covered by Desktop Mode: "all" (whole virtual desktop), "primary" or "current"
-    // (monitor of the window). Same path as Shift+F9 in the visualizer.
-    ApplyDesktopModeMonitor(GetPluginWindow(), ParseDesktopModeMonitor(sMessage + 22));
+    // Area covered by Desktop Mode: "all" (whole virtual desktop), "primary" or the GDI device
+    // name of a specific monitor (e.g. "\\.\DISPLAY2"). Same path as Shift+F9 in the visualizer.
+    std::wstring monitorDevice;
+    const int monitorMode = ParseDesktopModeMonitor(sMessage + 22, &monitorDevice);
+    ApplyDesktopModeMonitor(GetPluginWindow(), monitorMode, monitorDevice);
   } else if (wcsncmp(sMessage, L"DESKTOP_MODE_MONITORS_CYCLE", 27) == 0) {
     CycleDesktopModeMonitor(GetPluginWindow());  // Shift+F9
   } else if (wcsncmp(sMessage, L"WINDOW_RESET", 12) == 0) {

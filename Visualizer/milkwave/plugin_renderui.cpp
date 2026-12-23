@@ -22,6 +22,12 @@
     h = GetFontHeight(n); \
   }
 
+#define SelectInfoFont()            \
+  {                                 \
+    pFont = GetInfoMonitorFont();   \
+    h = GetInfoMonitorFontHeight(); \
+  }
+
 #define MyTextOut_BGCOLOR(str, corner, bDarkBox, boxColor)                                                                                                                                                              \
   {                                                                                                                                                                                                                     \
     SetRect(&r, 0, 0, xR - xL, 2048);                                                                                                                                                                                   \
@@ -164,32 +170,114 @@ void CPlugin::WrapLyricsText(const std::wstring& text, int wrapWidthPixels, LPD3
                              std::vector<std::wstring>& outLines) const {
   outLines.clear();
   if (text.empty() || wrapWidthPixels <= 0 || !measureFont) return;
-  // Break only on blanks (spaces). GDI's DT_WORDBREAK also breaks on
-  // punctuation (e.g. between "schedule" and ","), which looks wrong for
-  // lyrics, so each line is measured here with DT_SINGLELINE.
-  std::wstring current;
+  const auto measureWidth = [measureFont, wrapWidthPixels](const std::wstring& value) {
+    RECT measure = {0, 0, wrapWidthPixels, 1000};
+    measureFont->DrawTextW(NULL, value.data(), -1, &measure,
+                           DT_CALCRECT | DT_SINGLELINE | DT_NOCLIP, 0xFFFFFFFF);
+    return measure.right - measure.left;
+  };
+
+  std::vector<std::wstring> words;
+  std::wstring fullText;
   std::size_t start = 0;
   while (start < text.size()) {
     const std::size_t wordStart = text.find_first_not_of(L' ', start);
     if (wordStart == std::wstring::npos) break;
     const std::size_t wordEnd = text.find(L' ', wordStart);
-    const std::wstring word =
-        text.substr(wordStart, wordEnd == std::wstring::npos ? std::wstring::npos : wordEnd - wordStart);
-    const bool firstWord = current.empty();
-    const std::wstring candidate = firstWord ? word : current + L' ' + word;
-    RECT measure = {0, 0, wrapWidthPixels, 1000};
-    measureFont->DrawTextW(NULL, candidate.data(), -1, &measure,
-                           DT_CALCRECT | DT_SINGLELINE | DT_NOCLIP, 0xFFFFFFFF);
-    if (!firstWord && measure.right - measure.left > wrapWidthPixels) {
-      outLines.push_back(current);
-      current = word;
-    } else {
-      current = candidate;
-    }
+    words.push_back(text.substr(wordStart, wordEnd == std::wstring::npos ? std::wstring::npos : wordEnd - wordStart));
+    if (!fullText.empty()) fullText += L' ';
+    fullText += words.back();
     if (wordEnd == std::wstring::npos) break;
     start = wordEnd + 1;
   }
-  if (!current.empty()) outLines.push_back(current);
+  if (words.empty()) return;
+
+  std::vector<std::wstring> greedyLines;
+  std::wstring current = words.front();
+  for (std::size_t i = 1; i < words.size(); ++i) {
+    const std::wstring candidate = current + L' ' + words[i];
+    if (measureWidth(candidate) > wrapWidthPixels) {
+      greedyLines.push_back(std::move(current));
+      current = words[i];
+    } else {
+      current = candidate;
+    }
+  }
+  greedyLines.push_back(std::move(current));
+  if (greedyLines.size() == 1) {
+    outLines = std::move(greedyLines);
+    return;
+  }
+
+  const std::size_t wordCount = words.size();
+  std::vector<std::vector<int>> widths(wordCount, std::vector<int>(wordCount));
+  for (std::size_t first = 0; first < wordCount; ++first) {
+    std::wstring line;
+    for (std::size_t last = first; last < wordCount; ++last) {
+      if (!line.empty()) line += L' ';
+      line += words[last];
+      widths[first][last] = measureWidth(line);
+    }
+  }
+
+  const auto preferredBreak = [&words](std::size_t leftWord) {
+    const auto& left = words[leftWord];
+    if (!left.empty() && (left.back() == L',' || left.back() == L'!' || left.back() == L'?')) return true;
+    const auto& right = words[leftWord + 1];
+    return !right.empty() &&
+           (right.front() == L'(' || right.front() == L'[' || right.front() == L'{');
+  };
+
+  struct Layout {
+    bool valid = false;
+    int punctuationBreaks = 0;
+    long long balanceCost = 0;
+    std::size_t previousWord = 0;
+  };
+  const std::size_t rowCount = greedyLines.size();
+  std::vector<std::vector<Layout>> layouts(rowCount + 1, std::vector<Layout>(wordCount + 1));
+  layouts[0][0].valid = true;
+  const long long targetWidth = measureWidth(fullText);
+
+  for (std::size_t rows = 1; rows <= rowCount; ++rows) {
+    for (std::size_t end = rows; end <= wordCount; ++end) {
+      for (std::size_t first = rows - 1; first < end; ++first) {
+        const auto& previous = layouts[rows - 1][first];
+        if (!previous.valid) continue;
+        const int lineWidth = widths[first][end - 1];
+        if (end - first > 1 && lineWidth > wrapWidthPixels) continue;
+
+        const long long deviation = static_cast<long long>(lineWidth) * rowCount - targetWidth;
+        const int punctuationBreaks =
+            previous.punctuationBreaks + (end < wordCount && preferredBreak(end - 1) ? 1 : 0);
+        const long long balanceCost = previous.balanceCost + deviation * deviation;
+        auto& layout = layouts[rows][end];
+        if (!layout.valid || punctuationBreaks > layout.punctuationBreaks ||
+            (punctuationBreaks == layout.punctuationBreaks && balanceCost < layout.balanceCost)) {
+          layout.valid = true;
+          layout.punctuationBreaks = punctuationBreaks;
+          layout.balanceCost = balanceCost;
+          layout.previousWord = first;
+        }
+      }
+    }
+  }
+
+  if (!layouts[rowCount][wordCount].valid) {
+    outLines = std::move(greedyLines);
+    return;
+  }
+  std::vector<std::wstring> wrapped(rowCount);
+  std::size_t end = wordCount;
+  for (std::size_t rows = rowCount; rows > 0; --rows) {
+    const std::size_t first = layouts[rows][end].previousWord;
+    for (std::size_t i = first; i < end; ++i) {
+      if (!wrapped[rows - 1].empty()) wrapped[rows - 1] += L' ';
+      wrapped[rows - 1] += words[i];
+    }
+    end = first;
+  }
+  outLines = std::move(wrapped);
 }
 
 void CPlugin::DrawActiveSongTitles(int width, int height) {
@@ -197,7 +285,7 @@ void CPlugin::DrawActiveSongTitles(int width, int height) {
     return;
 
   for (int i = 0; i < NUM_SUPERTEXTS; i++) {
-    float fProgress = (GetTime() - m_supertexts[i].fStartTime) / m_supertexts[i].fDuration;
+    float fProgress = (GetRealTime() - m_supertexts[i].fStartTime) / m_supertexts[i].fDuration;
     if (m_supertexts[i].fStartTime >= 0 &&
         !m_supertexts[i].bRedrawSuperText && fProgress <= 1.0f) {
       ShowSongTitleAnim(width, height, min(fProgress, 0.9999f), i);
@@ -206,8 +294,39 @@ void CPlugin::DrawActiveSongTitles(int width, int height) {
 }
 
 void CPlugin::RenderFullResOverlayExtras(int width, int height) {
+  // Supertexts (song titles and custom messages) draw in -1..1 screen space in
+  // ShowSongTitleAnim and therefore rely on the caller's projection. RenderFrame
+  // calls this with the preset's projection, but the overlay pass runs after
+  // PrepareFor2DDrawing_B(), whose pixel-based ortho matrix collapsed every
+  // supertext into a couple of pixels at the screen center (messages and titles
+  // vanished at reduced render quality). Use the screen-space projection here and
+  // hand the caller's one back for the pixel-based UI texts drawn afterwards.
+  LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+  D3DXMATRIX savedProj, savedView, savedWorld;
+  if (lpDevice) {
+    lpDevice->GetTransform(D3DTS_PROJECTION, &savedProj);
+    lpDevice->GetTransform(D3DTS_VIEW, &savedView);
+    lpDevice->GetTransform(D3DTS_WORLD, &savedWorld);
+
+    D3DXMATRIX ortho, identity;
+    D3DXMatrixOrthoLH(&ortho, 2.0f, -2.0f, 0.0f, 1.0f);  // x/y in -1..1, y=-1 is top
+    D3DXMatrixIdentity(&identity);
+    lpDevice->SetTransform(D3DTS_PROJECTION, &ortho);
+    lpDevice->SetTransform(D3DTS_VIEW, &identity);
+    lpDevice->SetTransform(D3DTS_WORLD, &identity);
+  }
+
+  // Drawn before the texts so the cover stays under the titles/lyrics, like it
+  // does in the preset pass (a reduced render quality defers the cover here).
+  DrawDeferredCoverSprites(SPRITE_PASS_COVER_OVERLAY);
   DrawActiveSongTitles(width, height);
   RenderLyricsOverlay(false, width, height);
+
+  if (lpDevice) {
+    lpDevice->SetTransform(D3DTS_PROJECTION, &savedProj);
+    lpDevice->SetTransform(D3DTS_VIEW, &savedView);
+    lpDevice->SetTransform(D3DTS_WORLD, &savedWorld);
+  }
 }
 
 void CPlugin::RenderLyricsOverlay(bool burnIn, int targetWidth, int targetHeight) {
@@ -326,7 +445,7 @@ void CPlugin::RenderLyricsOverlay(bool burnIn, int targetWidth, int targetHeight
 
   // Remember the previous line so it can be "burned" into the texture on fadeout.
   if (burnIn && m_lyricsBurnTime > 0.0f) {
-    const double now = GetTime();
+    const double now = GetRealTime();
     if (lyricText != m_burnLyricsActiveText) {
       if (!m_burnLyricsActiveText.empty()) {
         m_burnLyricsPrevText = m_burnLyricsActiveText;
@@ -395,7 +514,7 @@ void CPlugin::RenderLyricsOverlay(bool burnIn, int targetWidth, int targetHeight
   // m_lyricsBurnTime seconds after the current line takes over. This is the
   // "fade-out starts" burn used by both burn types 1 and 2.
   if (burnIn && m_lyricsBurnTime > 0.0f && m_burnLyricsPrevChangeTime >= 0.0 && !m_burnLyricsPrevText.empty()) {
-    const double elapsed = GetTime() - m_burnLyricsPrevChangeTime;
+    const double elapsed = GetRealTime() - m_burnLyricsPrevChangeTime;
     if (elapsed < m_lyricsBurnTime) {
       const float burnOpacity = 1.0f - (float)(elapsed / m_lyricsBurnTime);
       DrawLyricsTextureQuad(m_lyricsBurnTexture, m_lyricsBurnTextureUseW, m_lyricsBurnTextureUseH,
@@ -678,7 +797,7 @@ void CPlugin::DrawLyricsTextureQuad(LPDIRECT3DTEXTURE9 tex, int useW, int useH, 
   lpDevice->GetTransform(D3DTS_VIEW, &oldView);
   lpDevice->GetTransform(D3DTS_WORLD, &oldWorld);
   DWORD oldAlphaEnable = 0, oldSrcBlend = 0, oldDestBlend = 0;
-  DWORD oldMag = 0, oldMin = 0, oldMip = 0;
+  DWORD oldMag = 0, oldMin = 0, oldMip = 0, oldSrgbTexture = 0;
   DWORD oldColorOp = 0, oldColorArg1 = 0, oldColorArg2 = 0;
   DWORD oldAlphaOp = 0, oldAlphaArg1 = 0, oldAlphaArg2 = 0;
   DWORD oldStage1ColorOp = 0, oldStage1AlphaOp = 0;
@@ -693,6 +812,7 @@ void CPlugin::DrawLyricsTextureQuad(LPDIRECT3DTEXTURE9 tex, int useW, int useH, 
   lpDevice->GetSamplerState(0, D3DSAMP_MAGFILTER, &oldMag);
   lpDevice->GetSamplerState(0, D3DSAMP_MINFILTER, &oldMin);
   lpDevice->GetSamplerState(0, D3DSAMP_MIPFILTER, &oldMip);
+  lpDevice->GetSamplerState(0, D3DSAMP_SRGBTEXTURE, &oldSrgbTexture);
   lpDevice->GetTextureStageState(0, D3DTSS_COLOROP, &oldColorOp);
   lpDevice->GetTextureStageState(0, D3DTSS_COLORARG1, &oldColorArg1);
   lpDevice->GetTextureStageState(0, D3DTSS_COLORARG2, &oldColorArg2);
@@ -762,7 +882,15 @@ void CPlugin::DrawLyricsTextureQuad(LPDIRECT3DTEXTURE9 tex, int useW, int useH, 
   v[2].x = cx - nxHalfW; v[2].y = cy + nxHalfH; v[2].z = 0; v[2].Diffuse = diffuse; v[2].tu = 0.0f; v[2].tv = vMax;
   v[3].x = cx + nxHalfW; v[3].y = cy + nxHalfH; v[3].z = 0; v[3].Diffuse = diffuse; v[3].tu = uMax; v[3].tv = vMax;
 
+  float oldPixelShaderConstants[4] = {};
+  const bool hdrTextActive = m_hdr.Active();
+  if (hdrTextActive) {
+    lpDevice->GetPixelShaderConstantF(0, oldPixelShaderConstants, 1);
+    m_hdr.BindTextShader(lpDevice, true, true);
+  }
   lpDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(SPRITEVERTEX));
+  if (hdrTextActive)
+    lpDevice->SetPixelShaderConstantF(0, oldPixelShaderConstants, 1);
 
   // Restore the state we modified.
   lpDevice->SetTransform(D3DTS_PROJECTION, &oldProj);
@@ -774,6 +902,7 @@ void CPlugin::DrawLyricsTextureQuad(LPDIRECT3DTEXTURE9 tex, int useW, int useH, 
   lpDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, oldMag);
   lpDevice->SetSamplerState(0, D3DSAMP_MINFILTER, oldMin);
   lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, oldMip);
+  lpDevice->SetSamplerState(0, D3DSAMP_SRGBTEXTURE, oldSrgbTexture);
   lpDevice->SetTextureStageState(0, D3DTSS_COLOROP, oldColorOp);
   lpDevice->SetTextureStageState(0, D3DTSS_COLORARG1, oldColorArg1);
   lpDevice->SetTextureStageState(0, D3DTSS_COLORARG2, oldColorArg2);
@@ -836,8 +965,8 @@ int CPlugin::GetDesktopModeTaskbarHeight() {
 }
 
 // Same information as GetDesktopModeBottomInset(), but as a fraction of the window height
-// (0..1). Sprite code uses it via the "taskbar" variable to keep the cover thumbnail above the
-// taskbar in Desktop Mode, exactly like the song title texts.
+// (0..1). Sprite code uses it via the "taskbar" variable to keep covers above the taskbar in
+// Desktop Mode and fit fullscreen covers into the remaining work area.
 float CPlugin::GetDesktopModeBottomInset() {
   if (!m_bDesktopMode) {
     return 0.0f;
@@ -979,7 +1108,7 @@ void CPlugin::MyRenderUI(
     // so the incoming name would pop up at full opacity and then vanish once the new flash
     // restarts on completion. Only the permanent display (F4) shows the name during a load;
     // the flash fades in once the load has finished.
-    const bool presetInfoFlashing = m_nLoadingPreset == 0 && GetTime() < m_fShowPresetInfoUntilThisTime;
+    const bool presetInfoFlashing = m_nLoadingPreset == 0 && GetRealTime() < m_fShowPresetInfoUntilThisTime;
     if ((m_bShowPresetInfo || presetInfoFlashing) && !m_blackmode) {
       SelectFont(DECORATIVE_FONT);
       swprintf(
@@ -991,7 +1120,7 @@ void CPlugin::MyRenderUI(
       DWORD alpha = 255;
       if (!m_bShowPresetInfo && m_PresetInfoOnChangeSeconds > 0.0f) {
         const float presetInfoStartTime = m_fShowPresetInfoUntilThisTime - m_PresetInfoOnChangeSeconds;
-        const float age_rel = (GetTime() - presetInfoStartTime) / m_PresetInfoOnChangeSeconds;
+        const float age_rel = (GetRealTime() - presetInfoStartTime) / m_PresetInfoOnChangeSeconds;
         if (age_rel >= 0.0f && age_rel < 0.05f) {
           alpha = static_cast<DWORD>(255 * (age_rel / 0.05f));
         } else if (age_rel > 0.8f && age_rel <= 1.0f) {
@@ -1017,7 +1146,7 @@ void CPlugin::MyRenderUI(
     }
 
     // b) preset rating
-    if (m_bShowRating || GetTime() < m_fShowRatingUntilThisTime) {
+    if (m_bShowRating || GetRealTime() < m_fShowRatingUntilThisTime) {
       // see also: SetCurrentPresetRating() in milkdrop.cpp
       SelectFont(SIMPLE_FONT);
       swprintf(buf, L" %s: %d ", wasabiApiLangString(IDS_RATING), (int)m_pState->m_fRating);
@@ -1034,7 +1163,7 @@ void CPlugin::MyRenderUI(
 
     // d) debug information
     if (m_bShowDebugInfo) {
-      SelectFont(SIMPLE_FONT);
+      SelectInfoFont();
       DWORD color = GetFontColor(SIMPLE_FONT);
 
       if (::milkwave.currentArtist.length() || ::milkwave.currentTitle.length()) {
@@ -1058,10 +1187,13 @@ void CPlugin::MyRenderUI(
       swprintf(buf, L"  %6.2f %s", (float)(*m_pState->var_pf_monitor), wasabiApiLangString(IDS_PF_MONITOR));
       MyTextOut_Color(buf, MTO_UPPER_LEFT, color);
 
-      if (!m_bPresetLockedByUser && !m_bPresetLockedByCode) {
-        swprintf(buf, L"  %6.2f %s", (float)(GetTime() - m_fPresetStartTime), L"time");
-        MyTextOut_Color(buf, MTO_UPPER_LEFT, color);
+      const float presetElapsed = (float)(GetTime() - m_fPresetDisplayStartTime);
+      if (m_timeFactor == kDefaultTimeFactor) {
+        swprintf(buf, L"  %6.2f %s", presetElapsed, L"time");
+      } else {
+        swprintf(buf, L"  %6.2f time (x %.2f)", presetElapsed, m_timeFactor);
       }
+      MyTextOut_Color(buf, MTO_UPPER_LEFT, color);
 
       swprintf(buf, L"%s %6.2f %s", ((double)mysound.imm_rel[0] >= 1.3) ? L"+" : L" ", (float)(*m_pState->var_pf_bass), L"bass");
       MyTextOut_Color(buf, MTO_UPPER_LEFT, color);
@@ -1925,7 +2057,7 @@ void CPlugin::MyRenderUI(
     // e) custom timed message:
     if (!m_bWarningsDisabled2) {
       wchar_t buf[512] = {0};
-      float t = GetTime();
+      float t = GetRealTime();
       int N = m_errors.size();
       for (int i = 0; i < N; i++) {
         if (t >= m_errors[i].birthTime && t < m_errors[i].expireTime) {

@@ -1,7 +1,7 @@
 ---
 name: preset-convert
 description: 'Convert a Shadertoy GLSL shader into a working Milkwave .milk preset for the DX9 Visualizer, including its vis_version audio reactivity. Use when: converting or creating a preset, adding or tuning audio reactivity (bass/mid/treb, vis_version, vis_intensity, vis_shift) or a mouse reaction (scene tilt, camera angle), a preset renders black or flat, the legacy shader compiler reports X3xxx/X4xxx errors, or a preset must be verified and deployed to presets/Milkwave/Conv.'
-argument-hint: 'Shadertoy URL or shader ID (e.g. https://www.shadertoy.com/view/MdVXzw) [+ optional preset title]'
+argument-hint: '[Shadertoy URL or shader ID (e.g. https://www.shadertoy.com/view/MdVXzw)] [+ optional preset title; omit the source to use the latest candidate]'
 ---
 
 # Milkwave preset conversion
@@ -10,14 +10,31 @@ Turns one Shadertoy shader into a shipped Milkwave preset. A preset is a `.milk`
 `comp_1..N=` lines hold HLSL; the engine wraps that code with
 `Visualizer\resources\data\include.fx` and compiles it as `ps_3_0`.
 
-## Destinations
+## Destination
 
-| Purpose | Path |
-| --- | --- |
-| Git-tracked deliverable | `Visualizer\resources\presets\Milkwave\Conv\` |
-| Live copy for the running Visualizer (`Release\*` is gitignored) | `Release\resources\presets\Milkwave\Conv\` |
+Put the preset only in `Release\resources\presets\Milkwave\Conv\`.
+Do not create or update a copy under `Visualizer\resources\presets\Milkwave\Conv\`.
 
-File name: `<author> + IkeC - <shader name>.milk`. Create the `Conv` folder on first use.
+File name: `<author> + IkeC - <shader name>.milk`. Create the live `Conv` folder on first use.
+
+## Candidate tracker
+
+The source-of-truth list is [references/presets.md](./references/presets.md). Keep one row per
+source shader, using these statuses: `candidate`, `in progress`, `complete`, `converted` (legacy
+entries), or `skipped`. The date is when the row entered its current status; update it whenever the
+status changes. Record a short reason in Notes when a conversion is skipped.
+
+- If invoked without a Shadertoy URL or ID, select the candidate with the newest Date (topmost row
+  wins a date tie), and change it to `in progress` with today's date **before** starting the
+  conversion.
+- When invoked with a source that is not yet listed, add it at the top as `in progress` with
+  today's date before starting. If it is already listed, move it to `in progress` and update its
+  date before starting (including when explicitly re-running a converted or skipped source).
+- After successful delivery, leave the row `in progress` with today's date until the user
+  explicitly confirms the preset is accepted; only then set it to `complete` and update the date.
+  If screening, licensing, compilation, or verification means it will not be converted, set it to
+  `skipped`, set the date, and record the reason. Keep the row and its source link in either case.
+- If there is no candidate to select, ask the user for a source rather than guessing.
 
 ## Prerequisites
 
@@ -26,8 +43,9 @@ File name: `<author> + IkeC - <shader name>.milk`. Create the `Conv` folder on f
   `conv\` (GLSL→HLSL), `check\` (compile checker), `convert.ps1`, `compcode.ps1`, `fixup.ps1`,
   `render-test.ps1`, `stats.ps1`, `analyze-capture.ps1`, `ipc-send.ps1`, `iterate.ps1`
   (set code → 60 s check → load → wait → capture → stats, the fast edit/render loop),
-  `audio-verify.ps1` (silent, reproducible audio-reactivity check via the `AUDIO_TEST` pipe hook)
-  and `audio-sim.ps1` (audible deterministic WAV, only for presets that read `get_fft`).
+  `audio-verify.ps1` (silent, reproducible audio-reactivity check via the `AUDIO_TEST` pipe hook),
+  `mouse-gate.ps1` (freeze + `WM_RBUTTONDOWN`/`UP` gate for the mouse reaction) and
+  `audio-sim.ps1` (audible deterministic WAV, only for presets that read `get_fft`).
 - `Build\audio-test.txt`: the commented band sequence played by the Remote's
   Settings → Audio → Test button. It is the human-readable counterpart to
   `audio-verify.ps1 -Bands`: use it for a quick manual reaction check, then confirm with the
@@ -41,11 +59,18 @@ File name: `<author> + IkeC - <shader name>.milk`. Create the `Conv` folder on f
 ## Procedure
 
 1. **Screen the candidate first.** Skip when any of these is true; record the reason:
-   multi-pass (`mEffect.mPasses.length > 1`), license forbids reuse, more than roughly 700 lines
+   multi-pass (`mEffect.mPasses.length > 1`), license forbids reuse, more than roughly 1500 lines
    of GLSL, compile over 60 s, or heavy nested loops. Prefer single-pass shaders of roughly
    400 lines or less. Time the checker and **cancel it at 60 s** — a multi-minute compile is a
    skip, not a wait (wrapper in step 4). Only the `flags=0x10000` line counts (the engine uses
    `SKIPOPTIMIZATION`); the `flags=0x0` fallback compile is not representative.
+
+   Grep the source for `uint`, `<<`, `>>`, `&`, `|`, `^` **before** anything else. The ps_3_0
+   target supports none of them (`X3535`), so a shader whose RNG or ID packing is integer-based is
+   a rewrite rather than a conversion — see
+   [hlsl-pitfalls.md](./references/hlsl-pitfalls.md#integer-maths-uint-and-bitwise-operators-are-not-supported).
+   `Orbital Megastructure` (`WlKXzm`, 1,343 lines, CC0, single pass) looked ideal until 36 `uint`
+   refs and 35 bit operations turned up in its material system.
 
    Before skipping a multi-pass shader, look at what the passes actually are: the `Image` pass is
    very often a plain `texture(iChannel0, uv)` blit, so the real work is one pass and the port is a
@@ -105,15 +130,29 @@ File name: `<author> + IkeC - <shader name>.milk`. Create the `Conv` folder on f
    filename matches the preset you meant to test, otherwise wait (`iterate.ps1` waits, then
    re-checks the filename).
    Gates are in [preset-format.md](./references/preset-format.md#verification-gates).
+
+   **Then compare the picture with the source's own canvas.** Stats, audio and mouse gates only
+   prove the shader runs and reacts — never that it looks like the original. Screenshot the
+   Shadertoy player (`screenshotPage` with selector `#demogl`; pause the player first if it is
+   animating too fast) and compare the structure *and* the size of a fixed feature. `Eye of Phi`
+   passed every gate while rendering ~6x zoomed in, because the transpiled coordinate line had lost
+   the source's `SCALE`. The comp-shader coordinate contract is in
+   [hlsl-pitfalls.md](./references/hlsl-pitfalls.md#coordinate-contract-shadertoy-xy--engine-uv).
 6. **Add audio reactivity** (`vis_version` style, as in all 40 shipped
    `Milkwave\Shader` presets). Details, code shapes and pitfalls:
    [audio-reactivity.md](./references/audio-reactivity.md).
    - Version 1 stays **calm**: `bass_smooth`/`mid_smooth`/`treb_smooth` (about a 1-second
      average). Version 2 is **snappy**: the `*_att` bands. Version 3 and above
      (`(int)vis_version > 2`) must be **completely static** — no audio term anywhere.
-   - Wrap the reaction in `#ifdef bass_smooth … #else … #endif`; the `#else` branch is a subtle
-     `*_att`-only fallback for other MilkDrop variants. End every branch, including the static
-     one, with `… * vis_intensity + vis_shift` so the Remote's Intensity/Shift knobs keep
+   - **Gate everything with `#ifdef vis_version … #else … #endif`.** `vis_version`,
+     `vis_intensity`, `vis_shift`, `bass_smooth`, `mid_smooth`, `treb_smooth` and `vol_smooth`
+     are Milkwave-only (defines in Milkwave's `include.fx`); when `vis_version` is missing none
+     of them may be referenced anywhere, so the `#else` branch must be the **version-2
+     behaviour** (`*_att` bands at the version-2 amplitudes, no intensity/shift tail). Not even a
+     declaration, a ternary or a helper outside the block may mention them. Verify with a compile
+     against an include that has those defines removed (`audio-reactivity.md`, Verification).
+   - End every branch inside the guard, including the static one, with
+     `… * vis_intensity + vis_shift` so the Remote's Intensity/Shift knobs keep
      working.
    - React by changing an **existing** parameter: the shape/size of an object (SDF blend,
      radius, edge, sun size), a position/depth offset, or a colour slice (channel gain,
@@ -149,8 +188,8 @@ File name: `<author> + IkeC - <shader name>.milk`. Create the `Conv` folder on f
      give the *same MD5* for every setting. Details, limits and the base results:
      [audio-reactivity.md](./references/audio-reactivity.md#reproducible-verification-no-live-audio).
    - Optional: offer a calm and a punchy variant as two preset files so the user can choose.
-7. **Add a mouse reaction** (optional, but usually wanted). Mouse input is independent of the
-   audio contract: it must not touch `vis_version`, nothing goes into the `#ifdef bass_smooth`
+7. **Add a mouse reaction** Mouse input is independent of the
+   audio contract: it must not touch `vis_version`, nothing goes into the `#ifdef vis_version`
    blocks, and version 3+ may still react to the mouse. `include.fx` supplies `mouse`
    (a `float4`; `mouse_x`, `mouse_y`, `mouse_pos` are aliases):
 
@@ -187,8 +226,12 @@ File name: `<author> + IkeC - <shader name>.milk`. Create the `Conv` folder on f
      default on; `settings.ini` → `bEnableMouseInteraction=1`). The pointer position is polled
      every frame, so it needs no mouse messages, but the button state does.
    - Verify with window messages, **not** `mouse_event` (injected clicks are unreliable and may
-     not reach the window). Freeze the frame first (`VAR_TIME=0`, `AUDIO_TEST=1,1,1`,
-     `HUE_AUTO=0`, `COL_HUE=0`), make the window topmost, place the pointer with `SetCursorPos`,
+     not reach the window). `.local\shader-tools\mouse-gate.ps1 -Preset "<abs .milk>"
+     [-LoadWaitSeconds 20]` does the whole gate (freeze, topmost + `SetForegroundWindow`, pointer
+     placement, `WM_RBUTTONDOWN`/`WM_RBUTTONUP`, four MD5 captures, topmost/pointer restore) and
+     prints `left != right` and `released == baseline`. Freeze the frame first
+     (`VAR_TIME=0`, `AUDIO_TEST=1,1,1`, `HUE_AUTO=0`, `COL_HUE=0`), make the window topmost, place
+     the pointer with `SetCursorPos`,
      then use a small P/Invoke class (`GetWindowRect`, `SetWindowPos`, `SetCursorPos`,
      `SendMessage`) with `$h` = `MainWindowHandle`, `$r` = window rect, `$w` = its width and
      `$cx`/`$cy` = its centre:
@@ -218,10 +261,15 @@ File name: `<author> + IkeC - <shader name>.milk`. Create the `Conv` folder on f
 - Audio terms (`bass*`, `mid*`, `treb*`, `vol*`) may only live inside a version-guarded block,
   and **every** such block needs the `(int)vis_version > 2` static branch. `vis_version` 3 and
   above must be indistinguishable from an unreacted preset.
+- The guard is `#ifdef vis_version` and nothing outside it may name `vis_version`,
+  `vis_intensity`, `vis_shift`, `bass_smooth`, `mid_smooth`, `treb_smooth` or `vol_smooth` -
+  they are Milkwave-only defines (`include.fx`), and without them the preset must compile and
+  behave like version 2. Prove it with a compile against an include that has the seven defines
+  removed.
 - Audio reactivity is verified with injected bands (`AUDIO_TEST=`, `audio-verify.ps1`), never by
   relying on live music. The audible WAV (`audio-sim.ps1`) is only for presets reading `get_fft()`.
 - Mouse reactions are independent of the audio guards: keep `mouse`/`mouse_clicked` out of the
-  `#ifdef bass_smooth` blocks, and always scale the reaction with `saturate(mouse.z)` so the
+  `#ifdef vis_version` blocks, and always scale the reaction with `saturate(mouse.z)` so the
   frame without a pressed button is identical to the unreacted preset. Prefer tilting the scene
   or turning the camera; `mouse_clicked` (2 frames) is not a usable trigger.
 - **Budget: after 5 failed attempts, stop, note the reason and pick another shader.**
@@ -247,10 +295,14 @@ File name: `<author> + IkeC - <shader name>.milk`. Create the `Conv` folder on f
 | Compile hangs for minutes | large loop body, or texture sampling inside a loop |
 | Visualizer freezes on load | shader too heavy for DX9; restart the engine and drop it |
 | Bright cores turn black (bright rims around black blobs) | negative or NaN accumulator reaching the output — e.g. `exp(...)/v` with `v` made negative by an audio-modulated blend weight, or `1/length()` at the centre. Use `tanh(max(O, 0.)/2e2)` and keep blend weights `saturate()`d |
-| Still reacts to audio at version 3 | an audio term outside the version guard, or a second `#ifdef bass_smooth` block without the `> 2` branch |
+| Still reacts to audio at version 3 | an audio term outside the version guard, or a second `#ifdef vis_version` block without the `> 2` branch |
+| `X3004: undeclared identifier 'vis_intensity'` in any other visualizer | a Milkwave-only variable used outside `#ifdef vis_version` (a declaration, ternary or helper after the `#endif`) - see `audio-reactivity.md`, Portability |
 | Mouse does nothing | `mouse_clicked` used as the trigger (2-frame pulse), `mouse.z` missing from the expression, or interactive mouse control is off (`Ctrl+M`) |
+| Mouse button registers but the pointer position does not (two pressed frames identical, while `pressed != baseline`) | the Visualizer window is topmost but **not activated** — `m_mouseX/Y` are polled from `GetCursorPos` and stop updating while another window has focus, whereas `mouse.z` arrives through window messages. Call `SetForegroundWindow($h)` after making the window topmost, then the two-pointer positions gate passes |
+| `X3020` on `p *= r90;` | GLSL row-vector times matrix; HLSL needs `p = mul(r90, p);`. Note the converter fills matrices by **rows** where GLSL fills by **columns**, so `mul(M, p)` with the converted matrix reproduces GLSL's `p * M` |
 | Tilt/angle sticks after releasing the button | the reaction is not multiplied by `saturate(mouse.z)` |
 | Mouse test makes the whole frame move | the clock was still running (`VAR_TIME=0` missing) or live audio/waveform was active — freeze with `VAR_TIME=0` + `AUDIO_TEST=1,1,1` before comparing captures |
+| Frames differ, but only in a small text box | the debug HUD (`pf monitor`: bass/mouse/q readout) is enabled and its numbers change between runs — hash a clean region of the shader area, or ask for the HUD to be switched off, before calling the gate failed |
 | Reaction is dead or inverted | swapped `smoothstep`/`clamp` arguments (`smoothstep(bass_att,0,2)`, `clamp(0,2,bass_att)`), or `vol_*` used as a volume level (the engine fills it with `treb/3`) |
 
 ## Configuration
@@ -263,5 +315,5 @@ enforced silently by the discovery layer.
 ## IMPORTANT
 
 * Always keep all .milk versions (increment the filename with a number) while iterating/working on a shader - the user might like an earlier version better than the final one. If you are not sure, keep it. The user can always delete it later.
-* Write findings/problem solutions back to this file to speed up the process for future conversions.
+* Write findings/problem solutions back to this file (SKILL.md) and the refereces files to speed up the process for future conversions.
 * If you open browser tabs, close them as soon as all required data is loaded to save resources.

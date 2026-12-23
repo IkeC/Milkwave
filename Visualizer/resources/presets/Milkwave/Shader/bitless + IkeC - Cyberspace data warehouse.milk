@@ -1,0 +1,259 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=4
+comp_1=// bitless - Cyberspace data warehouse / https://www.shadertoy.com/view/NlK3Wt
+comp_2=// License: Creative Commons Attribution-NonCommercial-ShareAlike 3.0 (Shadertoy default)
+comp_3=// Credits: Shane, "Minimal Hexagonal Grid" (https://www.shadertoy.com/view/Xljczw)
+comp_4=// Thanks to Patricio Gonzalez Vivo & Jen Lowe for "The Book of Shaders"
+comp_5=// Fabrice Neyret: https://shadertoyunofficial.wordpress.com/
+comp_6=// Inigo Quilez: https://iquilez.org/www/index.htm; and the Shadertoy community.
+comp_7=// Transpiled to HLSL using Milkwave
+comp_8=
+comp_9=#define tx (sin(time)*0.5+1)
+comp_10=
+comp_11=// CONV: adding helper functions
+comp_12=float mod_conv(float x, float y) { return x - y * floor(x / y); }
+comp_13=float2 mod_conv(float2 x, float2 y) { return x - y * floor(x / y); }
+comp_14=float3 mod_conv(float3 x, float3 y) { return x - y * floor(x / y); }
+comp_15=float4 mod_conv(float4 x, float4 y) { return x - y * floor(x / y); }
+comp_16=
+comp_17=// CONV2: guarded length helpers (legacy compiler reports lenv() as division by zero)
+comp_18=float lenv(float2 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_19=float lenv(float3 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_20=float lenv(float4 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_21=
+comp_22=#define h21(p) ( frac(sin(dot(p,float2(12.9898,78.233)))*43758.5453) )
+comp_23=// hash21
+comp_24=#define BC float3(.26,.4,.6)
+comp_25=// base color
+comp_26=
+comp_27=float4 getHex(float2 p)
+comp_28=// hex grid coords
+comp_29={
+comp_30=  float2 s = float2(1, 1.7320508);
+comp_31=  float4 hC = floor(float4(p, p - float2(.5, 1))/s.xyxy) + .5;
+comp_32=  float4 h = float4(p - hC.xy*s, p - (hC.zw + .5)*s);
+comp_33=  return dot(h.xy, h.xy)<dot(h.zw, h.zw) ? float4(h.xy, hC.xy) : float4(h.zw, hC.zw + .5);
+comp_34=}
+comp_35=
+comp_36=float noise( in float2 f )
+comp_37=// gradient noise
+comp_38={
+comp_39=  float2 i = floor( f );
+comp_40=  f -= i;
+comp_41=
+comp_42=  float2 u = f*f*(3.-2.*f);
+comp_43=
+comp_44=  return lerp( lerp( h21( i + float2(0,0) ),
+comp_45=  h21( i + float2(1,0) ), u.x),
+comp_46=  lerp( h21( i + float2(0,1) ),
+comp_47=  h21( i + float2(1,1) ), u.x), u.y);
+comp_48=}
+comp_49=
+comp_50=float3 HexToSqr (float2 st, inout float2 uf)
+comp_51=// hexagonal cell coords to square face coords
+comp_52={
+comp_53=  float3 r;
+comp_54=  uf = float2((st.x+st.y*1.73),(st.x-st.y*1.73))-.5;
+comp_55=  // upper face coord space
+comp_56=  if (st.y > 0.-abs(st.x)*0.57777) {
+comp_57=    if (st.x > 0.)
+comp_58=    r = float3(frac(float2(-st.x,(st.y+st.x/1.73)*0.86)*2.),2.);
+comp_59=    // right face
+comp_60=    else
+comp_61=    r = float3(frac(float2(st.x,(st.y-st.x/1.73)*0.86)*2.),3.);
+comp_62=    // left face
+comp_63=  }
+comp_64=  else
+comp_65=  r = float3 (frac(uf+.5),1);
+comp_66=  // top face
+comp_67=  return r;
+comp_68=}
+comp_69=
+comp_70=void sphere (float4 hx, float2 st, float sm,  inout float4 R)
+comp_71=// memory sphere full of data
+comp_72={
+comp_73=  R -= R;
+comp_74=
+comp_75=  float   T = mod_conv(time+h21(hx.zw*20.)*20.,20.)
+comp_76=  // local time
+comp_77=  ,   d = .4* ((T < 3.) ? sin(T*.52) :
+comp_78=  // hole diameter
+comp_79=  ((T < 6.) ? 1. :
+comp_80=  ((T < 9.) ? sin((9.-T)*.52) :
+comp_81=  0.)))
+comp_82=  ,   y = .4* ((T < 4.) ? sin((T-1.)*.52) :
+comp_83=  // sphere position
+comp_84=  ((T < 5.5) ? 1. :
+comp_85=  ((T < 8.5) ? sin((8.5-T)*.52) :
+comp_86=  0.))) - .06
+comp_87=  ,   f = (.9 + noise(float2(hx.x*50.+time*4., hx.x*50.+time*4.))*.3)
+comp_88=  // hole inner noise
+comp_89=  * smoothstep(-.57,1.7,st.y-st.x);
+comp_90=
+comp_91=  R = lerp(float4(0, 0, 0, 0), float4(BC*f,1.), smoothstep(d+sm, d-sm, lenv(st)));
+comp_92=  // hole inner surface
+comp_93=  R = lerp(R, float4(BC*.5,1.), smoothstep(sm, -sm, abs(lenv(st)-d)-.02)*smoothstep(0.,.02,d));
+comp_94=  // hole ring
+comp_95=
+comp_96=  f = noise(hx.xy*float2(12,7)+float2(0,time*-4.))*.25+.5;
+comp_97=  // sphere noise
+comp_98=
+comp_99=  R = lerp(R,
+comp_100=  float4(lerp(
+comp_101=  (BC*8.)*f,
+comp_102=  // sphere start color + noise
+comp_103=  float3(.15,.1,.1)
+comp_104=  // sphere final color
+comp_105=  ,sin(T*.48-1.8))
+comp_106=  // transition timer
+comp_107=  *(smoothstep(.1,.2,lenv(hx.xy+float2(.0,y)))*.5 + .5)
+comp_108=  // brightness gradient from centre
+comp_109=  *(smoothstep(-.02,-0.52,hx.y)),1.) ,
+comp_110=  // illumination of the top of the sphere
+comp_111=  smoothstep (.2+sm,.2-sm,lenv(hx.xy+float2(.0,y)))
+comp_112=  // sphere mask
+comp_113=  *((st.y-st.x >0.) ? 1. : smoothstep(d-.02+sm, d-.02-sm, abs(lenv(st))))
+comp_114=  // hole mask
+comp_115=  );
+comp_116=}
+comp_117=
+comp_118=void pixel (float hh, float sm, float2 st, float2 s, float n, float baseLight, float holeD, float4 R, inout float4 C)
+comp_119=// blinking pixels
+comp_120={
+comp_121=  st = float2(st.x,1.-st.y);
+comp_122=  float2    lc = 1.-frac(st*10.)
+comp_123=  // pixel local coords
+comp_124=  ,   id = floor(st*10.) + s;
+comp_125=  // id of pixel or neigbour
+comp_126=
+comp_127=  float   th = .05
+comp_128=  // pixel border thickness
+comp_129=  ,   f =  min(
+comp_130=  (pow(noise(id*hh*n+time*(.75+h21(id)*.15)*1.),8.)*2.
+comp_131=  // small picks
+comp_132=  + (noise(id*.2 + time*(.5+hh*n)*.5)-.1))
+comp_133=  // big noise
+comp_134=  * smoothstep (6.,2.,lenv(id-4.5))
+comp_135=  // fade noise to face edges
+comp_136=  * ((n == 1.) ? (smoothstep(holeD*5., holeD*5.+2. ,lenv(id-4.5)+.5)) : 1.)
+comp_137=  // remove noise on top face while sphere is up
+comp_138=  , 0.95);
+comp_139=
+comp_140=  float4 P =  float4(BC*(1.+hh*.75)*baseLight,1);
+comp_141=  // pixel base color
+comp_142=  if (s.x == 0. && s.y == 0.) C = lerp(P*.7, P*.9, step(0.,lc.x-lc.y));
+comp_143=  // pixel background
+comp_144=
+comp_145=  float2 m = s*2.-1.;
+comp_146=
+comp_147=  if (s.x!=s.y) C = lerp(C
+comp_148=  ,   lerp(    P*.7
+comp_149=  ,   P*.9
+comp_150=  ,   step(lc.x-lc.y,0.))
+comp_151=  , step(lc.x+lc.y,f+f)
+comp_152=  *((m.y==-1.)?step(lc.x-lc.y+1.,1.):step(1.,lc.x-lc.y+1.)));
+comp_153=  // pixel side faces
+comp_154=  C = lerp(C, P,smoothstep(f+sm*m.x,f-sm*m.x,lc.x)*smoothstep(f+sm*m.y,f-sm*m.y,lc.y));
+comp_155=  // pixel top face background
+comp_156=  C = lerp(C, lerp(P*(.4+(f+pow(f,2.))*4.),R,.25)
+comp_157=  ,smoothstep(f-(th-sm)*m.x,f-(th+sm)*m.x,lc.x)*smoothstep(f-(th-sm)*m.y,f-(th+sm)*m.y,lc.y));
+comp_158=  // pixel top face color + sphere reflection
+comp_159=}
+comp_160=
+comp_161=void tile(float2 uv_conv, inout float4 C, float marbleLight, float marbleHue)
+comp_162={
+comp_163=  float4 hx = getHex(uv_conv);
+comp_164=  float2 s = 0;
+comp_165=  // top face square coordiantes
+comp_166=  float3 sqr = HexToSqr(hx.xy, s);
+comp_167=  float n = sqr.z
+comp_168=  // face id
+comp_169=  ,sm = 3./texsize.y
+comp_170=  // smoothness
+comp_171=  ,hh = h21(hx.zw*20.);
+comp_172=  // random value for tile
+comp_173=  float baseLight = ((4.-n)*2.2+.8)*.05;
+comp_174=  float tileTime = mod_conv(time+hh*20.,20.);
+comp_175=  float holeD = ((tileTime < 3.) ? sin(tileTime*.52) :
+comp_176=    ((tileTime < 6.5) ? 1. :
+comp_177=    ((tileTime < 9.5) ? sin((9.5-tileTime)*.52) : 0.)));
+comp_178=
+comp_179=  float2 st = sqr.xy;
+comp_180=  // face square coordinates
+comp_181=
+comp_182=  float4 R = 0;
+comp_183=  // sphere or sphere reflection
+comp_184=
+comp_185=  if (n == 1.) sphere (hx, st-float2(.5, .5), sm, R);
+comp_186=  // sphere on top face
+comp_187=  else if (n == 2.) sphere (hx +  float4(0,-.6,.5,.5), s + float2(0,1), .01, R);
+comp_188=  // sphere reflection on right face
+comp_189=  else sphere (hx + float4(0,-.6,-.5,.5), s + float2(0,1), .01, R);
+comp_190=  // sphere reflection on left face
+comp_191=
+comp_192=  pixel (hh, sm, st, float2(0,0), n, baseLight, holeD, R, C);
+comp_193=  // drawing pixel and his neighbors
+comp_194=  pixel (hh, sm, st, float2(1,0), n, baseLight, holeD, R, C);
+comp_195=  pixel (hh, sm, st, float2(0,1), n, baseLight, holeD, R, C);
+comp_196=  pixel (hh, sm, st, float2(1,1), n, baseLight, holeD, R, C);
+comp_197=
+comp_198=  if (n==1.) {
+comp_199=    R.r = max(R.r + marbleHue * 0.18, 0.0);
+comp_200=    R.rgb *= marbleLight;
+comp_201=    C = lerp(C,R,R.a);
+comp_202=  }
+comp_203=  // draw sphere on top face
+comp_204=}
+comp_205=
+comp_206=shader_body {
+comp_207=  float4 C = 0;
+comp_208=  float2 g = uv;
+comp_209=  // CONV: Center on screen, then try some aspect correction
+comp_210=  uv = (uv*2) - 1;
+comp_211=  uv *= aspect.xy;
+comp_212=  // CONV: Adjust this to flip the output (±uv.x, ±uv.y)
+comp_213=  uv = float2(uv.x, -uv.y);
+comp_214=  // CONV: Adjust viewpoint (x,y individually or both)
+comp_215=  uv += float2(0,0) + 0;
+comp_216=  uv *= float2(1,1) * 1;
+comp_217=
+comp_218=  float2 fc = float2(g.x, 1.0 - g.y) * texsize.xy;   // CONV: Shadertoy g is fragCoord in pixels, y up
+comp_219=  float2 rz = texsize.xy;
+comp_220=  float2 p = (fc + fc - rz) / -rz.y;
+comp_221=
+comp_222=  p *= .8 + sin(time*.3)*.25;   // camera scale
+comp_223=  p -= p * pow(lenv(p), 2.5 - sin(time*.3)*.5)*.025 +   // camera distortion
+comp_224=  float2(time*.2, cos(time*.2));                        // camera translate
+comp_225=
+comp_226=  // Mouse: hold the right button to pan and zoom.
+comp_227=  float aMouse = saturate(mouse.z);
+comp_228=  float2 aMousePos = (mouse.xy - 0.5) * aMouse;
+comp_229=  p = p * (1.0 + aMousePos.y * 0.75) + float2(aMousePos.x * 0.20, 0.0);
+comp_230=
+comp_231=  float aLight = 1.0;
+comp_232=  float aHue = 0.0;
+comp_233=#ifdef bass_smooth
+comp_234=  if ((int)vis_version > 2) {
+comp_235=    aLight = 1*vis_intensity+vis_shift;
+comp_236=    aHue = 0*vis_intensity+vis_shift;
+comp_237=  } else if ((int)vis_version == 1) {
+comp_238=    float aBand = smoothstep(0,2,bass_smooth);
+comp_239=    aLight = (1.0 - 0.34*0.5 + aBand*0.34)*vis_intensity+vis_shift;
+comp_240=    aHue = (aBand-0.5)*0.55*vis_intensity+vis_shift;
+comp_241=  } else {
+comp_242=    float aBand = smoothstep(0,2,bass_att);
+comp_243=    aLight = (1.0 - 0.38*0.5 + aBand*0.38)*vis_intensity+vis_shift;
+comp_244=    aHue = (aBand-0.5)*0.40*vis_intensity+vis_shift;
+comp_245=  }
+comp_246=#else
+comp_247=  float aBand = smoothstep(0,2,bass_att);
+comp_248=  aLight = 0.9 + aBand*0.2;
+comp_249=  aHue = (aBand-0.5)*0.12;
+comp_250=#endif
+comp_251=
+comp_252=  C -= C;
+comp_253=  tile(p,C,aLight,aHue);
+comp_254=  ret = C;
+comp_255=}

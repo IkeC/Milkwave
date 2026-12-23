@@ -9,9 +9,9 @@
 !define MUI_ICON "..\Resources\MilkwaveVisualizer.ico"
 !define MUI_UNICON "..\Resources\MilkwaveVisualizer.ico"
 
-!define VERSION "4.2"
+!define VERSION "4.3"
 !define VER_MAJOR 4
-!define VER_MINOR 2
+!define VER_MINOR 3
 
 !define RELDIR "..\Release\"
 
@@ -46,6 +46,7 @@ RequestExecutionLevel user
 !define MUI_FINISHPAGE_LINK_LOCATION "$INSTDIR\README.txt"
 
 ; Installer Pages
+!insertmacro MUI_PAGE_LICENSE "${RELDIR}DirectX-Redistribution.txt"
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -99,6 +100,8 @@ Section "Milkwave" SecMilkwave
   File /r "${RELDIR}MDropDX12\*"
 
   SetOutPath "$INSTDIR"
+  File "${RELDIR}d3dx9_43.dll"
+  File "${RELDIR}DirectX-Redistribution.txt"
   File "${RELDIR}MilkwaveRemote.dll"
   File "${RELDIR}MilkwaveRemote.exe"
   File "${RELDIR}MilkwaveRemote.runtimeconfig.json"
@@ -119,10 +122,17 @@ Section "Milkwave" SecMilkwave
   File "${RELDIR}controller-remote.json"
   File "${RELDIR}messages.ini"
   File "${RELDIR}settings.ini"
+  WriteINIStr "$INSTDIR\settings.ini" "Milkwave" "DirectXRedistributionAccepted" "1"
   File "${RELDIR}sprites.ini"
   File "${RELDIR}precompile.txt"
   File "${RELDIR}messages-editor.html"
   SetOverwrite on
+
+  ; Precompiled shader cache shipped with the release (Build\regen-release-cache.ps1). The folder
+  ; is cleared first so an upgrade does not keep cache files that no shipped preset uses anymore.
+  RMDir /r "$INSTDIR\cache"
+  SetOutPath "$INSTDIR\cache"
+  File /r "${RELDIR}cache\*"
 
   SetOutPath $INSTDIR
 
@@ -215,6 +225,7 @@ FunctionEnd
 Section Uninstall
     
   RMDir /r "$INSTDIR\resources"
+  RMDir /r "$INSTDIR\cache"
   RMDir /r "$INSTDIR\backup"
   RMDir /r "$INSTDIR\log"
   RMDir /r "$INSTDIR\runtimes"
@@ -224,6 +235,8 @@ Section Uninstall
   Delete "$INSTDIR\MilkwaveRemote.exe"
   Delete "$INSTDIR\MilkwaveRemote.runtimeconfig.json"
   Delete "$INSTDIR\MilkwaveVisualizer.exe"
+  Delete "$INSTDIR\d3dx9_43.dll"
+  Delete "$INSTDIR\DirectX-Redistribution.txt"
   Delete "$INSTDIR\NAudio.Core.dll"
   Delete "$INSTDIR\NAudio.Midi.dll"
   Delete "$INSTDIR\NAudio.Wasapi.dll"

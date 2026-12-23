@@ -1,4 +1,4 @@
-﻿using MilkwaveRemote.Data;
+using MilkwaveRemote.Data;
 using MilkwaveRemote.Helper;
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
@@ -18,6 +18,8 @@ namespace MilkwaveRemote {
 
     private DarkModeCS dm;
 
+    private readonly TaskbarIcon taskbarIcon;
+
     private System.Windows.Forms.Timer autoplayTimer;
     private System.Windows.Forms.Timer monitorTimer;
     private System.Windows.Forms.Timer spoutRefreshTimer;
@@ -35,9 +37,15 @@ namespace MilkwaveRemote {
 
     private bool updatingWaveParams = false;
     private bool updatingSettingsParams = false;
-    // Desktop Mode scope last reported by the visualizer (-1 = not reported yet),
-    // so the Desktop Mode button only has to send the combo value when it changed.
-    private int visualizerDesktopModeMonitor = -1;
+    // "Time" and "Song" are mutually exclusive preset-change modes; with both unchecked
+    // the preset is locked. These mirror the visualizer's LOCKED/CHANGEWITHSONG state.
+    private bool visualizerPresetLocked;
+    private bool visualizerChangeWithSong;
+    private bool presetChangeModeSync;
+    // Desktop Mode scope last reported by the visualizer ("all", "primary" or a monitor's GDI
+    // device name; empty = not reported yet), so the Desktop Mode button only has to send the
+    // combo value when it changed.
+    private string visualizerDesktopModeMonitor = "";
     // Control whose (otherwise invisible) disabled-state tooltip is currently shown by
     // tabPreset_MouseMove, or null when none is shown.
     private Control? disabledToolTipTarget;
@@ -53,6 +61,16 @@ namespace MilkwaveRemote {
     private int textBorderColorR = 0;  // outline color for messages/notifications (TextBorderColorR/G/B)
     private int textBorderColorG = 0;
     private int textBorderColorB = 0;
+    private int coverBorderColorR = 0;  // border color around the album cover (CoverBorderColorR/G/B)
+    private int coverBorderColorG = 0;
+    private int coverBorderColorB = 0;
+    private decimal hdrPaperWhiteNits = 0m;
+    private decimal hdrPeakNits = 0m;
+    private decimal hdrHighlightStrength = 1.0m;
+    private decimal hdrCompression = 1.0m;
+    private decimal hdrTitleBrightness = 1.5m;
+    private decimal hdrLyricsBrightness = 1.5m;
+    private bool hdrSettingsReceived;
     private uint lastControllerButtons = 0;
     private Dictionary<int, string> controllerConfig = new();
 
@@ -110,8 +128,9 @@ namespace MilkwaveRemote {
     private string midiDefaultFileName = "midi-default.txt";
 
     private string windowNotFound = "Not connected to a visualizer";
-    private string firstRunWindowHint = "Middle/Right Mouse Button here to toggle window states";
+    private string statusBarMouseHint = "Middle/Right Mouse Button here to toggle window states";
     private bool hasSavedWindowLocation = true;  // false on a first start (no window coordinates stored yet)
+    private bool deferredInitializationStarted;  // true once StartDeferredInitialization ran
     private string defaultFontName = "Segoe UI";
     private string lastSpoutSenderName = "";
 
@@ -168,6 +187,7 @@ namespace MilkwaveRemote {
     private readonly Dictionary<int, CancellationTokenSource> KnobActionDelays = new();
 
     private CancellationTokenSource CancellationTokenFilterPresetList;
+    private const int PresetFilterMinLength = 3;
 
     private const int VK_F1 = 0x70;
     private const int VK_F2 = 0x71;
@@ -192,6 +212,8 @@ namespace MilkwaveRemote {
 
     private const int VK_BACKSPACE = 0x08;
 
+    private const int WM_DISPLAYCHANGE = 0x007E;
+
     private const int VK_CURSOR_UP = 0x26;
     private const int VK_CURSOR_DOWN = 0x28;
 
@@ -201,11 +223,14 @@ namespace MilkwaveRemote {
       PresetFilePath,
       PresetLink,
       PresetChangeWithSong,
-      PresetDisplayCover,
+      SongDisplayMode,
+      CoverDisplayMode,
+      PresetDisplayMode,
       CoverStyle,
+      CoverOpacity,
+      CoverBorder,
+      CoverBorderColor,
       TransitionMode,
-      PresetDisplayTrack,
-      PresetDisplayPreset,
       InvertPreset,
       Amplify,
       Wave,
@@ -302,14 +327,18 @@ namespace MilkwaveRemote {
       "Horizontal Wipe",
     };
 
-    // Desktop Mode scope (cboDesktopMode); the tokens match the visualizer's
-    // DESKTOP_MODE_MONITORS / DesktopModeMonitors values.
-    private static readonly string[] DesktopModeMonitorNames = {
-      "All Monitors",
-      "Primary Monitor",
-      "Current Monitor",
-    };
-    private static readonly string[] DesktopModeMonitorTokens = { "all", "primary", "current" };
+    // Desktop Mode scope (cboDesktopMode): "All Monitors" plus one entry per connected monitor,
+    // whose token is the monitor's GDI device name the visualizer stores in
+    // [Milkwave] DesktopModeMonitors. "primary" is still accepted (older versions, and the
+    // fallback when a monitor is unplugged) and shows up as the monitor that is primary.
+    private const string DesktopModeAllToken = "all";
+    private const string DesktopModePrimaryToken = "primary";
+
+    private sealed class DesktopModeEntry {
+      public string Label = "";
+      public string Token = "";
+      public override string ToString() => Label;
+    }
 
     private class PendingThumbnail {
       public Preset Preset { get; set; } = new Preset();
@@ -1029,18 +1058,30 @@ namespace MilkwaveRemote {
       Program.LogToFile($"Application version: {version ?? "unknown"}");
       InitializeComponent();
 
+      // Keeps the taskbar button from falling back to the generic application icon when the button
+      // is created after the window (see TaskbarIcon).
+      taskbarIcon = new TaskbarIcon(this);
+
+      // The quick-tag buttons sit in a borderless panel that shields them from the preset tab's
+      // right-anchored controls in a narrow window. A Panel is themed with the generic background,
+      // so follow the tab page instead: the dark mode helper repaints the page color on every tab
+      // draw, which would otherwise leave a differently colored rectangle around the buttons.
+      pnlQuickTags.BackColor = tabPreset.BackColor;
+      tabPreset.BackColorChanged += (s, e) => pnlQuickTags.BackColor = tabPreset.BackColor;
+
       updatingSettingsParams = true;
       cboTransitionMode.Items.AddRange(TransitionModeNames);
       cboTransitionMode.SelectedIndex = 0;
-      cboDesktopMode.Items.AddRange(DesktopModeMonitorNames);
-      cboDesktopMode.SelectedIndex = 0;
+      RefreshDesktopModeMonitors();
       updatingSettingsParams = false;
       cboDesktopMode.SelectedIndexChanged += cboDesktopMode_SelectedIndexChanged;
-      toolTip1.SetToolTip(cboDesktopMode, "Area covered by Desktop Mode: all monitors, primary or current monitor");
+      // Connected monitors can change while the Remote is running; refresh right before showing.
+      cboDesktopMode.DropDown += (s, e) => RefreshDesktopModeMonitors();
+      toolTip1.SetToolTip(cboDesktopMode, "Area covered by Desktop Mode: all monitors or one specific monitor");
 
-      // Seed the configured tab set with the pages the Designer created. The
-      // visualizer's ShowTab* settings update it later; the "Show/Hide Tabs"
-      // submenu toggles single tabs of it.
+      // Seed the configured tab set with the pages the Designer created. The visualizer's
+      // saved ShowTab* settings reduce it before the first paint (ApplySavedTabVisibility) and
+      // update it later; the "Show/Hide Tabs" submenu toggles single tabs of it.
       foreach (TabPage page in tabControl.TabPages) {
         configuredVisibleTabs.Add(page.Name);
       }
@@ -1151,15 +1192,16 @@ namespace MilkwaveRemote {
       autoScanTimer.Interval = 2000;
       autoScanTimer.Tick += AutoScanTimer_Tick;
 
-      tabControl.SelectedIndex = Settings.SelectedTabIndex;
+      // The instance dropdown must not list Visualizers that were closed meanwhile.
+      cboVisualizerInstance.DropDown += cboVisualizerInstance_DropDown;
 
-      // Create the window handle BEFORE connecting. The visualizer replies to our STATE
-      // request immediately (SETTINGS, SIGNAL|COVER_CHANGED, ...) and Control.InvokeRequired
-      // returns FALSE while a control has no handle - so OnPipeMessageReceived would run on
-      // the pipe thread and race with the rest of this constructor (that is how
-      // buttonImageCache got corrupted -> InvalidOperationException in DisposeButtonImage).
-      // With the handle in place such messages are marshalled and queued until the message
-      // loop starts, i.e. until after this constructor has finished.
+      // Create the window handle BEFORE the visualizer connection is made (see
+      // StartDeferredInitialization). The visualizer replies to our STATE request immediately
+      // (SETTINGS, SIGNAL|COVER_CHANGED, ...) and Control.InvokeRequired returns FALSE while a
+      // control has no handle - so OnPipeMessageReceived would run on the pipe thread and race
+      // with the rest of the startup (that is how buttonImageCache got corrupted ->
+      // InvalidOperationException in DisposeButtonImage). With the handle in place such
+      // messages are marshalled to this thread instead.
       _ = Handle;
 
       // Default the cover selector to "Corner (medium)" BEFORE anything connects: once the pipe is
@@ -1168,34 +1210,19 @@ namespace MilkwaveRemote {
       // from the SETTINGS| state message (COVERSTYLE=...) instead.
       cboSettingsCover.SelectedIndex = 1;
 
-#if !DEBUG
-      ConnectToVisualizer();
-#else
-      ScanAndPopulateVisualizers(); // DEBUG: scan only, no auto-launch
-#endif
       cboSettingsOpenFile.SelectedIndex = 0;
 
       InitializeSpriteButtonSupport();
       InitializePresetDeckButtons();
       LoadPresetDeck();
-      ApplyPanelMode();
-    }
 
-    private void MilkwaveRemoteForm_Load(object sender, EventArgs e) {
+      // Everything up to ApplyTheme prepares the visual state - layout, tab set, fonts, button
+      // captions, theme - and it all happens in the constructor, i.e. before the window is
+      // created for display. Doing it later (Load) made the window show up at the designer size
+      // first, unstyled and in light mode, and then flip to the real thing.
       LoadAndSetSettings();
-      if (!hasSavedWindowLocation) {
-        SetStatusText(firstRunWindowHint);
-      }
-      RefreshSpriteButtonImages();
-      ApplyPanelMode(); // This will call UpdateModeToggleButton
-      SetPanelsVisibility();
 
-#if DEBUG
-      ConnectToVisualizerIfRunning();
-#else
-      StartVisualizerIfNotFound(true);
-#endif
-      EnsureAutoScanTimerState();
+      SetPanelsVisibility();
 
       ofd = new OpenFileDialog();
       ofd.Filter = "MilkDrop Presets|*.milk;*.milk2|All files (*.*)|*.*";
@@ -1209,11 +1236,108 @@ namespace MilkwaveRemote {
       RemoteHelper = new RemoteHelper(visualizerSettingsPath);
       commandButtonSettingsPath = visualizerSettingsPath;
 
+      RefreshSpriteButtonImages();
+      LoadButtonConfiguration(visualizerSettingsPath);
+      ApplyPanelMode(); // applies the configured command button captions and the panel mode
+
+      dm.ApplyTheme(Settings.DarkMode);
+
+      // The visualizer's ShowTab* settings decide which tabs the Remote shows. The same values
+      // arrive with its STATE reply, but only after the window is on screen - applying the saved
+      // ones here keeps the tabs it hides from flashing up on startup.
+      ApplySavedTabVisibility();
+      // Restore the last selected tab on the (possibly reduced) tab set.
+      if (tabControl.TabPages.Count > 0) {
+        tabControl.SelectedIndex = Math.Clamp(Settings.SelectedTabIndex, 0, tabControl.TabPages.Count - 1);
+      }
+
+      RunAfterFirstPaint(StartDeferredInitialization);
+
+      // Connecting to (or launching) the visualizer is I/O and deliberately NOT done here:
+      // everything that reads files, enumerates devices or talks to the visualizer runs in
+      // StartDeferredInitialization() after the first frame has been painted.
+    }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> once the window has painted for the first time.
+    /// Application.Idle fires when the message queue is empty, i.e. after the queued paint
+    /// messages have been processed.
+    /// </summary>
+    private void RunAfterFirstPaint(Action action) {
+      void OnFirstIdle(object? sender, EventArgs e) {
+        Application.Idle -= OnFirstIdle;
+        if (IsDisposed || Disposing) {
+          return;
+        }
+        action();
+      }
+      Application.Idle += OnFirstIdle;
+    }
+
+    /// <summary>
+    /// Startup work that does not belong in front of the first frame: file and ini reads,
+    /// device enumeration, MIDI setup and the visualizer handshake. Runs on the UI thread,
+    /// but only after the fully rendered window is on screen.
+    /// </summary>
+    private void StartDeferredInitialization() {
+      if (deferredInitializationStarted || IsDisposed || Disposing) {
+        return;
+      }
+      deferredInitializationStarted = true;
+
+      try {
+        StartDeferredInitializationCore();
+      } catch (Exception ex) {
+        // The window is already visible: a failing read or device enumeration must not take it
+        // down, so log it and leave the (usable) UI in place.
+        Program.SaveErrorToFile(ex, "Milkwave Remote startup", false);
+        SetStatusText($"Startup error: {ex.Message}");
+      }
+    }
+
+    private void StartDeferredInitializationCore() {
+#if DEBUG
+      ScanAndPopulateVisualizers(); // DEBUG: scan only, no auto-launch
+#else
+      ConnectToVisualizer();
+#endif
+
       string fTimeBetweenPresets = RemoteHelper.GetIniValue("Settings", "fTimeBetweenPresets", "60");
       if (!decimal.TryParse(fTimeBetweenPresets, NumberStyles.Float, CultureInfo.InvariantCulture, out var timeBetweenPresets)) {
         timeBetweenPresets = 60m;
       }
       numPresetChange.Value = Math.Clamp(timeBetweenPresets, numPresetChange.Minimum, numPresetChange.Maximum);
+
+      string coverOpacity = RemoteHelper.GetIniValue("Milkwave", "CoverOpacity", "90");
+      if (decimal.TryParse(coverOpacity, NumberStyles.Integer, CultureInfo.InvariantCulture, out decimal coverOpacityValue)) {
+        updatingSettingsParams = true;
+        numCoverOpacity.Value = Math.Clamp(coverOpacityValue, numCoverOpacity.Minimum, numCoverOpacity.Maximum);
+        updatingSettingsParams = false;
+      }
+
+      string coverBorder = RemoteHelper.GetIniValue("Milkwave", "CoverBorder", "2");
+      if (decimal.TryParse(coverBorder, NumberStyles.Integer, CultureInfo.InvariantCulture, out decimal coverBorderValue)) {
+        updatingSettingsParams = true;
+        numSettingCoverborder.Value = Math.Clamp(coverBorderValue, numSettingCoverborder.Minimum, numSettingCoverborder.Maximum);
+        updatingSettingsParams = false;
+      }
+      if (int.TryParse(RemoteHelper.GetIniValue("Milkwave", "CoverBorderColorR", "0"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int initialCoverBorderR)) {
+        coverBorderColorR = Math.Clamp(initialCoverBorderR, 0, 255);
+      }
+      if (int.TryParse(RemoteHelper.GetIniValue("Milkwave", "CoverBorderColorG", "0"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int initialCoverBorderG)) {
+        coverBorderColorG = Math.Clamp(initialCoverBorderG, 0, 255);
+      }
+      if (int.TryParse(RemoteHelper.GetIniValue("Milkwave", "CoverBorderColorB", "0"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int initialCoverBorderB)) {
+        coverBorderColorB = Math.Clamp(initialCoverBorderB, 0, 255);
+      }
+      ApplyCoverBorderColor();
+
+      // "Time"/"Song" both unchecked means the preset is locked; the visualizer's
+      // SETTINGS reply corrects these as soon as it arrives.
+      visualizerPresetLocked = RemoteHelper.GetIniValue("Settings", "bPresetLockOnAtStartup", "0") == "1";
+      visualizerChangeWithSong = RemoteHelper.GetIniValue("Milkwave", "ChangePresetWithSong", "1") == "1";
+      SyncPresetChangeModeControls();
+      UpdatePresetDependentControls();
 
       string mixTypeValue = RemoteHelper.GetIniValue("Settings", "Mixtype", "-1");
       if (int.TryParse(mixTypeValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out int mixType)) {
@@ -1222,8 +1346,85 @@ namespace MilkwaveRemote {
         updatingSettingsParams = false;
       }
 
-      LoadButtonConfiguration(visualizerSettingsPath);
-      ApplyPanelMode(); // apply the configured command button captions
+#if DEBUG
+      ConnectToVisualizerIfRunning();
+#else
+      StartVisualizerIfNotFound(true);
+#endif
+      EnsureAutoScanTimerState();
+
+      ofd = new OpenFileDialog();
+      if (Directory.Exists(VisualizerPresetsFolder)) {
+        ofd.InitialDirectory = VisualizerPresetsFolder;
+      } else {
+        ofd.InitialDirectory = BaseDir;
+      }
+
+      ofdShader = new OpenFileDialog();
+      ofdShader.Filter = "GLSL files|*.glsl|Shadertoy files|*.json|All files (*.*)|*.*";
+      ofdShader.InitialDirectory = Path.Combine(BaseDir, ShaderFilesFolder);
+
+      ofdShaderHLSL = new OpenFileDialog();
+      ofdShaderHLSL.Filter = "Presets or HLSL files|*.milk;*.milk2;*.hlsl|All files (*.*)|*.*";
+
+      string MilkwavePresetsFolder = Path.Combine(VisualizerPresetsFolder, "Milkwave");
+      if (Directory.Exists(MilkwavePresetsFolder)) {
+        LoadPresetsFromDirectory(MilkwavePresetsFolder, true);
+      }
+
+      if (Settings.LoadFilters?.Count > 0) {
+        ReloadLoadFiltersList(false);
+        cboTagsFilter.SelectedIndex = 0;
+      }
+
+      picShaderError.Image = SystemIcons.GetStockIcon(StockIconId.Warning, 64).ToBitmap();
+      picShaderError.Visible = false;
+      LoadVisualizerSettings();
+
+      SendToMilkwaveVisualizer("", MessageType.GetState);
+      SendPresetLinkStateToVisualizer();
+
+      if (Settings.MidiEnabled) {
+        MidiHelper = new MidiHelper();
+        LoadMIDISettings();
+        PopulateMidiDevicesList();
+        MidiHelper.MidiMessageReceived += MidiMessageReceived();
+      } else {
+        SetTabVisible(tabMidi, false);
+        toolStripMenuItemShowTabMidi.Enabled = false;
+      }
+
+      // count the lines in data\include.fx
+      int lines = 0;
+      string includeFile = Path.Combine(BaseDir, "resources\\data\\include.fx");
+      try {
+        using (StreamReader sr = new StreamReader(includeFile)) {
+          while (sr.ReadLine() != null) {
+            lines++;
+          }
+        }
+        numOffset.Value = lines + 8;
+      } catch (Exception) {
+        // ignore
+      }
+
+      if (!string.IsNullOrEmpty(Settings.ShadertoyFilesDirectory)) {
+        setShadertoyFilesFromDir(Settings.ShadertoyFilesDirectory);
+        numShadertoyFileIndex.Value = Math.Clamp(Settings.ShadertoyFileIndex, 1, shadertoyFilesList.Count);
+        setShadertoyFileText();
+      }
+
+      // Initialize devices using OBS-style enumeration pattern
+      InitializeDeviceLists();
+
+      // Wire up game controller events
+      if (btnControllerInputScan != null) btnControllerInputScan.Click += btnControllerInputScan_Click;
+      if (cboInputController != null) cboInputController.SelectedIndexChanged += cboInputController_SelectedIndexChanged;
+      if (chkControllerActive != null) chkControllerActive.CheckedChanged += chkControllerActive_CheckedChanged;
+
+      if (Settings.ControllerActive && cboInputController.Enabled && cboInputController.Items.Count > 0) {
+        chkControllerActive.Checked = true;
+      }
     }
 
     private void StartVisualizerIfNotFound(bool onlyIfNotFound) {
@@ -1380,6 +1581,10 @@ namespace MilkwaveRemote {
     /// the message is sent to all discovered instances; otherwise only the connected one.
     /// </summary>
     private bool PipeSend(string message) {
+      if (chkVisualizerMulti.Checked) {
+        // Notice a Visualizer that was closed since the last scan before talking to the rest.
+        RefreshDiscoveredInstances();
+      }
       if (chkVisualizerMulti.Checked && (_discoveredInstances.Count > 0 || _activeNetworkTargets.Count > 0)) {
         return SendToAllInstances(message);
       }
@@ -1407,10 +1612,12 @@ namespace MilkwaveRemote {
       foreach (var (pid, name, exePath) in _discoveredInstances) {
         if (pid == activePipePid && IsPipeConnected) {
           if (_activeClient!.Send(message)) anySuccess = true;
-        } else {
+        } else if (PipeClient.IsVisualizerAlive(pid)) {
           try {
             using var tempClient = new PipeClient();
-            if (tempClient.Connect(pid)) {
+            // Short timeout: this runs on the UI thread and an instance may have been
+            // closed between the scan and this send.
+            if (tempClient.Connect(pid, 500)) {
               if (tempClient.Send(message)) anySuccess = true;
             }
           } catch { }
@@ -1456,6 +1663,15 @@ namespace MilkwaveRemote {
         .Where(target => target.Active)
         .ToList();
 
+      RebuildInstanceCombo(0);
+    }
+
+    /// <summary>
+    /// Rebuilds the instance combo from _discoveredInstances and the active network targets,
+    /// selecting <paramref name="preferredIndex"/> without raising SelectedIndexChanged (which
+    /// would reconnect).
+    /// </summary>
+    private void RebuildInstanceCombo(int preferredIndex) {
       cboVisualizerInstance.SelectedIndexChanged -= cboWindowTitle_SelectedIndexChanged;
       cboVisualizerInstance.Items.Clear();
 
@@ -1473,8 +1689,56 @@ namespace MilkwaveRemote {
         cboVisualizerInstance.Items.Add("No visualizers");
       }
       cboVisualizerInstance.Enabled = anyEntries;
-      cboVisualizerInstance.SelectedIndex = 0;
+
+      if (preferredIndex < 0 || preferredIndex >= cboVisualizerInstance.Items.Count) {
+        preferredIndex = 0;
+      }
+      cboVisualizerInstance.SelectedIndex = preferredIndex;
       cboVisualizerInstance.SelectedIndexChanged += cboWindowTitle_SelectedIndexChanged;
+    }
+
+    /// <summary>
+    /// Re-reads the running instances and rebuilds the instance combo when the set changed,
+    /// e.g. after one of several Visualizers was closed. A closed instance must not stay in
+    /// the list: every Multi-send would then wait out the pipe connect timeout on its dead
+    /// pipe and the Remote looked frozen. The selection is preserved by PID.
+    /// </summary>
+    private void RefreshDiscoveredInstances() {
+      var instances = PipeClient.DiscoverVisualizers();
+
+      // The *connected* Visualizer closing is handled by OnPipeDisconnected, which rescans
+      // and reconnects; leave that path alone instead of half-updating the combo here.
+      int activePid = (_activeClient is PipeClient activePipe && activePipe.IsConnected) ? activePipe.ConnectedPid : 0;
+      if (activePid != 0 && instances.All(instance => instance.pid != activePid))
+        return;
+
+      if (instances.Count == _discoveredInstances.Count &&
+          instances.Select(instance => instance.pid).SequenceEqual(_discoveredInstances.Select(instance => instance.pid))) {
+        return; // nothing changed - keep the combo and selection untouched
+      }
+
+      int selectedIndex = cboVisualizerInstance.SelectedIndex;
+      int selectedPid = 0;
+      string selectedNetworkName = "";
+      if (selectedIndex >= 0 && selectedIndex < _discoveredInstances.Count) {
+        selectedPid = _discoveredInstances[selectedIndex].pid;
+      } else if (selectedIndex >= _discoveredInstances.Count) {
+        int networkIndex = selectedIndex - _discoveredInstances.Count;
+        if (networkIndex < _activeNetworkTargets.Count) {
+          selectedNetworkName = _activeNetworkTargets[networkIndex].Name;
+        }
+      }
+
+      _discoveredInstances = instances;
+
+      int newIndex = selectedPid != 0 ? _discoveredInstances.FindIndex(instance => instance.pid == selectedPid) : -1;
+      if (newIndex < 0 && selectedNetworkName.Length > 0) {
+        int networkIndex = _activeNetworkTargets.FindIndex(target => target.Name == selectedNetworkName);
+        if (networkIndex >= 0) {
+          newIndex = _discoveredInstances.Count + networkIndex;
+        }
+      }
+      RebuildInstanceCombo(newIndex);
     }
 
     /// <summary>
@@ -1645,6 +1909,7 @@ namespace MilkwaveRemote {
     }
 
     private void ConnectToInstance((int pid, string name, string exePath) target, bool autoSwitch = true) {
+      hdrSettingsReceived = false;
       DetachAndDisposeActiveClient();
       var pipeClient = new PipeClient();
       pipeClient.MessageReceived += OnPipeMessageReceived;
@@ -1669,6 +1934,7 @@ namespace MilkwaveRemote {
 
         // Request current state (running preset, wave params, settings, etc.)
         SendToMilkwaveVisualizer("", MessageType.GetState);
+        SendPresetLinkStateToVisualizer();
       } else {
         string failedMsg = $"Failed to connect";
         DetachAndDisposeActiveClient();
@@ -1692,6 +1958,7 @@ namespace MilkwaveRemote {
     }
 
     private void ConnectToNetworkTarget(NetworkRemoteTarget target) {
+      hdrSettingsReceived = false;
       DetachAndDisposeActiveClient();
       var client = new TcpVisualizerClient();
       client.MessageReceived += OnPipeMessageReceived;
@@ -1712,6 +1979,7 @@ namespace MilkwaveRemote {
             case TcpAuthState.AuthOk:
               SetStatusText($"Connected to {target.Name} ({target.Host})");
               SendToMilkwaveVisualizer("", MessageType.GetState);
+              SendPresetLinkStateToVisualizer();
               break;
             case TcpAuthState.AuthFailed:
               SetStatusText($"Auth failed — check PIN for {target.Name} in network-remote.json");
@@ -1774,6 +2042,14 @@ namespace MilkwaveRemote {
       }
     }
 
+    /// <summary>
+    /// The list is about to be shown: drop instances that were closed since the last scan, so
+    /// a closed Visualizer does not linger in the selection.
+    /// </summary>
+    private void cboVisualizerInstance_DropDown(object? sender, EventArgs e) {
+      RefreshDiscoveredInstances();
+    }
+
     private void OnPipeDisconnected() {
       if (InvokeRequired) {
         BeginInvoke(new Action(OnPipeDisconnected));
@@ -1810,11 +2086,17 @@ namespace MilkwaveRemote {
           .Select((inst, idx) => (inst.pid, idx))
           .OrderByDescending(x => x.pid)
           .First().idx;
+        var nextInstance = _discoveredInstances[highestIdx];
         cboVisualizerInstance.SelectedIndexChanged -= cboWindowTitle_SelectedIndexChanged;
         cboVisualizerInstance.SelectedIndex = highestIdx;
         cboVisualizerInstance.SelectedIndexChanged += cboWindowTitle_SelectedIndexChanged;
-        ConnectToInstance(_discoveredInstances[highestIdx]);
-        SetStatusText($"Visualizer closed, switched to {_discoveredInstances[highestIdx].name} (PID: {_discoveredInstances[highestIdx].pid})");
+        ConnectToInstance(nextInstance);
+        if (_activeClient is PipeClient activePipe && activePipe.IsConnected) {
+          var activeInstance = _discoveredInstances.FirstOrDefault(inst => inst.pid == activePipe.ConnectedPid);
+          if (activeInstance.pid != 0) {
+            SetStatusText($"Visualizer closed, switched to {activeInstance.name} (PID: {activeInstance.pid})");
+          }
+        }
       } else {
         SetStatusText("Visualizer closed");
       }
@@ -1941,6 +2223,20 @@ namespace MilkwaveRemote {
               numOpacity.ValueChanged += numOpacity_ValueChanged;
             }
           }
+        } else if (message.StartsWith("TIME=")) {
+          // The Visualizer sends this whenever the time factor changes there (Ctrl+T,
+          // Ctrl+Shift+T, Ctrl+Alt+T or another client), so the Time box follows along.
+          string factor = message.Substring(message.IndexOf("=") + 1);
+          if (decimal.TryParse(factor, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal parsedFactor)) {
+            decimal clampedFactor = Math.Clamp(parsedFactor, numFactorTime.Minimum, numFactorTime.Maximum);
+            if (numFactorTime.Value != clampedFactor) {
+              // do not echo the change straight back as VAR_TIME
+              numFactorTime.ValueChanged -= numFactorTime_ValueChanged;
+              numFactorTime.Value = clampedFactor;
+              numFactorTime.ValueChanged += numFactorTime_ValueChanged;
+              numFactorTime.Increment = 0.05M;
+            }
+          }
         } else if (message.StartsWith("VERSION=")) {
           // The Visualizer sends this whenever the audio-reaction version is cycled there
           // (Ctrl+V in the Visualizer window or the CYCLE_VERSION command), so the Remote's
@@ -1976,6 +2272,25 @@ namespace MilkwaveRemote {
               try {
                 if (key.Equals("ACTIVE", StringComparison.OrdinalIgnoreCase)) {
                   chkSpoutActive.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                } else if (key.Equals("HDR_ACTIVE", StringComparison.OrdinalIgnoreCase)) {
+                  chkHdrActive.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                } else if (key.Equals("HDR_RUNNING", StringComparison.OrdinalIgnoreCase)) {
+                  toolTip1.SetToolTip(chkHdrActive, value.Equals("1", StringComparison.OrdinalIgnoreCase)
+                    ? "HDR output is active (Ctrl+Alt+H toggles it in the Visualizer)"
+                    : "Activate HDR output (requires Windows HDR and a compatible display; Ctrl+Alt+H toggles it in the Visualizer)");
+                } else if (key.Equals("HDR_PAPERWHITE", StringComparison.OrdinalIgnoreCase)) {
+                  hdrPaperWhiteNits = ParseHdrSetting(value, hdrPaperWhiteNits, 0m, 1000m);
+                } else if (key.Equals("HDR_PEAK", StringComparison.OrdinalIgnoreCase)) {
+                  hdrPeakNits = ParseHdrSetting(value, hdrPeakNits, 0m, 10000m);
+                } else if (key.Equals("HDR_HIGHLIGHTS", StringComparison.OrdinalIgnoreCase)) {
+                  hdrHighlightStrength = ParseHdrSetting(value, hdrHighlightStrength, 0m, 4m);
+                } else if (key.Equals("HDR_COMPRESSION", StringComparison.OrdinalIgnoreCase)) {
+                  hdrCompression = ParseHdrSetting(value, hdrCompression, 0.25m, 4m);
+                } else if (key.Equals("HDR_TITLE_BRIGHTNESS", StringComparison.OrdinalIgnoreCase)) {
+                  hdrTitleBrightness = ParseHdrSetting(value, hdrTitleBrightness, 0.1m, 4m);
+                } else if (key.Equals("HDR_LYRICS_BRIGHTNESS", StringComparison.OrdinalIgnoreCase)) {
+                  hdrLyricsBrightness = ParseHdrSetting(value, hdrLyricsBrightness, 0.1m, 4m);
+                  hdrSettingsReceived = true;
                 } else if (key.Equals("FIXEDSIZE", StringComparison.OrdinalIgnoreCase)) {
                   chkSpoutFixedSize.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
                 } else if (key.Equals("FIXEDWIDTH", StringComparison.OrdinalIgnoreCase)) {
@@ -1991,7 +2306,7 @@ namespace MilkwaveRemote {
                     numSettingsHue.Value = Math.Clamp(parsedHue, numSettingsHue.Minimum, numSettingsHue.Maximum);
                   }
                 } else if (key.Equals("LOCKED", StringComparison.OrdinalIgnoreCase)) {
-                  chkPresetLocked.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                  visualizerPresetLocked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
                 } else if (key.Equals("RANDOM", StringComparison.OrdinalIgnoreCase)) {
                   chkSettingsPresetRandom.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
                 } else if (key.Equals("MIXTYPE", StringComparison.OrdinalIgnoreCase)) {
@@ -2002,20 +2317,67 @@ namespace MilkwaveRemote {
                     }
                   }
                 } else if (key.Equals("CHANGEWITHSONG", StringComparison.OrdinalIgnoreCase)) {
-                  chkPresetChangeWithSong.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                  visualizerChangeWithSong = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                } else if (key.Equals("TIMEFACTOR", StringComparison.OrdinalIgnoreCase)) {
+                  if (decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal timeFactor)) {
+                    decimal clampedFactor = Math.Clamp(timeFactor, numFactorTime.Minimum, numFactorTime.Maximum);
+                    if (numFactorTime.Value != clampedFactor) {
+                      // state sync only; do not echo it back as VAR_TIME
+                      numFactorTime.ValueChanged -= numFactorTime_ValueChanged;
+                      numFactorTime.Value = clampedFactor;
+                      numFactorTime.ValueChanged += numFactorTime_ValueChanged;
+                      numFactorTime.Increment = 0.05M;
+                    }
+                  }
                 } else if (key.Equals("DISPLAYCOVER", StringComparison.OrdinalIgnoreCase)) {
-                  chkPresetDisplayCover.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                  cboDisplayCover.SelectedIndex = value.Equals("1", StringComparison.OrdinalIgnoreCase) ? 1 : 2;
+                } else if (key.Equals("COVERDISPLAYMODE", StringComparison.OrdinalIgnoreCase)) {
+                  if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int coverDisplayMode)) {
+                    cboDisplayCover.SelectedIndex = Math.Clamp(coverDisplayMode, 0, cboDisplayCover.Items.Count - 1);
+                  }
                 } else if (key.Equals("COVERSTYLE", StringComparison.OrdinalIgnoreCase)) {
                   if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int coverStyle)) {
                     int index = Math.Clamp(coverStyle, 0, cboSettingsCover.Items.Count - 1);
+                    if (index == 3) {
+                      index = 4;
+                    } else if (index == 4) {
+                      index = 3;
+                    }
                     if (cboSettingsCover.SelectedIndex != index) {
                       cboSettingsCover.SelectedIndex = index;
                     }
                   }
+                } else if (key.Equals("COVEROPACITY", StringComparison.OrdinalIgnoreCase)) {
+                  if (decimal.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out decimal coverOpacity)) {
+                    numCoverOpacity.Value = Math.Clamp(coverOpacity, numCoverOpacity.Minimum, numCoverOpacity.Maximum);
+                  }
+                } else if (key.Equals("COVERBORDER", StringComparison.OrdinalIgnoreCase)) {
+                  SetLyricsNumeric(numSettingCoverborder, value);
+                } else if (key.Equals("COVERBORDERCOLORR", StringComparison.OrdinalIgnoreCase)) {
+                  coverBorderColorR = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int coverBorderR) ? Math.Clamp(coverBorderR, 0, 255) : 0;
+                  ApplyCoverBorderColor();
+                } else if (key.Equals("COVERBORDERCOLORG", StringComparison.OrdinalIgnoreCase)) {
+                  coverBorderColorG = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int coverBorderG) ? Math.Clamp(coverBorderG, 0, 255) : 0;
+                  ApplyCoverBorderColor();
+                } else if (key.Equals("COVERBORDERCOLORB", StringComparison.OrdinalIgnoreCase)) {
+                  coverBorderColorB = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int coverBorderB) ? Math.Clamp(coverBorderB, 0, 255) : 0;
+                  ApplyCoverBorderColor();
                 } else if (key.Equals("SONGINFOPOLLING", StringComparison.OrdinalIgnoreCase)) {
-                  chkPresetDisplayTrack.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                  cboDisplaySong.SelectedIndex = value.Equals("1", StringComparison.OrdinalIgnoreCase) ? 1 : 2;
+                } else if (key.Equals("SONGDISPLAYMODE", StringComparison.OrdinalIgnoreCase)) {
+                  if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int songDisplayMode)) {
+                    cboDisplaySong.SelectedIndex = Math.Clamp(songDisplayMode, 0, cboDisplaySong.Items.Count - 1);
+                  }
                 } else if (key.Equals("PRESETINFOONCHANGE", StringComparison.OrdinalIgnoreCase)) {
-                  chkPresetDisplayPreset.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                  cboDisplayPreset.SelectedIndex = value.Equals("1", StringComparison.OrdinalIgnoreCase) ? 1 : 2;
+                } else if (key.Equals("PRESETDISPLAYMODE", StringComparison.OrdinalIgnoreCase)) {
+                  if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int presetDisplayMode)) {
+                    cboDisplayPreset.SelectedIndex = Math.Clamp(presetDisplayMode, 0, cboDisplayPreset.Items.Count - 1);
+                  }
+                } else if (key.Equals("PRESETINFO", StringComparison.OrdinalIgnoreCase)) {
+                  if (value.Equals("1", StringComparison.OrdinalIgnoreCase)) {
+                    cboDisplayPreset.SelectedIndex = 0;
+                  }
                 } else if (key.Equals("INVERTPRESET", StringComparison.OrdinalIgnoreCase)) {
                   chkInvert.Checked = value.Equals("1", StringComparison.OrdinalIgnoreCase);
                 } else if (key.Equals("INPUTTOP", StringComparison.OrdinalIgnoreCase)) {
@@ -2112,13 +2474,18 @@ namespace MilkwaveRemote {
                   textBorderColorB = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int borderB) ? Math.Clamp(borderB, 0, 255) : 0;
                   ApplyTextBorderColor();
                 } else if (key.Equals("DESKTOMMONITORS", StringComparison.OrdinalIgnoreCase)) {
-                  int monitorIndex = Array.FindIndex(DesktopModeMonitorTokens,
-                    token => token.Equals(value, StringComparison.OrdinalIgnoreCase));
-                  if (monitorIndex >= 0) {
-                    visualizerDesktopModeMonitor = monitorIndex;
-                    if (cboDesktopMode.SelectedIndex != monitorIndex) {
-                      cboDesktopMode.SelectedIndex = monitorIndex;
-                    }
+                  visualizerDesktopModeMonitor = value;
+                  int monitorIndex = FindDesktopModeMonitorIndex(ResolveDesktopModeToken(value));
+                  if (monitorIndex < 0) {
+                    // Not one of the monitors of this machine anymore (unplugged, or a networked
+                    // visualizer's monitor): show the primary monitor instead.
+                    monitorIndex = FindDesktopModeMonitorIndex(DesktopMonitorHelper.GetPrimaryDeviceName());
+                  }
+                  if (monitorIndex < 0) {
+                    monitorIndex = 0;
+                  }
+                  if (cboDesktopMode.SelectedIndex != monitorIndex) {
+                    cboDesktopMode.SelectedIndex = monitorIndex;
                   }
                 } else if (key.StartsWith("SHOWTAB", StringComparison.OrdinalIgnoreCase)) {
                   ApplyTabVisibility(key, value);
@@ -2127,8 +2494,9 @@ namespace MilkwaveRemote {
             }
           }
           updatingSettingsParams = false;
-          // Re-evaluate state-dependent controls ("After" vs "Song" vs "Locked") once
-          // the whole reply has been applied, regardless of key order.
+          // Re-evaluate the mutually exclusive "Time"/"Song" mode and the state-dependent
+          // interval control once the whole reply has been applied, regardless of key order.
+          SyncPresetChangeModeControls();
           UpdatePresetDependentControls();
         }
       } catch (Exception ex) {
@@ -2161,6 +2529,22 @@ namespace MilkwaveRemote {
       "tabShader" => tabShader,
       _ => null,
     };
+
+    // Applies the visualizer's tab visibility saved in settings.ini ([Milkwave] ShowTab*).
+    private void ApplySavedTabVisibility() {
+      string[] suffixes = { "PRESET", "MESSAGE", "INOUT", "SETTINGS", "LYRICS", "FONTS", "MIDI", "WAVE", "SHADER" };
+      foreach (string suffix in suffixes) {
+        string value = RemoteHelper.GetIniValue("Milkwave", "ShowTab" + suffix, string.Empty);
+        // A visualizer that does not write the setting (older version, DX12) keeps the Designer's tab.
+        if (value.Length > 0) {
+          ApplyTabVisibility("SHOWTAB" + suffix, value);
+        }
+      }
+      // The MIDI tab stays hidden without the Remote's own MIDI support, but the setting stays checked.
+      if (!Settings.MidiEnabled) {
+        toolStripMenuItemShowTabMidi.Enabled = false;
+      }
+    }
 
     // Applies a visualizer "SHOWTAB*=" setting to the matching tab page.
     private void ApplyTabVisibility(string key, string value) {
@@ -2269,6 +2653,10 @@ namespace MilkwaveRemote {
     private void MainForm_Shown(object sender, EventArgs e) {
       btnSend.Focus();
 
+      if (!hasSavedWindowLocation) {
+        SetStatusText(statusBarMouseHint);
+      }
+
       // The swatch is set here last, so the color saved for the last message wins over the default.
       pnlColorMessage.BackColor = GetSavedMessageColor() ?? Color.FromArgb(200, 0, 200); // purple
       colorDialogMessage.Color = pnlColorMessage.BackColor;
@@ -2280,78 +2668,6 @@ namespace MilkwaveRemote {
         cboParameters.SelectedIndex = 0;
       }
       SetFormattedMessage();
-
-      ofd = new OpenFileDialog();
-      if (Directory.Exists(VisualizerPresetsFolder)) {
-        ofd.InitialDirectory = VisualizerPresetsFolder;
-      } else {
-        ofd.InitialDirectory = BaseDir;
-      }
-
-      ofdShader = new OpenFileDialog();
-      ofdShader.Filter = "GLSL files|*.glsl|Shadertoy files|*.json|All files (*.*)|*.*";
-      ofdShader.InitialDirectory = Path.Combine(BaseDir, ShaderFilesFolder);
-
-      ofdShaderHLSL = new OpenFileDialog();
-      ofdShaderHLSL.Filter = "Presets or HLSL files|*.milk;*.milk2;*.hlsl|All files (*.*)|*.*";
-
-      string MilkwavePresetsFolder = Path.Combine(VisualizerPresetsFolder, "Milkwave");
-      if (Directory.Exists(MilkwavePresetsFolder)) {
-        LoadPresetsFromDirectory(MilkwavePresetsFolder, true);
-      }
-
-      if (Settings.LoadFilters?.Count > 0) {
-        ReloadLoadFiltersList(false);
-        cboTagsFilter.SelectedIndex = 0;
-      }
-
-      picShaderError.Image = SystemIcons.GetStockIcon(StockIconId.Warning, 64).ToBitmap();
-      picShaderError.Visible = false;
-      LoadVisualizerSettings();
-
-      SendToMilkwaveVisualizer("", MessageType.GetState);
-
-      if (Settings.MidiEnabled) {
-        MidiHelper = new MidiHelper();
-        LoadMIDISettings();
-        PopulateMidiDevicesList();
-        MidiHelper.MidiMessageReceived += MidiMessageReceived();
-      } else {
-        SetTabVisible(tabMidi, false);
-        toolStripMenuItemShowTabMidi.Enabled = false;
-      }
-
-      // count the lines in data\include.fx
-      int lines = 0;
-      string includeFile = Path.Combine(BaseDir, "resources\\data\\include.fx");
-      try {
-        using (StreamReader sr = new StreamReader(includeFile)) {
-          while (sr.ReadLine() != null) {
-            lines++;
-          }
-        }
-        numOffset.Value = lines + 8;
-      } catch (Exception) {
-        // ignore
-      }
-
-      if (!string.IsNullOrEmpty(Settings.ShadertoyFilesDirectory)) {
-        setShadertoyFilesFromDir(Settings.ShadertoyFilesDirectory);
-        numShadertoyFileIndex.Value = Math.Clamp(Settings.ShadertoyFileIndex, 1, shadertoyFilesList.Count);
-        setShadertoyFileText();
-      }
-
-      // Initialize devices using OBS-style enumeration pattern
-      InitializeDeviceLists();
-
-      // Wire up game controller events
-      if (btnControllerInputScan != null) btnControllerInputScan.Click += btnControllerInputScan_Click;
-      if (cboInputController != null) cboInputController.SelectedIndexChanged += cboInputController_SelectedIndexChanged;
-      if (chkControllerActive != null) chkControllerActive.CheckedChanged += chkControllerActive_CheckedChanged;
-
-      if (Settings.ControllerActive && cboInputController.Enabled && cboInputController.Items.Count > 0) {
-        chkControllerActive.Checked = true;
-      }
     }
 
     private void PopulateMidiDevicesList() {
@@ -2372,8 +2688,14 @@ namespace MilkwaveRemote {
 
     protected override void WndProc(ref Message m) {
       try {
+        // A monitor was added, removed or changed resolution: refresh the Desktop Mode list.
+        if (m.Msg == WM_DISPLAYCHANGE && cboDesktopMode != null && !cboDesktopMode.IsDisposed
+            && !cboDesktopMode.DroppedDown) {
+          RefreshDesktopModeMonitors();
+        }
         // All IPC now handled via named pipe (see OnPipeMessageReceived)
         base.WndProc(ref m);
+        taskbarIcon?.ProcessMessage(ref m);
       } catch (Exception ex) {
         Program.LogToFile($"WndProc: {ex.Message}");
       }
@@ -2563,20 +2885,35 @@ namespace MilkwaveRemote {
               message = "LINK=" + messageToSend;
             } else if (type == MessageType.PresetChangeWithSong) {
               message = "PRESET_CHANGE_WITH_SONG=" + (chkPresetChangeWithSong.Checked ? "1" : "0");
-            } else if (type == MessageType.PresetDisplayCover) {
-              message = "DISPLAY_COVER=" + (chkPresetDisplayCover.Checked ? "1" : "0");
+            } else if (type == MessageType.SongDisplayMode) {
+              message = "SONG_DISPLAY_MODE=" + cboDisplaySong.SelectedIndex.ToString(CultureInfo.InvariantCulture);
+            } else if (type == MessageType.CoverDisplayMode) {
+              message = "COVER_DISPLAY_MODE=" + cboDisplayCover.SelectedIndex.ToString(CultureInfo.InvariantCulture);
+            } else if (type == MessageType.PresetDisplayMode) {
+              message = "PRESET_DISPLAY_MODE=" + cboDisplayPreset.SelectedIndex.ToString(CultureInfo.InvariantCulture);
             } else if (type == MessageType.CoverStyle) {
               int coverStyle = cboSettingsCover.SelectedIndex < 0 ? 1 : cboSettingsCover.SelectedIndex;
+              if (coverStyle == 3) {
+                coverStyle = 4;
+              } else if (coverStyle == 4) {
+                coverStyle = 3;
+              }
               message = "COVER_STYLE=" + coverStyle;
-              statusMessage = "Cover: " + (coverStyle == 0 ? "corner (small)" : coverStyle == 1 ? "corner (medium)" : coverStyle == 2 ? "corner (large)" : "fullscreen zoom");
+              statusMessage = "Cover: " + (coverStyle == 0 ? "corner (small)" : coverStyle == 1 ? "corner (medium)" : coverStyle == 2 ? "corner (large)" : coverStyle == 3 ? "fullscreen (move)" : coverStyle == 4 ? "fullscreen fit" : coverStyle == 5 ? "DVD Video (medium)" : "DVD Video (large)");
+            } else if (type == MessageType.CoverOpacity) {
+              int coverOpacity = Math.Clamp((int)numCoverOpacity.Value, 1, 100);
+              message = "COVER_OPACITY=" + coverOpacity.ToString(CultureInfo.InvariantCulture);
+              statusMessage = $"Cover opacity: {coverOpacity}%";
+            } else if (type == MessageType.CoverBorder) {
+              int coverBorder = (int)numSettingCoverborder.Value;
+              message = "COVER_BORDER=" + coverBorder.ToString(CultureInfo.InvariantCulture);
+              statusMessage = coverBorder > 0 ? $"Cover border: {coverBorder}px" : "Cover border: off";
+            } else if (type == MessageType.CoverBorderColor) {
+              message = "COVER_BORDER_COLOR=" + pnlSettingCoverborder.BackColor.R + "," + pnlSettingCoverborder.BackColor.G + "," + pnlSettingCoverborder.BackColor.B;
             } else if (type == MessageType.TransitionMode) {
               int transitionType = cboTransitionMode.SelectedIndex <= 0 ? -1 : cboTransitionMode.SelectedIndex - 1;
               message = "MIXTYPE=" + transitionType.ToString(CultureInfo.InvariantCulture);
               statusMessage = "Transition: " + (cboTransitionMode.SelectedItem?.ToString() ?? "Random");
-            } else if (type == MessageType.PresetDisplayTrack) {
-              message = "SONGINFO_POLLING=" + (chkPresetDisplayTrack.Checked ? "1" : "0");
-            } else if (type == MessageType.PresetDisplayPreset) {
-              message = "PRESETINFO_ON_CHANGE=" + (chkPresetDisplayPreset.Checked ? "1" : "0");
             } else if (type == MessageType.InvertPreset) {
               message = "INVERT_PRESET=" + (chkInvert.Checked ? "1" : "0");
             } else if (type == MessageType.SpoutActive) {
@@ -2689,8 +3026,10 @@ namespace MilkwaveRemote {
               statusMessage = $"Sent '{messageToSend}' to {ConnectedVisualizerName}";
             }
 
-            // if line doesn't contain font face, size or color, use form-defined values
-            if (type == MessageType.Message || type == MessageType.Raw) {
+            // Apply message styling only to rendered messages, not arbitrary MIP commands.
+            bool applyMessageFormatting = type == MessageType.Message ||
+              (type == MessageType.Raw && message.StartsWith("MSG|", StringComparison.OrdinalIgnoreCase));
+            if (applyMessageFormatting) {
               if (!message.Contains("font=")) {
                 message += "|font=" + cboFonts.Text;
               }
@@ -2730,8 +3069,8 @@ namespace MilkwaveRemote {
 
           } else {
             // Not connected. On a first start (no window coordinates saved yet) the status bar
-            // advertises the status-bar mouse actions instead of the plain connection message.
-            SetStatusText(hasSavedWindowLocation ? windowNotFound : firstRunWindowHint);
+            // advertises its mouse actions instead of the plain connection message.
+            SetStatusText(hasSavedWindowLocation ? windowNotFound : statusBarMouseHint);
           }
         }
       } finally {
@@ -2745,9 +3084,9 @@ namespace MilkwaveRemote {
         .Replace(Environment.NewLine + " ", Environment.NewLine)
         .Replace(Environment.NewLine, " // ").Replace("&", "&&").Trim();
       // On a first start (no window coordinates saved yet) the status bar never goes blank -
-      // it keeps advertising the status-bar mouse actions until real feedback replaces it.
+      // it keeps advertising its mouse actions until real feedback replaces it.
       if (text.Length == 0 && !hasSavedWindowLocation) {
-        text = firstRunWindowHint;
+        text = statusBarMouseHint;
       }
       if (!text.Equals(statusBar.Text)) {
         statusBar.Text = text;
@@ -3302,7 +3641,8 @@ namespace MilkwaveRemote {
       string currentCommand = forRightClick ? config.RightClickCommand : config.Command;
 
       List<string> categories = new List<string>();
-      foreach (CommandFunctionOption option in CommandFunctionCatalog) {
+      List<CommandFunctionOption> options = BuildCommandFunctionOptions();
+      foreach (CommandFunctionOption option in options) {
         if (!categories.Contains(option.Category)) categories.Add(option.Category);
       }
 
@@ -3324,7 +3664,7 @@ namespace MilkwaveRemote {
         // Escape '&': ToolStripMenuItem treats it as an access-key marker.
         ToolStripMenuItem categoryItem = new ToolStripMenuItem(category.Replace("&", "&&"));
         bool categoryChecked = false;
-        foreach (CommandFunctionOption option in CommandFunctionCatalog) {
+        foreach (CommandFunctionOption option in options) {
           if (option.Category != category) continue;
           string itemText = option.Shortcut.Length > 0 ? $"{option.Name} ({option.Shortcut})" : option.Name;
           ToolStripMenuItem item = new ToolStripMenuItem(itemText.Replace("&", "&&"));
@@ -3346,6 +3686,7 @@ namespace MilkwaveRemote {
         menu.Items.Add(clearItem);
       }
 
+      dm.ThemeControl(menu);
       menu.Show(Cursor.Position);
       SetStatusText(forRightClick
         ? $"Choose a right-click function for button {index + 1}"
@@ -3409,9 +3750,11 @@ namespace MilkwaveRemote {
         string signal = command.Substring(7);
         // The Desktop Mode button always uses the scope picked in cboDesktopMode.
         if (string.Equals(signal, "DESKTOP_MODE", StringComparison.OrdinalIgnoreCase)
-            && cboDesktopMode.SelectedIndex >= 0
-            && visualizerDesktopModeMonitor != cboDesktopMode.SelectedIndex) {
-          SendDesktopModeMonitor(cboDesktopMode.SelectedIndex);
+            && cboDesktopMode.SelectedIndex >= 0) {
+          string desktopModeToken = GetSelectedDesktopModeToken();
+          if (!IsSameDesktopModeToken(visualizerDesktopModeMonitor, desktopModeToken)) {
+            SendDesktopModeMonitor(desktopModeToken);
+          }
         }
         PipeSendSignal(signal);
       } else {
@@ -3424,15 +3767,83 @@ namespace MilkwaveRemote {
       if (cboDesktopMode.SelectedIndex < 0) return;
       if (updatingSettingsParams) return;  // mirror of the visualizer state, not a user change
       if (!CanSendPipeMessage) return;
-      if (SendDesktopModeMonitor(cboDesktopMode.SelectedIndex)) {
+      string token = GetSelectedDesktopModeToken();
+      if (SendDesktopModeMonitor(token)) {
         SetStatusText($"Desktop Mode: {cboDesktopMode.Text}");
       }
     }
 
-    private bool SendDesktopModeMonitor(int monitor) {
-      int index = Math.Clamp(monitor, 0, DesktopModeMonitorTokens.Length - 1);
-      if (!PipeSend("DESKTOP_MODE_MONITORS=" + DesktopModeMonitorTokens[index])) return false;
-      visualizerDesktopModeMonitor = index;
+    // Rebuilds the Desktop Mode list: "All Monitors" plus one entry per connected monitor. When
+    // the selected monitor is not connected anymore, the selection falls back to the primary
+    // monitor and the visualizer is told so.
+    private void RefreshDesktopModeMonitors() {
+      string selectedToken = GetSelectedDesktopModeToken();
+      bool wasUpdating = updatingSettingsParams;
+      updatingSettingsParams = true;
+      try {
+        cboDesktopMode.BeginUpdate();
+        try {
+          cboDesktopMode.Items.Clear();
+          cboDesktopMode.Items.Add(new DesktopModeEntry { Label = "All Monitors", Token = DesktopModeAllToken });
+          foreach (DesktopMonitorInfo monitor in DesktopMonitorHelper.GetMonitors()) {
+            cboDesktopMode.Items.Add(new DesktopModeEntry { Label = monitor.Label, Token = monitor.DeviceName });
+          }
+        } finally {
+          cboDesktopMode.EndUpdate();
+        }
+
+        int index = FindDesktopModeMonitorIndex(ResolveDesktopModeToken(selectedToken));
+        bool monitorLost = index < 0 && selectedToken.Length > 0;
+        if (index < 0 && selectedToken.Length > 0) {
+          index = FindDesktopModeMonitorIndex(DesktopMonitorHelper.GetPrimaryDeviceName());
+        }
+        if (index < 0) {
+          // Before the visualizer reported its setting ("") the list starts at "All Monitors".
+          index = 0;
+        }
+        cboDesktopMode.SelectedIndex = index;
+        if (monitorLost && CanSendPipeMessage) {
+          SendDesktopModeMonitor(DesktopModePrimaryToken);
+        }
+      } finally {
+        updatingSettingsParams = wasUpdating;
+      }
+    }
+
+    // "primary" (and the v4.2 "current") means the monitor that is primary, which is one of the
+    // listed monitors; every other token is a GDI device name.
+    private static string ResolveDesktopModeToken(string token) {
+      if (token.Equals(DesktopModePrimaryToken, StringComparison.OrdinalIgnoreCase)
+          || token.Equals("current", StringComparison.OrdinalIgnoreCase)) {
+        return DesktopMonitorHelper.GetPrimaryDeviceName();
+      }
+      return token;
+    }
+
+    private static bool IsSameDesktopModeToken(string first, string second) {
+      return string.Equals(ResolveDesktopModeToken(first), ResolveDesktopModeToken(second),
+        StringComparison.OrdinalIgnoreCase);
+    }
+
+    private string GetSelectedDesktopModeToken() {
+      return (cboDesktopMode.SelectedItem as DesktopModeEntry)?.Token ?? "";
+    }
+
+    private int FindDesktopModeMonitorIndex(string token) {
+      if (string.IsNullOrEmpty(token)) return -1;
+      for (int i = 0; i < cboDesktopMode.Items.Count; i++) {
+        if (cboDesktopMode.Items[i] is DesktopModeEntry entry
+            && string.Equals(entry.Token, token, StringComparison.OrdinalIgnoreCase)) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    private bool SendDesktopModeMonitor(string token) {
+      if (string.IsNullOrEmpty(token)) return false;
+      if (!PipeSend("DESKTOP_MODE_MONITORS=" + token)) return false;
+      visualizerDesktopModeMonitor = token;
       return true;
     }
 
@@ -3469,6 +3880,19 @@ namespace MilkwaveRemote {
       public string Command = "";
     }
 
+    // The catalog plus one entry per connected monitor, so a button can target a specific monitor.
+    private static List<CommandFunctionOption> BuildCommandFunctionOptions() {
+      List<CommandFunctionOption> options = new List<CommandFunctionOption>(CommandFunctionCatalog);
+      foreach (DesktopMonitorInfo monitor in DesktopMonitorHelper.GetMonitors()) {
+        options.Add(new CommandFunctionOption {
+          Category = "Window",
+          Name = "Desktop Mode: " + monitor.Label,
+          Command = "DESKTOP_MODE_MONITORS=" + monitor.DeviceName,
+        });
+      }
+      return options;
+    }
+
     // Functions offered when assigning a command to a button (middle-click or Ctrl+left-click).
     private static readonly CommandFunctionOption[] CommandFunctionCatalog = {
       // Window
@@ -3478,7 +3902,6 @@ namespace MilkwaveRemote {
       new CommandFunctionOption { Category = "Window", Name = "Desktop Mode", Shortcut = "Ctrl+F9", Command = "SIGNAL|DESKTOP_MODE" },
       new CommandFunctionOption { Category = "Window", Name = "Desktop Mode: All Monitors", Command = "DESKTOP_MODE_MONITORS=all" },
       new CommandFunctionOption { Category = "Window", Name = "Desktop Mode: Primary Monitor", Command = "DESKTOP_MODE_MONITORS=primary" },
-      new CommandFunctionOption { Category = "Window", Name = "Desktop Mode: Current Monitor", Command = "DESKTOP_MODE_MONITORS=current" },
       new CommandFunctionOption { Category = "Window", Name = "Desktop Mode: Cycle Area", Shortcut = "Shift+F9", Command = "DESKTOP_MODE_MONITORS_CYCLE" },
       new CommandFunctionOption { Category = "Window", Name = "Watermark Mode", Shortcut = "Ctrl+Shift+F9", Command = "SIGNAL|WATERMARK" },
       new CommandFunctionOption { Category = "Window", Name = "Always On Top", Shortcut = "F7", Command = "SEND=0x76" },
@@ -3513,7 +3936,12 @@ namespace MilkwaveRemote {
       new CommandFunctionOption { Category = "Display", Name = "Rating Display", Shortcut = "F6", Command = "SEND=0x75" },
       new CommandFunctionOption { Category = "Display", Name = "Hard Cut Mode", Shortcut = "F11", Command = "SEND=0x7A" },
       new CommandFunctionOption { Category = "Display", Name = "Per-Frame Monitor", Shortcut = "N", Command = "SEND=0x4E" },
+      new CommandFunctionOption { Category = "Display", Name = "Reset Time", Command = "SET_TIME=0" },
       new CommandFunctionOption { Category = "Display", Name = "Save Screenshot", Shortcut = "Ctrl+X", Command = "CAPTURE" },
+      // Time
+      new CommandFunctionOption { Category = "Time", Name = "Slow Down Time", Shortcut = "Ctrl+T", Command = "TIME_SLOW_DOWN" },
+      new CommandFunctionOption { Category = "Time", Name = "Speed Up Time", Shortcut = "Ctrl+Shift+T", Command = "TIME_SPEED_UP" },
+      new CommandFunctionOption { Category = "Time", Name = "Normal Time Speed", Shortcut = "Ctrl+Alt+T", Command = "TIME_SPEED_RESET" },
       // Presets
       new CommandFunctionOption { Category = "Presets", Name = "Next Preset", Shortcut = "Space", Command = "SEND=0x20" },
       new CommandFunctionOption { Category = "Presets", Name = "Hard Cut to Next Preset", Shortcut = "H", Command = "SEND=0x48" },
@@ -3538,7 +3966,7 @@ namespace MilkwaveRemote {
       new CommandFunctionOption { Category = "Sprites & Messages", Name = "Sprite/Msg Mode", Shortcut = "K", Command = "SEND=0x4B" },
       new CommandFunctionOption { Category = "Sprites & Messages", Name = "Clear Sprite/Msg", Shortcut = "Delete", Command = "SEND=0x2E" },
       new CommandFunctionOption { Category = "Sprites & Messages", Name = "Clear all Sprites", Shortcut = "Ctrl+K", Command = "CLEARSPRITES" },
-      new CommandFunctionOption { Category = "Sprites & Messages", Name = "Clear Messages/Song Titles", Shortcut = "Ctrl+T", Command = "CLEARTEXTS" },
+      new CommandFunctionOption { Category = "Sprites & Messages", Name = "Clear Messages/Song Titles", Command = "CLEARTEXTS" },
       new CommandFunctionOption { Category = "Sprites & Messages", Name = "Reload Messages", Shortcut = "*", Command = "SEND=*" },
       new CommandFunctionOption { Category = "Sprites & Messages", Name = "Sprite Kill Mode", Shortcut = "Shift+K", Command = "SPRITE_KILL_MODE" },
       new CommandFunctionOption { Category = "Sprites & Messages", Name = "Clear Oldest Sprite", Shortcut = "Shift+Del", Command = "CLEAR_OLDEST_SPRITE" },
@@ -3746,7 +4174,13 @@ namespace MilkwaveRemote {
           }
         } else if (e.KeyCode == Keys.T) {
           e.SuppressKeyPress = true;
-          btnTagsSave_Click(null, null);
+          if ((Control.ModifierKeys & Keys.Alt) == Keys.Alt) {
+            ExecuteButtonCommand("TIME_SPEED_RESET", "Normal Time Speed");
+          } else if ((Control.ModifierKeys & Keys.Shift) == Keys.Shift) {
+            ExecuteButtonCommand("TIME_SPEED_UP", "Speed Up Time");
+          } else {
+            ExecuteButtonCommand("TIME_SLOW_DOWN", "Slow Down Time");
+          }
         } else if (e.KeyCode == Keys.X) {
           if (string.Equals(selectedTabName, "tabMessage")) {
             e.SuppressKeyPress = true;
@@ -4227,11 +4661,12 @@ namespace MilkwaveRemote {
       var communityLinks = new (string Label, string Url)[] {
         ("GitHub homepage", "https://github.com/IkeC/Milkwave"),
         ("GitHub issues", "https://github.com/IkeC/Milkwave/issues"),
+        ("Reddit", "https://www.reddit.com/r/Milkwave"),
         ("Discord", "https://bit.ly/Ikes-Discord")
       };
 
       var builder = RtfBuilder.Create(toolStripMenuItemDarkMode.Checked)
-        .AppendText("There are many tooltips explaining all features when you move your mouse over all the form elements.")
+        .AppendText("There are many tooltips explaining all features when you move your mouse over all the form elements. Don't be shy to ask questions in the Discord or Reddit if you need help or want to suggest new features.")
         .AppendParagraphBreak();
 
       AppendLinkGroup(builder, documentationLinks);
@@ -5044,12 +5479,6 @@ namespace MilkwaveRemote {
         btnTag5.Text = "";
       }
 
-      if (sortedTags.Count > 5) {
-        SetButtonTagInfo(btnTag6, sortedTags[5]);
-      } else {
-        btnTag6.Tag = null;
-        btnTag6.Text = "";
-      }
     }
 
     private List<(string Tag, int Count)> GetTagsListSortedByCount() {
@@ -5229,7 +5658,14 @@ namespace MilkwaveRemote {
     }
 
     private void chkPresetLink_CheckedChanged(object sender, EventArgs e) {
-      SendToMilkwaveVisualizer(chkPresetLink.Checked ? "1" : "0", MessageType.PresetLink);
+      if (updatingSettingsParams) return;  // sent to the Visualizer when connecting instead
+      SendPresetLinkStateToVisualizer();
+    }
+
+    private void SendPresetLinkStateToVisualizer() {
+      if (CanSendPipeMessage) {
+        SendToMilkwaveVisualizer(chkPresetLink.Checked ? "1" : "0", MessageType.PresetLink);
+      }
     }
 
     private void lblLoad_DoubleClick(object sender, EventArgs e) {
@@ -5259,17 +5695,35 @@ namespace MilkwaveRemote {
       return false;
     }
 
+    private static bool IsWindowTitleBarVisible(Point location, Size size) {
+      int captionHeight = Math.Max(SystemInformation.CaptionHeight, 1);
+      Rectangle titleBarBounds = new Rectangle(location, new Size(Math.Max(size.Width, 1), captionHeight));
+      int minimumVisibleWidth = Math.Min(64, titleBarBounds.Width);
+
+      return Screen.AllScreens.Any(screen => {
+        Rectangle visibleTitleBar = Rectangle.Intersect(titleBarBounds, screen.WorkingArea);
+        return visibleTitleBar.Width >= minimumVisibleWidth && visibleTitleBar.Height >= captionHeight;
+      });
+    }
+
     private void LoadAndSetSettings() {
       updatingSettingsParams = true;
       // An empty value means the window was never placed: use the same default as a fresh install.
-      Location = Settings.RemoteWindowLocation.IsEmpty ? new Point(50, 50) : Settings.RemoteWindowLocation;
+      Point windowLocation = Settings.RemoteWindowLocation.IsEmpty ? new Point(50, 50) : Settings.RemoteWindowLocation;
       Size optimalSize = GetCalculatedOptionalTopPanelSize();
+      int frameWidth = Width - ClientSize.Width;
+      // The controls are laid out for the designer's client width, which is already scaled to this
+      // display when the form is created. Narrower than that the tab headers are cut off and the
+      // right-anchored controls of the preset tab slide over the fixed ones, so it is the smallest
+      // usable width.
+      int minClientWidth = Math.Max(ClientSize.Width, optimalSize.Width - frameWidth);
       bool hasSavedWindowSize = Settings.RemoteWindowSize.Width > 0 && Settings.RemoteWindowSize.Height > 0;
       if (hasSavedWindowSize) {
-        Size = Settings.RemoteWindowSize;
+        // Sizes saved by earlier versions can be too narrow for the current layout.
+        Size savedSize = Settings.RemoteWindowSize;
+        Size = new Size(Math.Max(savedSize.Width, minClientWidth + frameWidth), savedSize.Height);
       } else {
-        ClientSize = new Size(ClientSize.Width, GetDefaultCompactClientHeight() * 2);
-        Width = optimalSize.Width;
+        ClientSize = new Size(minClientWidth, GetDefaultCompactClientHeight() * 2);
       }
 
       toolStripMenuItemTabsPanel.Checked = Settings.ShowTabsPanel;
@@ -5277,6 +5731,16 @@ namespace MilkwaveRemote {
       if (!Settings.ShowButtonPanel) {
         ApplyCompactWindowSize();
       }
+      if (!IsWindowTitleBarVisible(windowLocation, Size)) {
+        Screen? primaryScreen = Screen.PrimaryScreen;
+        if (primaryScreen != null) {
+          windowLocation = new Point(primaryScreen.WorkingArea.Left + 50, primaryScreen.WorkingArea.Top + 50);
+        } else {
+          windowLocation = new Point(50, 50);
+        }
+      }
+      Location = windowLocation;
+
       toolStripMenuItemSpriteButtonImages.Checked = Settings.EnableSpriteButtonImage;
       toolStripMenuItemColorButtonImages.Checked = Settings.EnableColorButtonImages;
       toolStripMenuItemMonitorCPU.Checked = Settings.EnableMonitorCPU;
@@ -5294,6 +5758,7 @@ namespace MilkwaveRemote {
       }
       chkShaderFile.Checked = Settings.ShaderFileChecked;
       chkWrap.Checked = Settings.WrapChecked;
+      chkPresetLink.Checked = Settings.PresetLinkChecked;
 
       string savedTitle;
       if (!string.IsNullOrEmpty(Settings.WindowTitle)) {
@@ -5366,6 +5831,7 @@ namespace MilkwaveRemote {
       }
       Settings.ShaderFileChecked = chkShaderFile.Checked;
       Settings.WrapChecked = chkWrap.Checked;
+      Settings.PresetLinkChecked = chkPresetLink.Checked;
       Settings.ControllerActive = chkControllerActive.Checked;
       Settings.EnableSpriteButtonImage = toolStripMenuItemSpriteButtonImages.Checked;
 
@@ -5881,7 +6347,9 @@ namespace MilkwaveRemote {
     }
 
     private void numFactorTime_ValueChanged(object sender, EventArgs e) {
-      SetExpIncrements(numFactorTime);
+      // The Time factor steps in 0.05 everywhere (Visualizer Ctrl+T, TIME_SPEED_UP/DOWN and this
+      // spinner), so keep the increment fixed instead of the exponential one used by other boxes.
+      numFactorTime.Increment = 0.05M;
       SendToMilkwaveVisualizer("", MessageType.TimeFactor);
     }
 
@@ -5962,6 +6430,11 @@ namespace MilkwaveRemote {
     private void numSettingTextborder_ValueChanged(object sender, EventArgs e) {
       if (updatingSettingsParams) return;
       SendToMilkwaveVisualizer("", MessageType.TextBorder);
+    }
+
+    private void numSettingCoverborder_ValueChanged(object sender, EventArgs e) {
+      if (updatingSettingsParams) return;
+      SendToMilkwaveVisualizer("", MessageType.CoverBorder);
     }
 
     private void lblFactorTime_Click(object sender, EventArgs e) {
@@ -6116,9 +6589,8 @@ namespace MilkwaveRemote {
             toolStripMenuItemButtonPanel.Checked = true;
           }
           SetPanelsVisibility();
-        } else if (!string.IsNullOrEmpty(statusBar.Text) && !statusBar.Text.StartsWith("Copied ")) {
-          Clipboard.SetText(statusBar.Text);
-          SetStatusText($"Copied '{statusBar.Text}' to clipboard");
+        } else if (e.Button == MouseButtons.Left) {
+          SetStatusText(statusBarMouseHint);
         }
       } catch { /* ignore */ }
     }
@@ -6648,18 +7120,33 @@ namespace MilkwaveRemote {
       return int.Parse(ctrl.Name.Substring(ctrl.Name.IndexOf("Midi") + 4, 1));
     }
 
+    // Looks a control up by name. A tab page that is hidden via ShowTab* is removed from
+    // the tab control, so its controls are no longer part of this form's control tree.
+    // Those detached pages are searched explicitly so hidden tabs stay fully usable.
+    private Control? FindControlByName(string name) {
+      Control? control = this.Controls.Find(name, true).FirstOrDefault();
+      if (control != null) return control;
+      foreach (string tabName in TabOrder) {
+        TabPage? page = GetTabPageByName(tabName);
+        if (page == null || page.IsDisposed) continue;
+        control = page.Controls.Find(name, true).FirstOrDefault();
+        if (control != null) return control;
+      }
+      return null;
+    }
+
     private TextBox FindTextbox(string name) {
-      return this.Controls.Find(name, true).FirstOrDefault() as TextBox
+      return FindControlByName(name) as TextBox
         ?? throw new InvalidOperationException($"Control {name} missing");
     }
 
     private ComboBox FindCombobox(string name) {
-      return this.Controls.Find(name, true).FirstOrDefault() as ComboBox
+      return FindControlByName(name) as ComboBox
         ?? throw new InvalidOperationException($"Control {name} missing");
     }
 
     private CheckBox FindCheckbox(string name) {
-      return this.Controls.Find(name, true).FirstOrDefault() as CheckBox
+      return FindControlByName(name) as CheckBox
         ?? throw new InvalidOperationException($"Control {name} missing");
     }
 
@@ -6836,6 +7323,84 @@ namespace MilkwaveRemote {
       }
     }
 
+    private void chkHdrActive_CheckedChanged(object sender, EventArgs e) {
+      if (!updatingSettingsParams) {
+        SendToMilkwaveVisualizer("HDR_ACTIVE=" + (chkHdrActive.Checked ? "1" : "0"), MessageType.Raw);
+      }
+    }
+
+    private static decimal ParseHdrSetting(string value, decimal current, decimal minimum, decimal maximum) {
+      return decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal parsed)
+        ? Math.Clamp(parsed, minimum, maximum)
+        : current;
+    }
+
+    private void btnHdrConfig_Click(object sender, EventArgs e) {
+      if (chkVisualizerMulti.Checked) {
+        MessageBox.Show(this,
+          "Turn off Multi Visualizer mode to configure HDR for one Visualizer at a time.",
+          "HDR Configuration", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return;
+      }
+
+      if (!hdrSettingsReceived) {
+        MessageBox.Show(this,
+          "Connect to the Visualizer through its local named pipe to load current HDR settings. You can also edit its settings.ini directly.",
+          "HDR Configuration", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return;
+      }
+
+      var initialValues = new HdrConfigValues {
+        PaperWhiteNits = hdrPaperWhiteNits,
+        PeakNits = hdrPeakNits,
+        HighlightStrength = hdrHighlightStrength,
+        Compression = hdrCompression,
+        TitleBrightness = hdrTitleBrightness,
+        LyricsBrightness = hdrLyricsBrightness
+      };
+      if (!IsPipeConnected) {
+        MessageBox.Show(this,
+          "Connect to a running Visualizer to apply and save HDR settings. You can also edit its settings.ini directly.",
+          "HDR Configuration", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return;
+      }
+
+      using var dialog = new HdrConfigForm(
+        initialValues, toolStripMenuItemDarkMode.Checked, ApplyHdrSettings);
+      dialog.ShowDialog(this);
+    }
+
+    private void ApplyHdrSettings(HdrConfigValues settings) {
+      if (!IsPipeConnected) {
+        MessageBox.Show(this,
+          "The Visualizer is no longer connected. Reconnect before applying HDR settings.",
+          "HDR Configuration", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return;
+      }
+
+      string command = "HDR_SETTINGS|PAPERWHITE=" +
+        settings.PaperWhiteNits.ToString(CultureInfo.InvariantCulture) +
+        "|PEAK=" + settings.PeakNits.ToString(CultureInfo.InvariantCulture) +
+        "|HIGHLIGHTS=" + settings.HighlightStrength.ToString(CultureInfo.InvariantCulture) +
+        "|COMPRESSION=" + settings.Compression.ToString(CultureInfo.InvariantCulture) +
+        "|TITLEBRIGHTNESS=" + settings.TitleBrightness.ToString(CultureInfo.InvariantCulture) +
+        "|LYRICSBRIGHTNESS=" + settings.LyricsBrightness.ToString(CultureInfo.InvariantCulture);
+      if (!PipeSendToSelectedOnly(command)) {
+        MessageBox.Show(this,
+          "Could not send HDR settings to the Visualizer. Check the connection and try again.",
+          "HDR Configuration", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        return;
+      }
+
+      hdrPaperWhiteNits = settings.PaperWhiteNits;
+      hdrPeakNits = settings.PeakNits;
+      hdrHighlightStrength = settings.HighlightStrength;
+      hdrCompression = settings.Compression;
+      hdrTitleBrightness = settings.TitleBrightness;
+      hdrLyricsBrightness = settings.LyricsBrightness;
+      SetStatusText($"Applied HDR settings to {ConnectedVisualizerName}");
+    }
+
     private void chkSpoutFixedSize_CheckedChanged(object sender, EventArgs e) {
       if (!updatingSettingsParams) {
         SendToMilkwaveVisualizer("", MessageType.SpoutFixedSize);
@@ -6966,6 +7531,14 @@ namespace MilkwaveRemote {
       CancellationTokenFilterPresetList?.Cancel();
       var cts = (CancellationTokenFilterPresetList = new CancellationTokenSource());
 
+      // Below the minimum length nothing is filtered, so restore the full list without delay
+      if (txtFilterPresets.Text.Trim().Length < PresetFilterMinLength) {
+        if (cboPresets.Items.Count != PresetsMasterList.Count) {
+          FillAndFilterPresetList();
+        }
+        return;
+      }
+
       try {
         // Wait delay or until cancelled
         await Task.Delay(150, cts.Token);
@@ -6977,6 +7550,9 @@ namespace MilkwaveRemote {
 
     private void FillAndFilterPresetList() {
       string filter = txtFilterPresets.Text.Trim().ToLowerInvariant();
+      if (filter.Length < PresetFilterMinLength) {
+        filter = string.Empty;
+      }
       cboPresets.BeginUpdate();
       cboPresets.Items.Clear();
       foreach (var preset in PresetsMasterList) {
@@ -7162,7 +7738,9 @@ namespace MilkwaveRemote {
       if (Settings.RemoteWindowCompactSize.Width > 0) {
         Width = Settings.RemoteWindowCompactSize.Width;
       } else {
-        Width = GetCalculatedOptionalTopPanelSize().Width;
+        // Keep the current normal width for the first compact-mode use; on first run this is the
+        // normal startup width, which is more useful than shrinking to the content minimum.
+        Width = Math.Max(Width, GetCalculatedOptionalTopPanelSize().Width);
       }
       if (Settings.RemoteWindowCompactSize.Height > 0) {
         Height = Settings.RemoteWindowCompactSize.Height;
@@ -7307,6 +7885,23 @@ namespace MilkwaveRemote {
         textBorderColorB = dlg.Color.B;
         ApplyTextBorderColor();
         SendToMilkwaveVisualizer("", MessageType.TextBorderColor);
+      }
+    }
+
+    private void ApplyCoverBorderColor() {
+      pnlSettingCoverborder.BackColor = Color.FromArgb(coverBorderColorR, coverBorderColorG, coverBorderColorB);
+    }
+
+    private void pnlSettingCoverborder_Click(object sender, EventArgs e) {
+      using ColorDialog dlg = new ColorDialog();
+      dlg.FullOpen = true;
+      dlg.Color = pnlSettingCoverborder.BackColor;
+      if (dlg.ShowDialog(this) == DialogResult.OK) {
+        coverBorderColorR = dlg.Color.R;
+        coverBorderColorG = dlg.Color.G;
+        coverBorderColorB = dlg.Color.B;
+        ApplyCoverBorderColor();
+        SendToMilkwaveVisualizer("", MessageType.CoverBorderColor);
       }
     }
 
@@ -7479,11 +8074,8 @@ namespace MilkwaveRemote {
     }
 
     private void chkPresetLocked_CheckedChanged(object sender, EventArgs e) {
-      // Runs before the guard below so the dependent Preset-tab controls are also
-      // updated while the lock state is being synced from the visualizer.
-      UpdatePresetDependentControls();
-      if (updatingSettingsParams) return;
-      SendUnicodeChars("~");
+      if (presetChangeModeSync || updatingSettingsParams) return;
+      ApplyPresetChangeMode(timeClicked: true);
     }
 
     private void chkSettingsPresetRandom_CheckedChanged(object sender, EventArgs e) {
@@ -7492,43 +8084,76 @@ namespace MilkwaveRemote {
     }
 
     private void chkPresetChangeWithSong_CheckedChanged(object sender, EventArgs e) {
-      // Runs before the guard below so the dependent "After" control also follows
-      // the "Song" state while it is being synced from the visualizer's SETTINGS.
-      UpdatePresetDependentControls();
-      if (updatingSettingsParams) return;
-      SendToMilkwaveVisualizer("", MessageType.PresetChangeWithSong);
+      if (presetChangeModeSync || updatingSettingsParams) return;
+      ApplyPresetChangeMode(timeClicked: false);
     }
 
-    // Some Preset-tab controls have no effect in certain states, so disable them and
-    // explain why in their tooltips instead of leaving them looking active:
-    //   - preset locked (~): no automatic preset change happens at all, so both the
-    //     "Song" and the "After" numeric are unavailable.
-    //   - "Song" (change with song) enabled: the visualizer follows the song instead of
-    //     the "After" interval, so the "After" numeric is unavailable.
-    // The "After" label stays enabled - only its numeric is disabled.
+    // "Time" and "Song" are mutually exclusive preset-change modes:
+    //   "Time" checked -> preset unlocked, changes after the set interval
+    //   "Song" checked -> preset unlocked, changes with the song
+    //   both unchecked -> preset locked, no automatic preset changes
+    private void ApplyPresetChangeMode(bool timeClicked) {
+      presetChangeModeSync = true;
+      try {
+        // Turning one on turns the other off.
+        if (timeClicked) {
+          chkPresetChangeWithSong.Checked = false;
+        } else {
+          chkPresetLocked.Checked = false;
+        }
+      } finally {
+        presetChangeModeSync = false;
+      }
+
+      bool timeOn = chkPresetLocked.Checked;
+      bool songOn = chkPresetChangeWithSong.Checked;
+      bool wantLocked = !timeOn && !songOn;
+
+      if (songOn != visualizerChangeWithSong) {
+        SendToMilkwaveVisualizer("", MessageType.PresetChangeWithSong);
+        visualizerChangeWithSong = songOn;
+        // The visualizer unlocks the preset when "change with song" is enabled.
+        if (songOn) visualizerPresetLocked = false;
+      }
+      if (wantLocked != visualizerPresetLocked) {
+        SendUnicodeChars("~");
+        visualizerPresetLocked = wantLocked;
+      }
+
+      UpdatePresetDependentControls();
+    }
+
+    // Maps the visualizer's LOCKED/CHANGEWITHSONG state onto the mutually exclusive
+    // "Time"/"Song" buttons: "Time" = time changes, "Song" = song changes, none = locked.
+    private void SyncPresetChangeModeControls() {
+      presetChangeModeSync = true;
+      try {
+        chkPresetLocked.Checked = !visualizerPresetLocked && !visualizerChangeWithSong;
+        chkPresetChangeWithSong.Checked = visualizerChangeWithSong && !visualizerPresetLocked;
+      } finally {
+        presetChangeModeSync = false;
+      }
+    }
+
+    // Controls that have no effect in the current mode are disabled and explain why in
+    // their tooltips instead of leaving them looking active: the interval numeric is only
+    // available while "Time" is checked (locked and "Song" modes have no interval).
     private void UpdatePresetDependentControls() {
-      bool locked = chkPresetLocked.Checked;
-      bool changeWithSong = chkPresetChangeWithSong.Checked;
+      bool timeOn = chkPresetLocked.Checked;
 
       // "Change with song" (Ctrl+A)
-      chkPresetChangeWithSong.Enabled = !locked;
-      toolTip1.SetToolTip(chkPresetChangeWithSong, locked
-        ? "Unavailable while the preset is locked (~)\r\nPresets only change with the song once the preset is unlocked."
-        : "Select next Preset when song changes\r\n(same as pressing Ctrl+A in Visualizer)\r\nReplaces the \"After\" interval while enabled.");
+      chkPresetChangeWithSong.Enabled = true;
+      toolTip1.SetToolTip(chkPresetChangeWithSong,
+        "Select next Preset when song changes\r\n(same as pressing Ctrl+A in Visualizer)\r\nTurns off \"Time\" and unlocks the preset.");
 
-      // "After" interval (fTimeBetweenPresets)
-      numPresetChange.Enabled = !locked && !changeWithSong;
-      string afterToolTip = locked
-        ? "Unavailable while the preset is locked (~)\r\nThe automatic preset change is skipped until the preset is unlocked."
-        : changeWithSong
+      // Preset change interval (fTimeBetweenPresets)
+      numPresetChange.Enabled = timeOn;
+      string afterToolTip = timeOn
+        ? "Next Preset after this many seconds\r\nNote that fBlendTimeAuto and 0..fTimeBetweenPresetsRand are added to determine the actual duration (see settings.ini)"
+        : chkPresetChangeWithSong.Checked
           ? "Unavailable while \"Song\" is enabled\r\nPresets change with the song instead of after this many seconds."
-          : "Next Preset after this many seconds\r\nNote that fBlendTimeAuto and 0..fTimeBetweenPresetsRand are added to determine the actual duration (see settings.ini)";
+          : "Unavailable while the preset is locked (~)\r\nTurn on \"Time\" to unlock it; the automatic preset change is skipped until then.";
       toolTip1.SetToolTip(numPresetChange, afterToolTip);
-
-      // "Preset" display on preset change (Ctrl+F4)
-      chkPresetDisplayPreset.Enabled = true;
-      toolTip1.SetToolTip(chkPresetDisplayPreset,
-        "Display preset info when the preset changes\r\n(same as pressing Ctrl+F4 in Visualizer)\r\nPress F4 in Visualizer to show preset info permanently");
 
       // State changed - drop any manually shown disabled-state tooltip so it cannot go
       // stale (no-op when nothing is shown).
@@ -7569,16 +8194,16 @@ namespace MilkwaveRemote {
       toolTip1.Hide(tabPreset);
     }
 
-    private void chkPresetDisplayCover_CheckedChanged(object sender, EventArgs e) {
-      if (updatingSettingsParams) return;
-      SendToMilkwaveVisualizer("", MessageType.PresetDisplayCover);
-    }
-
     private void cboSettingsCover_SelectedIndexChanged(object sender, EventArgs e) {
-      // Applies the "Cover" behaviour (0..2 = corner thumbnail sizes, 3 = fullscreen zoom) to the
-      // visualizer; the value comes back in the SETTINGS| state message as COVERSTYLE.
+      // Applies the selected cover style to the visualizer; the value comes back in SETTINGS| as COVERSTYLE.
       if (updatingSettingsParams) return;
       SendToMilkwaveVisualizer("", MessageType.CoverStyle);
+    }
+
+    private void numCoverOpacity_ValueChanged(object sender, EventArgs e) {
+      // Applies the cover opacity to the visualizer; the value comes back in SETTINGS| as COVEROPACITY.
+      if (updatingSettingsParams) return;
+      SendToMilkwaveVisualizer("", MessageType.CoverOpacity);
     }
 
     private void cboTransitionMode_SelectedIndexChanged(object sender, EventArgs e) {
@@ -7589,14 +8214,22 @@ namespace MilkwaveRemote {
       SendToMilkwaveVisualizer("", MessageType.TransitionMode);
     }
 
-    private void chkPresetDisplayTrack_CheckedChanged(object sender, EventArgs e) {
-      if (updatingSettingsParams) return;
-      SendToMilkwaveVisualizer("", MessageType.PresetDisplayTrack);
+    private void cboDisplaySong_SelectedIndexChanged(object sender, EventArgs e) {
+      if (!updatingSettingsParams && cboDisplaySong.SelectedIndex >= 0) {
+        SendToMilkwaveVisualizer("", MessageType.SongDisplayMode);
+      }
     }
 
-    private void chkPresetDisplayPreset_CheckedChanged(object sender, EventArgs e) {
-      if (updatingSettingsParams) return;
-      SendToMilkwaveVisualizer("", MessageType.PresetDisplayPreset);
+    private void cboDisplayCover_SelectedIndexChanged(object sender, EventArgs e) {
+      if (!updatingSettingsParams && cboDisplayCover.SelectedIndex >= 0) {
+        SendToMilkwaveVisualizer("", MessageType.CoverDisplayMode);
+      }
+    }
+
+    private void cboDisplayPreset_SelectedIndexChanged(object sender, EventArgs e) {
+      if (!updatingSettingsParams && cboDisplayPreset.SelectedIndex >= 0) {
+        SendToMilkwaveVisualizer("", MessageType.PresetDisplayMode);
+      }
     }
 
     private void LoadPresetDeck() {

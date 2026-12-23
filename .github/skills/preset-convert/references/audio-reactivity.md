@@ -28,6 +28,28 @@ Every branch therefore ends in `… * vis_intensity + vis_shift`, including the 
 uses a neutral reference value (typically `1*vis_intensity+vis_shift` for multiplicative
 parameters, `0*vis_intensity+vis_shift` for additive ones).
 
+## Portability: gate every Milkwave variable with `#ifdef vis_version`
+
+`vis_version`, `vis_intensity`, `vis_shift`, `bass_smooth`, `mid_smooth`, `treb_smooth` and
+`vol_smooth` exist **only in Milkwave** (they are `#define`s in Milkwave's `include.fx`). Every
+use of them must therefore be inside an `#ifdef vis_version` block: when those defines are
+missing (MilkDrop 2, projectM, NestDrop, BeatDrop, MilkDrop 3) **none of these names may appear
+in the compiled code at all**. The `#else` branch is the whole preset for those visualizers and
+must be the **version-2 behaviour** - `bass_att`/`mid_att`/`treb_att` at the version-2
+amplitudes, and no `vis_intensity`/`vis_shift`.
+
+- `#ifdef vis_version` is the guard, not `#ifdef bass_smooth` (older notes used that; it says
+  nothing about `vis_version`/`vis_intensity`/`vis_shift` and a visualizer may lack the one
+  without the others).
+- Nothing leaks: a version comparison, a `bubK = vis_version == 1 ? a : b` helper, or a
+  `(int)vis_version == 1 ? … : …` inside a declaration outside the block all break the other
+  visualizers. Declare the target variable before the block and only assign inside it.
+- The `#else` branch must stay subtle and audio-reactive like version 2, not a different preset.
+- Prove it: compile the comp shader with an include that has the seven defines removed (see
+  Verification). A clean Milkwave compile proves nothing - Milkwave always defines them.
+- `Release\resources\presets\Milkwave\Shader\` follows this: all 60 of its presets carry an
+  `#ifdef vis_version` block, and no shipped preset uses `#ifdef bass_smooth`.
+
 ## Band value semantics
 
 `bass_att`/`mid_att`/`treb_att` and the `*_smooth` variants are levels **relative to the
@@ -50,28 +72,28 @@ because it feeds a minor hue channel.
 Inline ternary, one expression per parameter (most common, 30+ presets):
 
 ```hlsl
-#ifdef bass_smooth
+#ifdef vis_version
   float fac = (int)vis_version > 2
     ? 1*vis_intensity+vis_shift
     : (0.8 + smoothstep(0,2,(int)vis_version == 1 ? bass_smooth : bass_att)*0.5)*vis_intensity+vis_shift;
 #else
-  float fac = 0.95 + 0.1*smoothstep(0,2,bass_att);
+  float fac = 0.88 + 0.28*smoothstep(0,2,bass_att);
 #endif
 ...
 finalColor.r *= fac;
 ```
 
 Explicit branch chain, when the versions need different expressions or several parameters
-(`Neon Chill`, `Apollonian Structure`, `glooper`, `Fractal Land`, `Vibe Ride`):
+(`Blue Red Shiny 2`, `a basic thing`, `Fractal Land`, `Vibe Ride`):
 
 ```hlsl
-float shift1 = 0;
-#ifdef bass_smooth
-  if (vis_version == 1)      shift1 = (-0.5+smoothstep(0,2,bass_smooth))*vis_intensity+vis_shift;
-  else if (vis_version == 2) shift1 = 0.4*smoothstep(0,2,bass_att)*vis_intensity+vis_shift;
-  else                       shift1 = (-1+vis_intensity)+vis_shift;
+float rads = 1;
+#ifdef vis_version
+  if ((int)vis_version == 1)      rads += 1.0*(smoothstep(0,2,bass_smooth) - 0.5)*vis_intensity + vis_shift;
+  else if ((int)vis_version == 2) rads += 0.5*(smoothstep(0,2,bass_att) - 0.5)*vis_intensity + vis_shift;
+  else                            rads += 0.0*vis_intensity + vis_shift;
 #else
-  shift1 = 0.4*smoothstep(0,2,bass_att);
+  rads += 0.5*(smoothstep(0,2,bass_att) - 0.5);
 #endif
 ```
 
@@ -79,11 +101,14 @@ Rules for both shapes:
 
 - Declare the target variable **before** the `#ifdef` block; only assign inside it.
 - The `#else` branch is the portability path for other MilkDrop-based visualizers where
-  `bass_smooth`/`vis_*` do not exist. It may only use `bass_att`/`mid_att`/`treb_att` and must
-  stay subtle (amplitudes of `0.05 .. 0.2`).
-- If you use `vis_*` anywhere outside a guarded block, wrap that use in
-  `#ifndef vis_intensity` / `#define vis_intensity 1` / `#endif` (see `Manual.md`, and
-  `glooper` for a `#ifdef vis_intensity` guard).
+  `vis_version`/`vis_intensity`/`vis_shift` and the `*_smooth` bands do not exist: it is the
+  version-2 behaviour (same `bass_att`/`mid_att`/`treb_att` expression at the version-2
+  amplitude, without the intensity/shift tail). If the version-2 and version-3 amplitudes
+  differ a lot, keep the `#else` branch subtle.
+- Nothing Milkwave-only may be referenced outside the block - not even in a declaration or a
+  ternary. The old `#ifndef vis_intensity` / `#define vis_intensity 1` trick is **not** the
+  house rule any more: it leaves the names in the compiled source and does nothing for
+  `vis_version`/`*_smooth`.
 - Cast before comparing: `(int)vis_version == 1`.
 
 ## What to modulate
@@ -125,15 +150,17 @@ sync:
 
 ```hlsl
 // AUDIO: 1 = calm (bass_smooth), 2 = more reactive (bass_att), 3+ = static - see the remote's Version tooltip
-#ifdef bass_smooth
+float aCol = 1.1;          // colour reaction scale; the version picks 0.7 for the calm one
+#ifdef vis_version
   float aRng = (int)vis_version == 1 ? 0.34 : 0.38;
   float aFac = (int)vis_version > 2 ? 1*vis_intensity+vis_shift
     : (1.0 - aRng*0.5 + smoothstep(0,2,(int)vis_version == 1 ? bass_smooth : bass_att)*aRng) * vis_intensity + vis_shift;
+  aCol = (int)vis_version == 1 ? 0.7 : 1.1;
 #else
-  float aFac = (1.0 - 0.15) + smoothstep(0,2,bass_att)*0.30;
+  float aFac = 1.0 - 0.38*0.5 + smoothstep(0,2,bass_att)*0.38;   // the version-2 shape, no vis_* tail
 #endif
 float aDev = aFac - 1.0;   // 0 at the track average, +loud, -quiet
-float aBe  = aDev * 4.0, aCol = (int)vis_version == 1 ? 0.7 : 1.1;   // beat scale, colour reaction scale
+float aBe  = aDev * 4.0;   // beat scale
 
 fragCoord.x += aDev * 0.15;                                   // AUDIO: geometry, e.g. a pan
 ret = lerp(ret, ret.zyx, saturate(aBe) * 0.18 * aCol);        // AUDIO: colour, e.g. a hue swing
@@ -148,13 +175,20 @@ ret = lerp(ret, ret.zyx, saturate(aBe) * 0.18 * aCol);        // AUDIO: colour, 
   reaction is usually invisible at playback.
 - `aCol` scales only the colour term (`0.7` calm, `1.1` reactive); `aBe` saturates at peaks, so
   `saturate(aBe)` keeps the tint bounded.
-- `aDev`/`aBe`/`aCol` are declared **outside** the `#ifdef`; only `aFac` lives inside, so the
-  rest of the shader also compiles for other MilkDrop variants.
+- `aDev`/`aBe` are declared **outside** the `#ifdef`; only `aFac` and the version-dependent
+  `aCol` value live inside, so the rest of the shader also compiles for other MilkDrop variants.
 
 ## Pitfalls seen in the shipped presets
 
 - **A second audio block without the version guard** (`Raymarched Hexagonal Truchet`, second
   `#ifdef`) still reacts at version 3+. Every block needs the `> 2` static branch.
+- **`#ifdef bass_smooth` as the guard** — the old convention; it is not the Milkwave marker and
+  leaves `vis_version`/`vis_intensity`/`vis_shift` references in the open. Guard with
+  `#ifdef vis_version`.
+- **A Milkwave variable outside the guard** - a `vis_version` ternary in a declaration, a
+  `bubK = vis_version == 1 ? … : …` helper after the `#endif`, or `vis_intensity` applied once
+  more at the end. Milkwave compiles it; every other visualizer fails with `X3004: undeclared
+  identifier 'vis_intensity'`.
 - **`clamp(0,2,bass_smooth)`** — wrong argument order (clamps the literal 0). Correct form is
   `clamp(bass_smooth,0,2)`. Present in `Astral Jelly Journey` (x2), `Vibe Ride`, `Fractal Land`.
 - **`smoothstep(bass_att,0,2)`** — swapped edge arguments, degenerate ramp. Correct form is
@@ -171,9 +205,18 @@ ret = lerp(ret, ret.zyx, saturate(aBe) * 0.18 * aCol);        // AUDIO: colour, 
 
 ## Verification
 
-1. Structural check (deterministic, ignore `//` comment text): every *code* line containing
-   `bass`, `mid_`, `treb` or `vol_` must sit inside an `#ifdef bass_smooth … #endif` block, and
-   every such block must contain a `(int)vis_version > 2` or `else` static branch.
+1. Structural check (deterministic, ignore `//` comment text): every *code* line that uses
+   `vis_version`, `vis_intensity`, `vis_shift`, `bass_smooth`, `mid_smooth`, `treb_smooth` or
+   `vol_smooth` must sit inside an `#ifdef vis_version … #endif` block, and every such block
+   must contain a `(int)vis_version > 2` or `else` static branch. Then compile the comp shader
+   against an include without those seven defines and expect COMPILE OK:
+   ```powershell
+   # copy Release\resources\data\include.fx, drop the 7 #define lines (bass_smooth, mid_smooth,
+   # treb_smooth, vol_smooth, vis_intensity, vis_shift, vis_version), then:
+   $exe='C:\Source\Milkwave\.local\shader-tools\check\bin\Debug\net8.0\shadercheck.exe'
+   & $exe "<preset.milk>" "$env:TEMP\include-novis.fx"
+   ```
+   A clean default compile proves nothing here - Milkwave always defines all seven.
 2. Behavioural check with the running Visualizer, **without live music** (see the next section):
    ```powershell
    powershell -File C:\Source\Milkwave\.local\shader-tools\audio-verify.ps1 `
@@ -197,7 +240,7 @@ what else is playing and on the playback position, so consecutive runs are not c
 | --- | --- |
 | `AUDIO_TEST=bass,mid,treb[,notify][,wave]` (named pipe) | Engine test hook: replaces the analysed bands with fixed **relative** levels (`1.0` = track average) before they reach the shader. Silent — nothing is played. `AUDIO_TEST=off` releases it. One value broadcasts to all three bands. The optional `notify` flag shows the active levels as a notification; `wave` also synthesises waveform samples and a band-shaped `get_fft()` spectrum for wave/FFT presets. Omit both for byte-identical shader capture comparisons. |
 | `Build\audio-test.txt` | Human-readable `hold-seconds bass mid treble [label]` sequence played by the Remote's Settings → Audio → Test button. The button sends `AUDIO_TEST=…,1,1` (notification + waveform/FFT) and `AUDIO_TEST=off` on Stop. |
-| `VAR_TIME=0` | Multiplies the engine clock by 0, so the shader's `time` is frozen. |
+| `VAR_TIME=0` | Multiplies the engine clock by 0, so the shader's `time` is frozen. Display overlays (notifications, messages, song titles, the album cover, lyrics) and the preset cross-fade keep running in real time. Each change shows a 3 s notification, so leave a moment before capturing. |
 | `VAR_FRAME=0` | Stops the frame counter (only helps shaders that use `frame`; the counter cannot be reset to 0). |
 | `HUE_AUTO=0`, `COL_HUE=0` | Stops the automatic hue drift and any colour shift, which otherwise repaints every frame. |
 | `audio-verify.ps1` | Wraps all of the above: load → settle → inject → capture → report means/spread/MD5. |
@@ -219,10 +262,11 @@ The shader's `time` is `GetTime() - presetStartTime`, and `GetTime()` is the eng
 freezing the clock afterwards pins `time` to exactly `0` in every run — without that, the frozen
 value is `-presetStartTime`, which differs per run and makes captures incomparable.
 
-The preset cross-fade reads the same clock, so freezing it mid-fade leaves a permanent mix of the
-old and the new preset. `m_bBlending` is latched once `progress > 1`, so the harness runs the
-clock for ~5 s after loading (fade completes) and only then freezes. Symptom of getting this
-wrong: the capture shows the *previous* preset, or a blend of both.
+The preset cross-fade runs on the real clock, not the factor-scaled one, so a frozen clock cannot
+stall it: `m_bBlending` is latched once `progress > 1`, and the fade finishes in real seconds even
+with `VAR_TIME=0`. Zeroing the clock *before* loading is still what pins `time` to exactly `0`;
+after that the fade simply completes on its own. If a capture still shows the *previous* preset
+or a mix of both, the fade had not finished yet — wait a moment longer.
 
 ### Reading the results
 
@@ -276,8 +320,9 @@ endpoint also mutes the analysis.
 - With `ChangePresetWithSong=1` the engine advances presets on its own after roughly 10–60 s.
   Capture within ~3 s of a `PRESET=` load, otherwise you capture the *next* preset (or a black
   blend frame) and misdiagnose it as a broken preset.
-- Notifications (`AddError` banners) are drawn into the capture and use the engine clock, so a
-  frozen clock makes them permanent. That is why plain `AUDIO_TEST=bass,mid,treb` prints
+- Notifications (`AddError` banners) are drawn into the capture. They use real time, not the
+  engine clock, so a frozen clock no longer makes them permanent (they still appear for their
+  normal 3 s and can land in a capture). That is why plain `AUDIO_TEST=bass,mid,treb` prints
   nothing; any handler that shows a banner will break byte-identical comparisons. The Remote's
   Test button deliberately sends the optional `,1`/`notify` flag, so use plain `AUDIO_TEST=`
   for captures and `audio-test.txt` only for the interactive check.

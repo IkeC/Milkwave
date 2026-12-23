@@ -2,6 +2,12 @@
 // Extracted from plugin.cpp
 
 #include "plugin.h"
+#include <algorithm>
+#include <cerrno>
+#include <cmath>
+#include <cwchar>
+#include <cwctype>
+#include <limits>
 #include "plugin_internals.h"
 #include "utility.h"
 #include "support.h"
@@ -10,26 +16,58 @@
 #include "shell_defines.h"
 #include "wasabi.h"
 
-// Desktop Mode area: "all" (virtual desktop), "primary" or "current" (monitor of the window).
-int ParseDesktopModeMonitor(const wchar_t* text) {
+// Window coordinates can be negative on monitors left of or above the primary display.
+// GetPrivateProfileIntW returns an unsigned value, so a negative coordinate would wrap
+// around and place the window off-screen. Parse it as a signed integer instead.
+static int ReadWindowCoordinate(const wchar_t* key, int fallback, const wchar_t* iniFile) {
+  wchar_t text[32];
+  const DWORD length = GetPrivateProfileStringW(L"Milkwave", key, L"", text, _countof(text), iniFile);
+  if (length == 0 || length == _countof(text) - 1) {
+    return fallback;
+  }
+
+  wchar_t* end = nullptr;
+  errno = 0;
+  const long value = std::wcstol(text, &end, 10);
+  if (end == text || errno == ERANGE ||
+      value <= (std::numeric_limits<int>::min)() || value > (std::numeric_limits<int>::max)()) {
+    return fallback;  // INT_MIN is CW_USEDEFAULT, not a window coordinate.
+  }
+
+  while (std::iswspace(*end)) {
+    ++end;
+  }
+  return *end == L'\0' ? static_cast<int>(value) : fallback;
+}
+
+// Desktop Mode area: "all" (virtual desktop), "primary" or the GDI device name of a specific
+// monitor (e.g. "\\.\DISPLAY2"). "current" was a v4.2 option and now reads as "primary", so
+// that users of the removed option keep a stable area.
+int ParseDesktopModeMonitor(const wchar_t* text, std::wstring* device) {
+  if (device != nullptr) {
+    device->clear();
+  }
   if (text == nullptr) {
     return DESKTOP_MODE_MONITOR_ALL;
   }
-  if (_wcsicmp(text, L"primary") == 0) {
+  if (_wcsicmp(text, L"primary") == 0 || _wcsicmp(text, L"current") == 0) {
     return DESKTOP_MODE_MONITOR_PRIMARY;
   }
-  if (_wcsicmp(text, L"current") == 0) {
-    return DESKTOP_MODE_MONITOR_CURRENT;
+  if (_wcsnicmp(text, L"\\\\.\\", 4) == 0) {
+    if (device != nullptr) {
+      *device = text;
+    }
+    return DESKTOP_MODE_MONITOR_SPECIFIC;
   }
   return DESKTOP_MODE_MONITOR_ALL;
 }
 
-const wchar_t* GetDesktopModeMonitorName(int mode) {
+std::wstring GetDesktopModeMonitorSettingName(int mode, const std::wstring& device) {
   switch (mode) {
     case DESKTOP_MODE_MONITOR_PRIMARY:
       return L"primary";
-    case DESKTOP_MODE_MONITOR_CURRENT:
-      return L"current";
+    case DESKTOP_MODE_MONITOR_SPECIFIC:
+      return device.empty() ? std::wstring(L"all") : device;
     default:
       return L"all";
   }
@@ -241,6 +279,7 @@ void CPlugin::MyPreInitialize() {
   m_bPresetLockedByCode = false;
   m_fStartTime = 0.0f;
   m_fPresetStartTime = 0.0f;
+  m_fPresetDisplayStartTime = 0.0f;
   m_fNextPresetTime = -1.0f;  // negative value means no time set (...it will be auto-set on first call to UpdateTime)
   m_nLoadingPreset = 0;
   m_hPresetCompileThread = NULL;
@@ -280,6 +319,7 @@ void CPlugin::MyPreInitialize() {
   m_nCurrentPreset = -1;
   m_szCurrentPresetFile[0] = 0;
   m_szLoadingPreset[0] = 0;
+  m_szPresetSelectAfterScan[0] = 0;
   // m_szPresetDir[0] = 0; // will be set @ end of this function
   m_bPresetListReady = false;
   m_szUpdatePresetMask[0] = 0;
@@ -390,6 +430,25 @@ void CPlugin::MyReadConfig() {
   bSpoutOut = GetPrivateProfileBoolW(L"Settings", L"bSpoutOut", bSpoutOut, pIni);
   bQualityAuto = GetPrivateProfileBoolW(L"Settings", L"bQualityAuto", bQualityAuto, pIni);
   bSpoutFixedSize = GetPrivateProfileBoolW(L"Settings", L"bSpoutFixedSize", bSpoutFixedSize, pIni);
+  // "bHdrEnabled=detect" (the shipped default) enables HDR output only when Windows reports
+  // the display the window opens on as HDR; an explicit 0/1 always wins. The detected value
+  // is filled in below, once the saved window position is known.
+  {
+    wchar_t hdrSetting[32] = {};
+    GetPrivateProfileStringW(L"Settings", L"bHdrEnabled", L"0", hdrSetting, _countof(hdrSetting), pIni);
+    m_bHdrDetect = _wcsicmp(hdrSetting, L"detect") == 0;
+    m_bHdrEnabled = !m_bHdrDetect && _wtoi(hdrSetting) != 0;
+  }
+  auto readHdrSetting = [pIni](const wchar_t* name, float fallback, float minimum, float maximum) {
+    const float value = GetPrivateProfileFloatW(L"Settings", const_cast<wchar_t*>(name), fallback, pIni);
+    return std::isfinite(value) ? (std::clamp)(value, minimum, maximum) : fallback;
+  };
+  m_hdr.settings.paperWhite = readHdrSetting(L"fHdrPaperWhiteNits", 0.0f, 0.0f, 1000.0f);
+  m_hdr.settings.peak = readHdrSetting(L"fHdrPeakNits", 0.0f, 0.0f, 10000.0f);
+  m_hdr.settings.highlights = readHdrSetting(L"fHdrHighlightStrength", 1.0f, 0.0f, 4.0f);
+  m_hdr.settings.compression = readHdrSetting(L"fHdrCompression", 1.0f, 0.25f, 4.0f);
+  m_hdr.settings.titleBrightness = readHdrSetting(L"fHdrTextBrightness", 1.5f, 0.1f, 4.0f);
+  m_hdr.settings.lyricsBrightness = readHdrSetting(L"fHdrLyricsBrightness", 1.5f, 0.1f, 4.0f);
   nSpoutFixedWidth = GetPrivateProfileIntW(L"Settings", L"nSpoutFixedWidth", nSpoutFixedWidth, pIni);
   nSpoutFixedHeight = GetPrivateProfileIntW(L"Settings", L"nSpoutFixedHeight", nSpoutFixedHeight, pIni);
   // ======================================
@@ -463,6 +522,12 @@ void CPlugin::MyReadConfig() {
 
   m_fBlendTimeUser = GetPrivateProfileFloatW(L"Settings", L"fBlendTimeUser", m_fBlendTimeUser, pIni);
   m_fBlendTimeAuto = GetPrivateProfileFloatW(L"Settings", L"fBlendTimeAuto", m_fBlendTimeAuto, pIni);
+  {
+    // Animation time factor (Ctrl+T / the Remote's Time box), kept across restarts.
+    const float timeFactor = GetPrivateProfileFloatW(L"Settings", L"fTimeFactor", m_timeFactor, pIni);
+    if (std::isfinite(timeFactor))
+      SetTimeFactor(timeFactor);
+  }
   m_fTimeBetweenPresets = GetPrivateProfileFloatW(L"Settings", L"fTimeBetweenPresets", m_fTimeBetweenPresets, pIni);
   m_fTimeBetweenPresetsRand = GetPrivateProfileFloatW(L"Settings", L"fTimeBetweenPresetsRand", m_fTimeBetweenPresetsRand, pIni);
 
@@ -514,12 +579,36 @@ void CPlugin::MyReadConfig() {
   m_ChangePresetWithSong = GetPrivateProfileBoolW(L"Milkwave", L"ChangePresetWithSong", m_ChangePresetWithSong, pIni);
   m_SongInfoDisplaySeconds = GetPrivateProfileFloatW(L"Milkwave", L"SongInfoDisplaySeconds", m_SongInfoDisplaySeconds, pIni);
   m_bShowSongInfo = GetPrivateProfileBoolW(L"Milkwave", L"ShowSongInfo", m_bShowSongInfo, pIni);
-  m_DisplayCover = GetPrivateProfileBoolW(L"Milkwave", L"DisplayCover", m_DisplayCover, pIni);
+  // Album cover display: 0 = always, 1 = on song change, 2 = off. Versions before 4.3 kept this
+  // in two switches (DisplayCover / DisplayCoverWhenPressingB); convert those if the key is missing.
+  int coverDisplayMode = GetPrivateProfileIntW(L"Milkwave", L"CoverDisplayMode", -1, pIni);
+  if (coverDisplayMode < 0) {
+    const bool legacyDisplayCover = GetPrivateProfileBoolW(L"Milkwave", L"DisplayCover", m_DisplayCover, pIni);
+    const bool legacyDisplayCoverAlways = GetPrivateProfileBoolW(L"Milkwave", L"DisplayCoverWhenPressingB", m_DisplayCoverAlways, pIni);
+    coverDisplayMode = !legacyDisplayCover ? 2 : legacyDisplayCoverAlways ? 0 : 1;
+  }
+  if (coverDisplayMode > 2) coverDisplayMode = 2;
+  m_DisplayCover = coverDisplayMode != 2;
+  m_DisplayCoverAlways = coverDisplayMode == 0;
   m_CoverStyle = GetPrivateProfileIntW(L"Milkwave", L"CoverStyle", m_CoverStyle, pIni);
   if (m_CoverStyle < 0) m_CoverStyle = 0;
-  if (m_CoverStyle > 3) m_CoverStyle = 3;
+  if (m_CoverStyle > 6) m_CoverStyle = 6;
+  m_CoverOpacity = GetPrivateProfileIntW(L"Milkwave", L"CoverOpacity", m_CoverOpacity, pIni);
+  if (m_CoverOpacity < 1) m_CoverOpacity = 1;
+  if (m_CoverOpacity > 100) m_CoverOpacity = 100;
+  m_CoverBorder = GetPrivateProfileIntW(L"Milkwave", L"CoverBorder", m_CoverBorder, pIni);
+  if (m_CoverBorder < 0) m_CoverBorder = 0;
+  if (m_CoverBorder > 16) m_CoverBorder = 16;
+  m_CoverBorderColorR = GetPrivateProfileIntW(L"Milkwave", L"CoverBorderColorR", m_CoverBorderColorR, pIni);
+  m_CoverBorderColorG = GetPrivateProfileIntW(L"Milkwave", L"CoverBorderColorG", m_CoverBorderColorG, pIni);
+  m_CoverBorderColorB = GetPrivateProfileIntW(L"Milkwave", L"CoverBorderColorB", m_CoverBorderColorB, pIni);
+  if (m_CoverBorderColorR < 0) m_CoverBorderColorR = 0;
+  if (m_CoverBorderColorR > 255) m_CoverBorderColorR = 255;
+  if (m_CoverBorderColorG < 0) m_CoverBorderColorG = 0;
+  if (m_CoverBorderColorG > 255) m_CoverBorderColorG = 255;
+  if (m_CoverBorderColorB < 0) m_CoverBorderColorB = 0;
+  if (m_CoverBorderColorB > 255) m_CoverBorderColorB = 255;
   m_InvertPresetOutput = GetPrivateProfileBoolW(L"Milkwave", L"InvertPresetOutput", m_InvertPresetOutput, pIni);
-  m_DisplayCoverWhenPressingB = GetPrivateProfileBoolW(L"Milkwave", L"DisplayCoverWhenPressingB", m_DisplayCoverWhenPressingB, pIni);
   m_bPresetInfoOnChange = GetPrivateProfileBoolW(L"Milkwave", L"PresetInfoOnChange", m_bPresetInfoOnChange, pIni);
   m_PresetInfoOnChangeSeconds = GetPrivateProfileFloatW(L"Milkwave", L"PresetInfoOnChangeSeconds", m_PresetInfoOnChangeSeconds, pIni);
   m_HideNotificationsWhenRemoteActive = GetPrivateProfileBoolW(L"Milkwave", L"HideNotificationsWhenRemoteActive", m_HideNotificationsWhenRemoteActive, pIni);
@@ -586,7 +675,6 @@ void CPlugin::MyReadConfig() {
   m_ShowLockSymbol = GetPrivateProfileBoolW(L"Milkwave", L"ShowLockSymbol", m_ShowLockSymbol, pIni);
   m_ShaderCaching = GetPrivateProfileBoolW(L"Milkwave", L"ShaderCaching", m_ShaderCaching, pIni);
   m_ShaderPrecompileOnStartup = GetPrivateProfileBoolW(L"Milkwave", L"ShaderPrecompileOnStartup", m_ShaderPrecompileOnStartup, pIni);
-  m_CheckDirectXOnStartup = GetPrivateProfileBoolW(L"Milkwave", L"CheckDirectXOnStartup", m_CheckDirectXOnStartup, pIni);
   m_LogLevel = GetPrivateProfileIntW(L"Milkwave", L"LogLevel", m_LogLevel, pIni);
 
   m_blackmode = GetPrivateProfileBoolW(L"Milkwave", L"BlackMode", m_blackmode, pIni);
@@ -613,22 +701,39 @@ void CPlugin::MyReadConfig() {
 
   m_WindowBorderless = GetPrivateProfileBoolW(L"Milkwave", L"WindowBorderless", m_WindowBorderless, pIni);
   m_WindowDesktopMode = GetPrivateProfileBoolW(L"Milkwave", L"WindowDesktopMode", m_WindowDesktopMode, pIni);
+  m_bDiscordPresence = GetPrivateProfileBoolW(L"Milkwave", L"DiscordPresence", m_bDiscordPresence, pIni);
   {
-    wchar_t monitorMode[32] = L"";
+    wchar_t monitorMode[64] = L"";
     GetPrivateProfileStringW(L"Milkwave", L"DesktopModeMonitors", L"all", monitorMode, _countof(monitorMode), pIni);
-    m_DesktopModeMonitor = ParseDesktopModeMonitor(monitorMode);
+    m_DesktopModeMonitor = ParseDesktopModeMonitor(monitorMode, &m_DesktopModeMonitorDevice);
+    // A monitor that is not connected anymore falls back to the primary monitor.
+    if (m_DesktopModeMonitor == DESKTOP_MODE_MONITOR_SPECIFIC &&
+        FindDesktopModeMonitor(m_DesktopModeMonitorDevice) == nullptr) {
+      m_DesktopModeMonitor = DESKTOP_MODE_MONITOR_PRIMARY;
+      m_DesktopModeMonitorDevice.clear();
+    }
   }
   m_bAlwaysOnTop = GetPrivateProfileBoolW(L"Milkwave", L"WindowAlwaysOnTop", m_bAlwaysOnTop, pIni);
 
   fOpacity = GetPrivateProfileFloatW(L"Milkwave", L"WindowOpacity", fOpacity, pIni);
   m_WindowWatermarkModeOpacity = GetPrivateProfileFloatW(L"Milkwave", L"WindowWatermarkModeOpacity", m_WindowWatermarkModeOpacity, pIni);
   m_WindowDesktopModeOpacity = GetPrivateProfileFloatW(L"Milkwave", L"WindowDesktopModeOpacity", m_WindowDesktopModeOpacity, pIni);
-  m_WindowX = GetPrivateProfileIntW(L"Milkwave", L"WindowX", m_WindowX, pIni);
-  m_WindowY = GetPrivateProfileIntW(L"Milkwave", L"WindowY", m_WindowY, pIni);
+  m_WindowX = ReadWindowCoordinate(L"WindowX", m_WindowX, pIni);
+  m_WindowY = ReadWindowCoordinate(L"WindowY", m_WindowY, pIni);
   m_WindowWidth = GetPrivateProfileIntW(L"Milkwave", L"WindowWidth", m_WindowWidth, pIni);
   m_WindowHeight = GetPrivateProfileIntW(L"Milkwave", L"WindowHeight", m_WindowHeight, pIni);
   m_WindowFixedWidth = GetPrivateProfileIntW(L"Milkwave", L"WindowFixedWidth", m_WindowFixedWidth, pIni);
   m_WindowFixedHeight = GetPrivateProfileIntW(L"Milkwave", L"WindowFixedHeight", m_WindowFixedHeight, pIni);
+
+  // Auto-detect now that the window position is known, so a multi-monitor setup only turns HDR
+  // on when the Visualizer opens on a display that is actually in HDR mode. A missing geometry
+  // (0-sized rect) resolves to the primary monitor.
+  if (m_bHdrDetect) {
+    const int width = m_WindowWidth > 0 ? m_WindowWidth : 1;
+    const int height = m_WindowHeight > 0 ? m_WindowHeight : 1;
+    RECT windowRect = {m_WindowX, m_WindowY, m_WindowX + width, m_WindowY + height};
+    m_bHdrEnabled = IsHdrDisplayAvailable(MonitorFromRect(&windowRect, MONITOR_DEFAULTTONEAREST));
+  }
 
   ReadCustomMessages();
 
@@ -651,6 +756,22 @@ void CPlugin::MyReadConfig() {
 }
 
 //----------------------------------------------------------------------
+
+void CPlugin::SaveHdrSettings() {
+  wchar_t* pIni = GetConfigIniFile();
+  // Keep "detect" in settings.ini so the next launch follows the display again; only an
+  // explicit user choice is written as 0/1.
+  if (m_bHdrDetect)
+    WritePrivateProfileStringW(L"Settings", L"bHdrEnabled", L"detect", pIni);
+  else
+    WritePrivateProfileIntW(m_bHdrEnabled, L"bHdrEnabled", pIni, L"Settings");
+  WritePrivateProfileFloatW(m_hdr.settings.paperWhite, L"fHdrPaperWhiteNits", pIni, L"Settings");
+  WritePrivateProfileFloatW(m_hdr.settings.peak, L"fHdrPeakNits", pIni, L"Settings");
+  WritePrivateProfileFloatW(m_hdr.settings.highlights, L"fHdrHighlightStrength", pIni, L"Settings");
+  WritePrivateProfileFloatW(m_hdr.settings.compression, L"fHdrCompression", pIni, L"Settings");
+  WritePrivateProfileFloatW(m_hdr.settings.titleBrightness, L"fHdrTextBrightness", pIni, L"Settings");
+  WritePrivateProfileFloatW(m_hdr.settings.lyricsBrightness, L"fHdrLyricsBrightness", pIni, L"Settings");
+}
 
 void CPlugin::MyWriteConfig() {
   // Write the user's settings to the .INI file.
@@ -682,6 +803,7 @@ void CPlugin::MyWriteConfig() {
   WritePrivateProfileIntW(bSpoutOut, L"bSpoutOut", pIni, L"Settings");
   WritePrivateProfileIntW(bQualityAuto, L"bQualityAuto", pIni, L"Settings");
   WritePrivateProfileIntW(bSpoutFixedSize, L"bSpoutFixedSize", pIni, L"Settings");
+  SaveHdrSettings();
   WritePrivateProfileIntW(nSpoutFixedWidth, L"nSpoutFixedWidth", pIni, L"Settings");
   WritePrivateProfileIntW(nSpoutFixedHeight, L"nSpoutFixedHeight", pIni, L"Settings");
   // ================================
@@ -737,6 +859,7 @@ void CPlugin::MyWriteConfig() {
   WritePrivateProfileIntW(m_nMixType, L"Mixtype", pIni, L"Settings");
   WritePrivateProfileFloatW(m_fBlendTimeAuto, L"fBlendTimeAuto", pIni, L"Settings");
   WritePrivateProfileFloatW(m_fBlendTimeUser, L"fBlendTimeUser", pIni, L"Settings");
+  WritePrivateProfileFloatW(m_timeFactor, L"fTimeFactor", pIni, L"Settings");
   WritePrivateProfileFloatW(m_fTimeBetweenPresets, L"fTimeBetweenPresets", pIni, L"Settings");
   WritePrivateProfileFloatW(m_fTimeBetweenPresetsRand, L"fTimeBetweenPresetsRand", pIni, L"Settings");
   WritePrivateProfileFloatW(m_fHardCutLoudnessThresh, L"fHardCutLoudnessThresh", pIni, L"Settings");
@@ -766,8 +889,13 @@ void CPlugin::MyWriteConfig() {
   WritePrivateProfileIntW(m_SongInfoDisplayCorner, L"SongInfoDisplayCorner", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_bShowSongInfo, L"ShowSongInfo", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_ChangePresetWithSong, L"ChangePresetWithSong", pIni, L"Milkwave");
-  WritePrivateProfileIntW(m_DisplayCover, L"DisplayCover", pIni, L"Milkwave");
+  WritePrivateProfileIntW(GetCoverDisplayMode(), L"CoverDisplayMode", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_CoverStyle, L"CoverStyle", pIni, L"Milkwave");
+  WritePrivateProfileIntW(m_CoverOpacity, L"CoverOpacity", pIni, L"Milkwave");
+  WritePrivateProfileIntW(m_CoverBorder, L"CoverBorder", pIni, L"Milkwave");
+  WritePrivateProfileIntW(m_CoverBorderColorR, L"CoverBorderColorR", pIni, L"Milkwave");
+  WritePrivateProfileIntW(m_CoverBorderColorG, L"CoverBorderColorG", pIni, L"Milkwave");
+  WritePrivateProfileIntW(m_CoverBorderColorB, L"CoverBorderColorB", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_bPresetInfoOnChange, L"PresetInfoOnChange", pIni, L"Milkwave");
   WritePrivateProfileFloatW(m_PresetInfoOnChangeSeconds, L"PresetInfoOnChangeSeconds", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_textBorder, L"TextBorder", pIni, L"Milkwave");
@@ -775,7 +903,6 @@ void CPlugin::MyWriteConfig() {
   WritePrivateProfileIntW(m_textBorderColorG, L"TextBorderColorG", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_textBorderColorB, L"TextBorderColorB", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_InvertPresetOutput, L"InvertPresetOutput", pIni, L"Milkwave");
-  // WritePrivateProfileIntW(m_DisplayCoverWhenPressingB, L"mDisplayCoverWhenPressingB", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_ShowTabPreset, L"ShowTabPreset", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_ShowTabMessage, L"ShowTabMessage", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_ShowTabInOut, L"ShowTabInOut", pIni, L"Milkwave");
@@ -786,8 +913,6 @@ void CPlugin::MyWriteConfig() {
   WritePrivateProfileIntW(m_ShowTabWave, L"ShowTabWave", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_ShowTabShader, L"ShowTabShader", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_blackmode, L"BlackMode", pIni, L"Milkwave");
-  WritePrivateProfileIntW(m_CheckDirectXOnStartup, L"CheckDirectXOnStartup", pIni, L"Milkwave");
-
   WritePrivateProfileIntW(m_lyricsDisplayEnabled, L"LyricsEnabled", pIni, L"Lyrics");
   WritePrivateProfileIntW(m_bLyricsAutoLoad, L"LyricsAutoLoad", pIni, L"Lyrics");
   WritePrivateProfileIntW(m_lyricsAutoScale, L"LyricsAutoScale", pIni, L"Lyrics");
@@ -819,7 +944,9 @@ void CPlugin::MyWriteConfig() {
 
   WritePrivateProfileIntW(m_WindowBorderless, L"WindowBorderless", pIni, L"Milkwave");
   WritePrivateProfileIntW(m_WindowDesktopMode, L"WindowDesktopMode", pIni, L"Milkwave");
-  WritePrivateProfileStringW(L"Milkwave", L"DesktopModeMonitors", GetDesktopModeMonitorName(m_DesktopModeMonitor), pIni);
+  WritePrivateProfileIntW(m_bDiscordPresence, L"DiscordPresence", pIni, L"Milkwave");
+  WritePrivateProfileStringW(L"Milkwave", L"DesktopModeMonitors",
+                             GetDesktopModeMonitorSettingName(m_DesktopModeMonitor, m_DesktopModeMonitorDevice).c_str(), pIni);
   WritePrivateProfileIntW(m_bAlwaysOnTop, L"WindowAlwaysOnTop", pIni, L"Milkwave");
 
   WritePrivateProfileFloatW(m_WindowWatermarkModeOpacity, L"WindowWatermarkModeOpacity", pIni, L"Milkwave");

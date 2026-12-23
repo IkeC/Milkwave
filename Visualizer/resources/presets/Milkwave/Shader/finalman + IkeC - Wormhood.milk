@@ -118,7 +118,7 @@ comp_113=    float t = float(i) / float(NUM_SPHERES);
 comp_114=    float n = t + time * 0.25 + o * 0.5;
 comp_115=    float3 pos = float3(sin(n * 5.0) * 5.0, cos(n * 3.0) * 9.0, cos(n * 2.0) * 3.0 + 5.0);
 comp_116=    float radius = (frac(sin(t * 154.31 + 1.7) * 43758.5453) * 2.0 + 1.4) * aSz;
-comp_117=    result = smin(result, lenv(pos - smpl) - radius, 1.5);
+comp_117=    result = smin(result, lenv(pos - smpl) - radius, 2.0);
 comp_118=  }
 comp_119=
 comp_120=  return result;
@@ -190,14 +190,14 @@ comp_185=  // AUDIO: the camera only pulls back on beats, so it never ends up in
 comp_186=  fragCoord = (fragCoord - 0.5) * (1.0 + max(aDev, 0.0) * 0.6) + 0.5;
 comp_187=
 comp_188=  float3 opos = float3(4.5,sin(time * 0.4) * 3.0 + 2.0,-7.0 + time * 3.0);
-comp_189=  // CAMERA: hard push-out variant kept only for an A/B smoothness measurement
-comp_190=  for (int c = 0; c < 3; c++)
-comp_191=  {
-comp_192=    float camD = dfDist(opos, aSz);
-comp_193=    if (camD < 2.0)
-comp_194=      opos += dfNormal(opos, aSz) * (2.0 - camD);
-comp_195=    else
-comp_196=      c = 3;
+comp_189=  // CAMERA: smooth avoidance - the clearance field uses a smooth minimum, so the push direction
+comp_190=  // eases between bodies instead of snapping; the wide falloff keeps the correction gentle.
+comp_191=  for (int c = 0; c < 4; c++)
+comp_192=  {
+comp_193=    float camD = dfClear(opos, aSz);
+comp_194=    float push = 1.0 - smoothstep(0.0, 3.2, camD);
+comp_195=    if (push > 0.001)
+comp_196=      opos += dfClearNormal(opos, aSz) * push * 1.0;
 comp_197=  }
 comp_198=  float3 pos = opos;
 comp_199=  float3 dir = normalize(float3((fragCoord.x - 0.5) * texsize.x / texsize.y, 0.5 - fragCoord.y, 1.0));

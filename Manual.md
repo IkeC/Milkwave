@@ -32,15 +32,15 @@ CPU and GPU usage are displayed at the bottom right if enabled. Click the "Milkw
 
 Send a preset from the drop-down list to display in the Visualizer using "Send". The list will show the presets from _presets/Milkwave_ by default. You can fill the list using the buttons "Tags", "File" and "Dir".
 
-**Transition** selects the blend pattern used for preset changes. **Random** lets the Visualizer choose a pattern; the fixed entries correspond to `Mixtype` 0-20 in _settings.ini_. Pressing T in the Visualizer cycles through the same list, shows a notification, and updates the Remote.
+**Transition** selects the blend pattern used for preset changes. **Random** lets the Visualizer choose a pattern; the fixed entries correspond to `Mixtype` 0-20 in _settings.ini_. Pressing T in the Visualizer cycles through the same list forward, Shift+T backward, shows a notification, and updates the Remote. A preset change always fades in real time, whatever the Time factor is, so slowing down or freezing the animation never stalls or stretches a transition.
 
 The currently playing Visualizer preset is displayed after the "Running" label. After "Tags" you can supply your own set of tags describing the current preset, separated by comma. If "Running" is checked, the tags are loaded (and saved to) the currently running preset, if it is unchecked the preset from the drop-down list in the first line is used. Click "Save" to save the tag information to tags-remote.json.
 
 Your most used tags are displayed as buttons automatically after the "Most used" label. Note that you may delete the file _tags-remote.json_ anytime if you want to start from scratch.
 
-At the bottom, the "Preset" row controls when and how presets change. "Random" toggles between random and sequential preset order (same as pressing "R" in the Visualizer). "Locked" freezes the current preset (same as pressing "~" in the Visualizer) so that nothing changes it automatically; the preset starts unlocked (settings.ini:bPresetLockOnAtStartup), and while it is locked both "Song" and "After" are disabled. "Song" changes the preset whenever the played track changes (same as pressing Ctrl+A in the Visualizer, settings.ini:ChangePresetWithSong); it replaces the "After" interval, so while "Song" is enabled presets follow the song only and the "After" number box is disabled. "After" is the number of seconds until the next preset change (settings.ini:fTimeBetweenPresets); note that the blending time and a random extra are added to determine the actual duration (settings.ini:fBlendTimeAuto and fTimeBetweenPresetsRand). 
+At the bottom, the "Preset" row controls when and how presets change. "Random" toggles between random and sequential preset order (same as pressing "R" in the Visualizer). "Song" and "Time" are mutually exclusive: checking one unchecks the other. With "Time" checked the preset is unlocked and changes automatically after the interval in the number box next to it (settings.ini:fTimeBetweenPresets; note that the blending time and a random extra are added to determine the actual duration, settings.ini:fBlendTimeAuto and fTimeBetweenPresetsRand). With "Song" checked the preset is unlocked and changes whenever the played track changes (same as pressing Ctrl+A in the Visualizer, settings.ini:ChangePresetWithSong); it replaces the interval, so the number box is disabled. When both "Song" and "Time" are unchecked the preset is locked (same as pressing "~" in the Visualizer) so that nothing changes it automatically. The startup state follows settings.ini:bPresetLockOnAtStartup and ChangePresetWithSong.
 
-The "Display" toggles control what is shown when the track changes: "Track" displays the song info (same as pressing Ctrl+B in the Visualizer, settings.ini:SongInfoPollingEnabled), and "Cover" displays the cover art whenever the song changes (same as pressing Ctrl+C in the Visualizer, settings.ini:DisplayCover). Long artist, title, album or preset-name lines are truncated with an ellipsis so they stay on screen. "Preset" shows the preset info for 6.5 seconds by default on every preset change while the preset info is not shown permanently (same as pressing Ctrl+F4 in the Visualizer, settings.ini:PresetInfoOnChange and PresetInfoOnChangeSeconds). This toggle has no effect when preset info is shown permanently with F4.
+The "Preset", "Song" and "Cover" dropdowns each offer "Always", "Song Change" and "Off". For preset info, "Always" keeps the info visible (same as F4), while "Song Change" displays it briefly after each preset change; Ctrl+P cycles these options, and Ctrl+F4 selects "Song Change" or "Off" (when "Always" is active, it switches to "Song Change"). For song info, "Always" pins the current info on screen, while "Song Change" displays it briefly when the track changes; Ctrl+B cycles the dropdown options. For cover art, "Always" keeps the current cover visible continuously and replaces it on track change, while "Song Change" displays it briefly after a track change; Ctrl+C cycles these display options. Press C (or Ctrl+Alt+C) to cycle the cover style: Corner (small), Corner (medium), Corner (large), Fullscreen (proportional fit with a 5% border that avoids the taskbar in Desktop Mode), Fullscreen (Move), DVD Video (medium), and DVD Video (large); both DVD Video sizes bounce off screen edges at a reduced speed. Fullscreen (Move) shows the cover at full-cover size right away (for any artwork aspect) and keeps slowly zooming in and out while drifting randomly in x and y within the covered margin, so the preset never shows through; in "Always" mode a new track's cover replaces the old one in place without restarting that motion. If cover display is enabled, C immediately refreshes and previews the current artwork using the new style. Pressing B (or Ctrl+Space, or the middle mouse button) shows the song info and the cover again, unless cover display is off. Cover size and position can also be selected with the style dropdown next to the "Cover" dropdown in the Preset row; the number box beside it sets the cover opacity in percent (90% by default, settings.ini:CoverOpacity). Long artist, title, album or preset-name lines are truncated with an ellipsis so they stay on screen.
 
 The Remote keeps these toggles in sync with the Visualizer, so changing them on either side updates the other. Controls that have no effect in the current state are disabled - hover them to see a tooltip explaining why.
 
@@ -77,6 +77,22 @@ The "Window" label shows the window title of the Visualizer that the Remote will
 Check "DX12" to use the MDropDX12 Visualizer instead of the standard Milkwave Visualizer. In this mode, commands are sent via named pipe rather than window messages. The configurable executable names are stored in _settings-remote.json_ as _VisualizerExe_ and _VisualizerExeDX12_.
 
 Your audio input and output devices are displayed after the "Device" label. If you don't wish to see input devices (such as microphones), set _settings.ini:IncludeInputDevices=0_. Use "Set" to set the Visualizer input source to the selected device. Use Ctrl+D in the Visualizer window to display the currently active device.
+
+### HDR output
+
+The HDR controls are in the "In/Out" tab. Before enabling HDR, turn on HDR for the Visualizer's display in Windows Settings. HDR output also requires a compatible HDR display and a windowed DX9 renderer. Use "Active" in the Remote, or press Ctrl+Alt+H in the Visualizer, to toggle HDR output. If HDR cannot be started, the Visualizer reports the reason and continues in SDR. The shipped _settings.ini_ sets `bHdrEnabled=detect`, which enables HDR automatically when Windows reports HDR on the display the window opens on; an explicit `0` or `1` overrides that, and toggling HDR yourself replaces `detect` with your choice.
+
+Select "Config" to open the HDR calibration window. "Apply" sends the values to the running Visualizer immediately and saves them in the `[Settings]` section of its _settings.ini_; the window stays open so you can adjust and apply again. "Reset defaults" restores all fields, and double-clicking an individual value label restores just that field. Close the window with "Close" when finished.
+
+The calibration fields are:
+
+- **Reference white (nits):** HDR reference-white luminance; `0` follows the value reported by Windows.
+- **Display peak (nits):** maximum display luminance; `0` follows display metadata. When both values are nonzero, display peak must be at least reference white.
+- **Highlight strength:** how strongly preset colors above SDR white expand into HDR headroom; `0` disables this expansion.
+- **Highlight compression:** controls highlight roll-off; higher values compress over-range highlights more.
+- **Title/custom message brightness** and **Lyrics brightness:** linear brightness multipliers for HDR text and lyrics.
+
+The Config window needs the current settings from one connected Visualizer. Turn off "Multi" and connect through the local named pipe before opening it; TCP connections do not provide the settings snapshot needed by the window. You can also edit the HDR keys directly in the Visualizer's _settings.ini_.
 
 Use "Amp" to amplify the virtual audio level for the Visualizer, eg. if you feel the preset should react more to your music. If "Link" is checked, left and right audio channels are amplified equally.
 
@@ -122,7 +138,13 @@ The wire protocol itself - framing, the `AUTH` handshake, every command and the 
 
 ## Tab "Settings"
 
-Change the internal "Time", "FPS" and "Frame" values that the Visualizer sends to the preset. This may speed up, slow down or otherwise change the behaviour of the preset, depending on how the preset is built and how (or if) it uses any of these variables.
+The "Time", "FPS" and "Frame" boxes change the values the Visualizer sends to the preset, so the effect depends on how the preset is built:
+
+- **Time** scales the animation clock (1 = normal, 0 = frozen). Everything that reads `time` follows it: per-frame and per-pixel equations, shape and wave code, and the `time` and `progress` values of the warp and comp shaders. Notifications, messages, song titles, preset info, lyrics, the album cover and the cross-fade between presets keep their real-time timing and are not slowed down. In the Visualizer, Ctrl+T slows down and Shift+Ctrl+T speeds up the Time factor in steps of 0.05 (from 0 to 4), and Ctrl+Alt+T returns it to normal speed; the Remote's Time box steps by the same 0.05. The current factor is shown as a notification - also when it is changed here in the Remote - and in the N-key per-frame monitor. Changes made in either place update the other, and the factor is saved as `[Settings] fTimeFactor` in the Visualizer's _settings.ini_, so the next start continues with the same speed.
+- **Frame** is how many frames are added to the internal frame counter per rendered frame (whole numbers, 1 = normal). It only changes preset code that uses the `frame` variable, for example `frame%60` counters or frame-based colour cycling.
+- **FPS** is the frame rate that preset code assumes; the real frame rate is unchanged. Preset code divides per-second rates by `fps`, so values below 1 make those presets move faster and values above 1 slower.
+
+None of the three changes the speed of the feedback loop — the warp/comp shader chain that transforms the previous frame (decay, blur, motion blur, echo). That chain advances exactly one step per rendered frame, so presets whose look comes mainly from it, like _Beatdrop2077.006 Isosceles River_, hardly react to Time; only lowering the actual frame rate makes them appear slower. Presets that animate through `time`- or `frame`-driven equations (rotation, zoom, shape movement, camera drift) respond fully.
 
 The "Intensity", "Shift" and "Version" values can be read by presets that support the Milkwave specific vis_intensity, vis_shift and vis_version variables (see below). As above, you can change these values live while a preset is running.
 
@@ -130,19 +152,19 @@ With "Hue", "Saturation" and "Brightness", you can change the overall color tone
 
 With the "Quality" setting, you can reduce the size of the backbuffer used for rendering, eg. a quality factor of 0.5 will render to an internal buffer with half the width and height of your Visualizer window. This will improve performance on slower systems, but will also reduce visual quality. A low quality may also yield in a pixellated look, giving a nice retro effect. Note that the quality setting will be ignored if "Fixed" Spout resolution is used.
 
-At reduced quality, messages, notifications, menus, song titles and lyrics are still drawn at the full window resolution in a separate screen overlay, so they stay sharp while the preset itself keeps the lower internal resolution. Spout output and screenshots contain the lower-resolution copy with the same text. Text and lyrics burn-in effects remain part of the preset and are not affected by the overlay.
+At reduced quality, messages, notifications, menus, song titles, lyrics and the album cover are still drawn at the full window resolution in a separate screen overlay, so they stay sharp while the preset itself keeps the lower internal resolution. The same applies with HDR output, where the texts are drawn into the HDR frame after the reduced preset image has been stretched. Spout output and screenshots contain the lower-resolution copy with the same text and cover. Text and lyrics burn-in effects remain part of the preset and are not affected by the overlay.
 
 If you select "Auto", Milkwave tries to make the "perceived" Visualizer quality similar on different window sizes by adjusting the backbuffer size accordingly.
 
 "Invert" inverts the colors of the preset output while leaving the text overlays (song titles, messages, lyrics) unaffected — useful for light-on-dark environments. This is a global setting stored as _InvertPresetOutput_ in the _Milkwave_ section of _settings.ini_, independent of the per-preset "Invert" filter on the Wave tab.
 
-"Textborder" sets the outline thickness used for messages and notifications in the Visualizer (default 2, 0 turns the outline off). The outline color is configured directly in _settings.ini_ with the _TextBorderColorR/G/B_ keys in the _Milkwave_ section (black by default); the thickness itself is stored as _TextBorder_.
+"Textborder" sets the outline thickness used for messages and notifications in the Visualizer (default 2, 0 turns the outline off). The outline color is configured directly in _settings.ini_ with the _TextBorderColorR/G/B_ keys in the _Milkwave_ section (black by default); the thickness itself is stored as _TextBorder_. The "Cover" controls next to it draw a border around the album cover: the number box sets the width in pixels (0 turns it off, 2 px by default, up to 16) and the color panel chooses the color. The border fades with the cover's own opacity and is stored in _settings.ini_ as _CoverBorder_ and _CoverBorderColorR/G/B_.
 
 Keep in mind that many settings can be automated using script commands in the _script-default.txt_ file or your own script files. See the comments in _script-default.txt_ for details. They can also be MIDI-controlled (see below).
 
 For [Spout](https://spout.zeal.co/), you can set the output to a "Fixed" resolution instead of the Visualizer window size. This may be useful if you want to use Milkwave as a source for other applications that expect a certain resolution. The Visualizer window will then use the fixed backbuffer size and aspect ratio for display.
 
-"Compile" allows you to precompile the shaders defined in _precompile.txt_. This will usually take 3-5 minutes and happen in the background. You may also "Clear" the cache, which will simply remove all files from the _cache_ folder. This may be useful if you want to reset all shaders to be recompiled, eg. after a Milkwave update. If you switch to a shader preset that is not cached yet, the current preset keeps playing while it compiles in the background. If compilation takes longer than one second, a "Compiling <name>" notification shows the preset being prepared.
+"Compile" allows you to precompile the shaders defined in _precompile.txt_. This will usually take 3-5 minutes and happen in the background. You may also "Clear" the cache, which will simply remove all files from the _cache_ folder. This may be useful if you want to reset all shaders to be recompiled, eg. after a Milkwave update. If you switch to a shader preset that is not cached yet, the current preset keeps playing while it compiles in the background. If compilation takes longer than one second, a "Compiling <name>" notification shows the preset being prepared. The same happens for the first preset of a session - a preset file double-clicked in Explorer, or the configured startup preset - so a slow preset shows "Compiling <name>" on a dark window instead of leaving you with a frozen, empty Visualizer; ESC cancels the pending preset. A preset that is cached or compiles quickly is still applied before the window appears, so starting Milkwave does not flash a black screen. Releases ship the cache for their slowest presets, so those start without a compile delay; cached shaders are translated for your graphics card when they are first used, and an entry that does not fit your card or a preset that was edited since is simply compiled again.
 
 With FFT you may control equalizer attack and decay values for presets supporting FFT functions *get_fft(pos)* and *get_fft_hz(freq)*, such as _IkeC - Equalizer.milk_ from the _Milkwave_ presets folder. *get_fft_peak_hz(freq)* is exclusive to Milkwave.
 
@@ -279,16 +301,16 @@ Milkwave Visualizer is based on MilkDrop2, supporting all its options and settin
 Milkwave 3 introduced these addtional variables for preset authors to use:
 -  _bass_smooth, mid_smooth, treb_smooth, vol_smooth_
 
-These provide much more softed versions than the standard _\*\_att_ variables, meaning the value change is much more subtle between each frame. If you want to use them in your preset but also stay compatible with other MilkDrop based visualizers, you can use the following code snippet:
+These provide much more softed versions than the standard _\*\_att_ variables, meaning the value change is much more subtle between each frame.
+
+All Milkwave-only variables - _bass_smooth, mid_smooth, treb_smooth, vol_smooth, vis_intensity, vis_shift, vis_version_ - exist only in Milkwave (they are defines in Milkwave's _include.fx_). Other MilkDrop based visualizers do not know them, so **every use of them has to be inside an `#ifdef vis_version` block**; if _vis_version_ is not available, the preset must not reference any of them and should behave like its version 2. The Shader presets shipped with Milkwave all follow this pattern:
 ```
-#ifndef bass_smooth
-#define bass_smooth bass_att
-#endif
-```
-Or wrap your code in a conditional block:
-```
-#ifdef bass_smooth
-float3 myColor = float3(sin(bass_smooth)+1, 0, 0);
+#ifdef vis_version
+  if ((int)vis_version == 1)      myColor = float3(sin(bass_smooth)+1, 0, 0);
+  else if ((int)vis_version == 2) myColor = float3(sin(bass_att)+1, 0, 0);
+  else                            myColor = float3(1, 0, 0);
+#else
+  myColor = float3(sin(bass_att)+1, 0, 0);   // everywhere else: the version 2 look
 #endif
 ```
 ## Guarding Milkwave-only variables
@@ -315,12 +337,7 @@ Presets can use these variables to modify the intensity or other appearance aspe
 
 See the Shader presets included with Milkwave for examples that make use of these parameters.
 
-As with the _smooth parameters above, you may want to use defines like this in your preset to stay compatible with other MilkDrop based visualizers:
-```
-#ifndef vis_intensity
-#define vis_intensity 1
-#endif
-```
+As with the _smooth parameters above, these variables (and _vis_version_ itself) are only available in Milkwave: keep every use of them inside an `#ifdef vis_version` block and write the version 2 look into the `#else` branch, so the preset still compiles and reacts in other MilkDrop based visualizers. Do not rely on `#ifndef vis_intensity` / `#define vis_intensity 1` - that leaves the names in the preset for the other visualizers to choke on.
 
 ## "colshift_hue", "colshift_saturation" and "colshift_brightness" preset variables
 

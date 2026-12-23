@@ -139,9 +139,15 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "shell_defines.h"
 #include "resource.h"
 #include "wasabi.h"
+#include <cmath>
 #include <multimon.h>
 #include "AutoCharFn.h"
 #include <mmsystem.h>
+#include "plugin.h"
+#include "plugin_internals.h"
+#pragma comment(lib, "comctl32.lib")
+
+extern CPlugin g_plugin;
 #pragma comment(lib, "winmm.lib")   // for timeGetTime
 #pragma comment(lib, "user32.lib")  // ensure GetSystemMetrics (user32) is linked
 
@@ -301,7 +307,27 @@ int CPluginShell::GetFrame() {
   return m_frame;
 };
 float CPluginShell::GetTime() {
-  return (float)(m_time * m_timeFactor);
+  return (float)(m_time * m_timeFactor + m_timeOffset);
+};
+float CPluginShell::GetRealTime() {
+  return (float)m_wallTime;
+};
+bool CPluginShell::SetTimeFactor(float factor) {
+  if (!std::isfinite(factor))
+    return false;
+
+  const double currentTime = m_time * m_timeFactor + m_timeOffset;
+  m_timeFactor = factor;
+  m_timeOffset = currentTime - m_time * factor;
+  return true;
+};
+bool CPluginShell::SetAnimationTime(float time) {
+  if (!std::isfinite(time) || time < 0.0f || time >= 250000.0f)
+    return false;
+  m_time = time;
+  m_timeOffset = 0.0;
+  OnAnimationTimeChanged();
+  return true;
 };
 float CPluginShell::GetFps() {
   return m_fps * m_fpsFactor;
@@ -420,6 +446,24 @@ int CPluginShell::GetItalicFontHeight() {
   }
   return m_italic_font_height;
 };
+LPD3DXFONT CPluginShell::GetInfoMonitorFont() {
+  if (m_bRenderFullResText && m_info_monitor_font_full) {
+    return m_info_monitor_font_full;
+  }
+  if (m_info_monitor_font) {
+    return m_info_monitor_font;
+  }
+  return GetFont(SIMPLE_FONT);
+}
+int CPluginShell::GetInfoMonitorFontHeight() {
+  if (m_bRenderFullResText && m_info_monitor_font_full) {
+    return m_info_monitor_font_height_full;
+  }
+  if (m_info_monitor_font) {
+    return m_info_monitor_font_height;
+  }
+  return GetFontHeight(SIMPLE_FONT);
+}
 char* CPluginShell::GetDriverFilename() {
   if (m_lpDX)
     return m_lpDX->GetDriver();
@@ -772,6 +816,23 @@ int CPluginShell::AllocateFonts(IDirect3DDevice9* pDevice) {
   SetRect(&italicRect, 0, 0, 1024, 1024);
   m_italic_font_height = m_italic_font->DrawText(NULL, "M", -1, &italicRect, DT_CALCRECT, 0xFFFFFFFF);
 
+  // Scaled-down copy of the system font for the debug info ('N') overlay.
+  int infoFontSize = (int)(m_fontinfo[SIMPLE_FONT].nSize * INFO_MONITOR_FONT_SCALE);
+  if (!IsSpoutActiveAndFixed()) {
+    infoFontSize = (int)(infoFontSize * m_fRenderQuality);
+  }
+  if (D3DXCreateFontW(pDevice, infoFontSize, infoFontSize * 4 / 10,
+                      m_fontinfo[SIMPLE_FONT].bBold ? 900 : 400, 1,
+                      m_fontinfo[SIMPLE_FONT].bItalic,
+                      DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                      m_fontinfo[SIMPLE_FONT].bAntiAliased ? ANTIALIASED_QUALITY : DEFAULT_QUALITY,
+                      DEFAULT_PITCH, m_fontinfo[SIMPLE_FONT].szFace, &m_info_monitor_font) == D3D_OK) {
+    m_info_monitor_font_height = infoFontSize;
+  } else {
+    m_info_monitor_font = NULL;
+    m_info_monitor_font_height = 0;
+  }
+
   // Full-resolution fonts for the screen text overlay (draws on top of the
   // low-resolution preset backbuffer without changing render quality).
   for (i = 0; i < NUM_BASIC_FONTS + NUM_EXTRA_FONTS; i++) {
@@ -803,6 +864,18 @@ int CPluginShell::AllocateFonts(IDirect3DDevice9* pDevice) {
         m_italic_font_full->DrawText(NULL, "M", -1, &fullItalicRect, DT_CALCRECT, 0xFFFFFFFF);
   }
 
+  const int fullInfoFontSize = (int)(m_fontinfo[SIMPLE_FONT].nSize * INFO_MONITOR_FONT_SCALE);
+  if (D3DXCreateFontW(pDevice, fullInfoFontSize, fullInfoFontSize * 4 / 10,
+                      m_fontinfo[SIMPLE_FONT].bBold ? 900 : 400, 1,
+                      m_fontinfo[SIMPLE_FONT].bItalic,
+                      DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                      m_fontinfo[SIMPLE_FONT].bAntiAliased ? ANTIALIASED_QUALITY : DEFAULT_QUALITY,
+                      DEFAULT_PITCH, m_fontinfo[SIMPLE_FONT].szFace, &m_info_monitor_font_full) != D3D_OK) {
+    m_info_monitor_font_full = NULL;
+  } else {
+    m_info_monitor_font_height_full = fullInfoFontSize;
+  }
+
   // get actual font heights
   for (i = 0; i < NUM_BASIC_FONTS + NUM_EXTRA_FONTS; i++) {
     RECT r;
@@ -819,6 +892,10 @@ void CPluginShell::CleanUpFonts() {
   m_italic_font_height = 0;
   SafeRelease(m_italic_font_full);
   m_italic_font_height_full = 0;
+  SafeRelease(m_info_monitor_font);
+  m_info_monitor_font_height = 0;
+  SafeRelease(m_info_monitor_font_full);
+  m_info_monitor_font_height_full = 0;
   for (int i = 0; i < NUM_BASIC_FONTS + NUM_EXTRA_FONTS; i++) {
     SafeRelease(m_d3dx_font[i]);
     SafeRelease(m_d3dx_font_full[i]);
@@ -870,6 +947,7 @@ int CPluginShell::AllocateDX9Stuff() {
 
 void CPluginShell::CleanUpDX9Stuff(int final_cleanup) {
   ResetFullResTextOverlay();
+  g_plugin.m_hdr.Reset();
 
   // ALWAYS unbind the textures before releasing textures,
   // otherwise they might still have a hanging reference!
@@ -980,12 +1058,16 @@ void CPluginShell::OnUserResizeWindow() {
         UpdateBackBufferTracking(d3dPp.BackBufferWidth, d3dPp.BackBufferHeight);
 
         LPDIRECT3DDEVICE9EX pDevice = GetDevice();
+        HRESULT resetResult = E_FAIL;
         if (pDevice) {
           __try {
-            pDevice->Reset(&d3dPp);
+            resetResult = pDevice->Reset(&d3dPp);
           } __except (EXCEPTION_EXECUTE_HANDLER) {
             // Ignore
           }
+        }
+        if (SUCCEEDED(resetResult)) {
+          ReapplyWindowOpacityAfterDeviceReset();
         }
       }
       // if (m_lpDX->m_REAL_client_width != new_REAL_client_w || m_lpDX->m_REAL_client_height != new_REAL_client_h) {
@@ -1183,6 +1265,8 @@ int CPluginShell::PluginPreInitialize(HWND hWinampWnd, HINSTANCE hWinampInstance
   // m_screenmode: set at end (derived setting)
   m_frame = 0;
   m_time = 0;
+  m_wallTime = 0.0;
+  m_timeOffset = 0.0;
   m_fps = 60;
   m_hInstance = hWinampInstance;
   m_lpDX = NULL;
@@ -1637,6 +1721,7 @@ void CPluginShell::ReleaseFullResTextOverlay() {
   m_nFullResOverlayWidth = 0;
   m_nFullResOverlayHeight = 0;
   m_bFullResTextOverlayActive = false;
+  m_bHdrFullResTextOverlay = false;
 }
 
 void CPluginShell::EnsureFullResTextOverlay() {
@@ -1647,6 +1732,17 @@ void CPluginShell::EnsureFullResTextOverlay() {
     m_bFullResOverlayCreationFailed = false;
     return;
   }
+
+  if (g_plugin.m_bHdrEnabled) {
+    // HDR composites the frame itself: the reduced preset scene is stretched into the
+    // display-sized surface and the texts are drawn there, so the extra presentation
+    // swap chain is not used.
+    ReleaseFullResTextOverlay();
+    m_bFullResOverlayCreationFailed = false;
+    m_bHdrFullResTextOverlay = g_plugin.m_hdr.NeedsFullResOverlay();
+    return;
+  }
+  m_bHdrFullResTextOverlay = false;
 
   const int width = m_lpDX->m_client_width;
   const int height = m_lpDX->m_client_height;
@@ -1697,7 +1793,19 @@ void CPluginShell::EnsureFullResTextOverlay() {
 }
 
 void CPluginShell::CopyBackBufferToFullResOverlay() {
-  if (!m_bFullResTextOverlayActive || !m_lpFullResOverlaySwapChain || !m_lpDX || !m_lpDX->m_lpDevice) {
+  if (!m_lpDX || !m_lpDX->m_lpDevice) {
+    return;
+  }
+
+  if (g_plugin.m_bHdrEnabled) {
+    // HDR owns the presentation surface; snapshot the clean preset frame for its
+    // full-resolution text pass instead.
+    if (m_bHdrFullResTextOverlay)
+      g_plugin.m_hdr.CaptureFullResOverlay(m_lpDX->m_lpDevice);
+    return;
+  }
+
+  if (!m_bFullResTextOverlayActive || !m_lpFullResOverlaySwapChain) {
     return;
   }
 
@@ -1733,7 +1841,45 @@ void CPluginShell::PresentFullResTextOverlay() {
   }
 }
 
+void CPluginShell::RenderFullResTextOverlays() {
+  const int fullLeft = TEXT_MARGIN + GetCanvasMarginX();
+  const int fullRight = GetWidth() - TEXT_MARGIN - GetCanvasMarginX();
+  const int fullTop = TEXT_MARGIN + GetCanvasMarginY();
+  const int fullBottom = GetHeight() - TEXT_MARGIN - GetCanvasMarginY();
+
+  m_upper_left_corner_y = fullTop;
+  m_upper_right_corner_y = fullTop;
+  m_lower_left_corner_y = fullBottom;
+  m_lower_right_corner_y = fullBottom;
+  m_left_edge = fullLeft;
+  m_right_edge = fullRight;
+
+  PrepareFor2DDrawing_B(GetDevice(), GetWidth(), GetHeight());
+
+  m_bRenderFullResText = true;
+  RenderFullResOverlayExtras(GetWidth(), GetHeight());
+  RenderBuiltInTextMsgs();
+  MyRenderUI(&m_upper_left_corner_y, &m_upper_right_corner_y,
+             &m_lower_left_corner_y, &m_lower_right_corner_y,
+             m_left_edge, m_right_edge);
+  RenderPlaylist();
+  m_text.DrawNowOverlay();
+  if (m_show_help > 0)
+    RenderHelpScreen();
+  m_bRenderFullResText = false;
+}
+
 void CPluginShell::DrawAndDisplay(int redraw) {
+  // settings.ini is read before the log file is available, so report the HDR auto-detect result
+  // here, once. This makes "HDR did not turn on" reports diagnosable.
+  if (g_plugin.m_bHdrDetect && !g_plugin.m_bHdrDetectLogged) {
+    g_plugin.m_bHdrDetectLogged = true;
+    if (g_plugin.milkwave)
+      g_plugin.milkwave->LogInfo(g_plugin.m_bHdrEnabled
+                                     ? L"HDR auto-detect: display reports HDR, HDR output enabled"
+                                     : L"HDR auto-detect: display reports SDR, HDR output off");
+  }
+
   int cx = m_vjd3d9_device ? m_nTextWndWidth : m_lpDX->m_client_width;
   int cy = m_vjd3d9_device ? m_nTextWndHeight : m_lpDX->m_client_height;
 
@@ -1774,9 +1920,28 @@ void CPluginShell::DrawAndDisplay(int redraw) {
     m_left_edge = m_right_edge = -99999;
   }
 
+  IDirect3DDevice9* pDevice = m_lpDX->m_lpDevice;
+  bool hdrFrameStarted = false;
+  if (g_plugin.m_bHdrEnabled && g_plugin.CanAttemptHdr()) {
+    const bool presenterWasActive = g_plugin.m_hdr.Active();
+    std::wstring reason;
+    if (g_plugin.m_hdr.Prepare(pDevice, GetPluginWindow(), reason) &&
+        g_plugin.m_hdr.BeginFrame(pDevice)) {
+      hdrFrameStarted = true;
+      g_plugin.OnHdrStarted();
+      if (!presenterWasActive)
+        g_plugin.SendSettingsInfoToMilkwaveRemote();
+    } else {
+      if (reason.empty())
+        reason = L"HDR frame initialization failed; SDR output restored.";
+      g_plugin.HandleHdrFailure(reason);
+    }
+  }
+
   EnsureFullResTextOverlay();
 
-  if (D3D_OK == m_lpDX->m_lpDevice->BeginScene()) {
+  const bool sceneStarted = D3D_OK == pDevice->BeginScene();
+  if (sceneStarted) {
     MyRenderFn(redraw);
 
     PrepareFor2DDrawing_B(GetDevice(), GetWidth(), GetHeight());
@@ -1795,39 +1960,26 @@ void CPluginShell::DrawAndDisplay(int redraw) {
     if (!m_vjd3d9_device && m_show_help > 0)
       RenderHelpScreen();
 
-    if (m_bFullResTextOverlayActive && !m_vjd3d9_device && m_lpFullResOverlaySwapChain) {
+    // Full-resolution text pass. SDR presents it through an extra swap chain; HDR draws it into
+    // the display-sized composition surface that is presented instead of the reduced frame.
+    const bool hdrOverlay = m_bHdrFullResTextOverlay && hdrFrameStarted;
+    if ((hdrOverlay || (m_bFullResTextOverlayActive && m_lpFullResOverlaySwapChain)) && !m_vjd3d9_device) {
       IDirect3DSurface9* pMainTarget = NULL;
       IDirect3DSurface9* pOverlayTarget = NULL;
-      if (SUCCEEDED(m_lpDX->m_lpDevice->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pMainTarget)) &&
-          SUCCEEDED(m_lpFullResOverlaySwapChain->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &pOverlayTarget)) &&
-          SUCCEEDED(m_lpDX->m_lpDevice->SetRenderTarget(0, pOverlayTarget))) {
-        const int fullLeft = TEXT_MARGIN + GetCanvasMarginX();
-        const int fullRight = GetWidth() - TEXT_MARGIN - GetCanvasMarginX();
-        const int fullTop = TEXT_MARGIN + GetCanvasMarginY();
-        const int fullBottom = GetHeight() - TEXT_MARGIN - GetCanvasMarginY();
+      bool overlayReady = false;
+      if (hdrOverlay) {
+        overlayReady = g_plugin.m_hdr.BeginFullResOverlay(pDevice);
+      } else if (SUCCEEDED(m_lpDX->m_lpDevice->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pMainTarget)) &&
+                 SUCCEEDED(m_lpFullResOverlaySwapChain->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &pOverlayTarget)) &&
+                 SUCCEEDED(m_lpDX->m_lpDevice->SetRenderTarget(0, pOverlayTarget))) {
+        overlayReady = true;
+      }
+      if (overlayReady) {
+        RenderFullResTextOverlays();
 
-        m_upper_left_corner_y = fullTop;
-        m_upper_right_corner_y = fullTop;
-        m_lower_left_corner_y = fullBottom;
-        m_lower_right_corner_y = fullBottom;
-        m_left_edge = fullLeft;
-        m_right_edge = fullRight;
-
-        PrepareFor2DDrawing_B(GetDevice(), GetWidth(), GetHeight());
-
-        m_bRenderFullResText = true;
-        RenderFullResOverlayExtras(GetWidth(), GetHeight());
-        RenderBuiltInTextMsgs();
-        MyRenderUI(&m_upper_left_corner_y, &m_upper_right_corner_y,
-                   &m_lower_left_corner_y, &m_lower_right_corner_y,
-                   m_left_edge, m_right_edge);
-        RenderPlaylist();
-        m_text.DrawNowOverlay();
-        if (m_show_help > 0)
-          RenderHelpScreen();
-        m_bRenderFullResText = false;
-
-        if (pMainTarget) {
+        if (hdrOverlay) {
+          g_plugin.m_hdr.EndFullResOverlay(pDevice);
+        } else if (pMainTarget) {
           m_lpDX->m_lpDevice->SetRenderTarget(0, pMainTarget);
         }
       }
@@ -1835,7 +1987,14 @@ void CPluginShell::DrawAndDisplay(int redraw) {
       if (pMainTarget) pMainTarget->Release();
     }
 
-    m_lpDX->m_lpDevice->EndScene();
+    pDevice->EndScene();
+  }
+
+  if (hdrFrameStarted) {
+    if (!sceneStarted || !g_plugin.m_hdr.EndFrame(pDevice)) {
+      g_plugin.HandleHdrFailure(L"HDR frame composition failed; SDR output restored.");
+      hdrFrameStarted = false;
+    }
   }
 
   // VJ Mode:
@@ -1876,8 +2035,23 @@ void CPluginShell::DrawAndDisplay(int redraw) {
 
   if (m_vjd3d9_device && !m_hidden_textwnd)
     m_vjd3d9_device->Present(NULL, NULL, NULL, NULL);
-}
 
+  if (hdrFrameStarted) {
+    std::wstring reason;
+    // In Desktop Mode the window is a layered child of Explorer's WorkerW. Windows applies
+    // that alpha to the window itself but not to the HDR child's flip-model swap chain, so
+    // the window opacity has to fade the HDR image instead (otherwise 1% still looks opaque).
+    const float hdrOpacity = g_plugin.m_bDesktopMode ? WindowOpacityToAlpha(g_plugin.fOpacity) : 1.0f;
+    if (!g_plugin.m_hdr.Present(pDevice, hdrOpacity, reason)) {
+      g_plugin.HandleHdrFailure(reason.empty() ? L"HDR presentation failed; SDR output restored." : reason);
+    } else if (g_plugin.milkwave) {
+      // Logged once per presenter: proves whether the HDR surface holds an image or is black.
+      const std::wstring check = g_plugin.m_hdr.TakeContentCheck();
+      if (!check.empty())
+        g_plugin.milkwave->LogInfo(check);
+    }
+  }
+}
 void CPluginShell::EnforceMaxFPS() {
   int max_fps = m_max_fps_w;
 
@@ -1979,6 +2153,8 @@ void CPluginShell::DoTime() {
   if (m_frame == 0) {
     m_fps = 60;
     m_time = 0;
+    m_wallTime = 0.0;
+    m_timeOffset = 0.0;
     m_time_hist_pos = 0;
   }
 
@@ -2009,11 +2185,18 @@ void CPluginShell::DoTime() {
   int slots_to_look_back = (m_high_perf_timer_freq.QuadPart == 0) ? TIME_HIST_SLOTS : TIME_HIST_SLOTS / 2;
 
   m_time += 1.0f / m_fps;
-  if (m_time >= 250000)
+  // Monotonic clock for display overlays and transitions: it follows real elapsed time, so it
+  // ignores the time factor, SetAnimationTime() and the 250000 s wrap of the animation clock.
+  m_wallTime += 1.0f / m_fps;
+  bool animationTimeReset = false;
+  if (m_time >= 250000) {
     m_time = 0;  // Reset the time variable after 250000 seconds.
+    m_timeOffset = 0.0;
+    animationTimeReset = true;
+  }
 
-  if ((GetAsyncKeyState(VK_CONTROL) & 0x8000) && (GetAsyncKeyState('T') & 0x8000))
-    m_time = 0;
+  if (animationTimeReset)
+    OnAnimationTimeChanged();
 
   // timekeeping goals:
   //    1. keep 'm_time' increasing SMOOTHLY: (smooth animation depends on it)
@@ -2583,6 +2766,7 @@ LRESULT CPluginShell::PluginShellWindowProc(HWND hWnd, unsigned uMsg, WPARAM wPa
           OnUserResizeWindow();
       }
 
+      g_plugin.m_hdr.ResizeChildToParent();
       break;
 
     case WM_ENTERSIZEMOVE:
@@ -3090,18 +3274,56 @@ void CPluginShell::ResetBufferAndFonts() {
   // A device Reset invalidates additional swap-chain back buffers, so the
   // full-resolution text overlay must be recreated afterwards.
   ResetFullResTextOverlay();
+  // The HDR presenter owns default-pool textures and a swap chain that the
+  // Reset would invalidate; keep its last frame visible until the replacement
+  // presenter has presented, so Desktop Mode does not flash the SDR window.
+  g_plugin.m_hdr.SuspendForDeviceReset();
 
   LPDIRECT3DDEVICE9EX pDevice = GetDevice();
+  HRESULT resetResult = E_FAIL;
   if (pDevice) {
     __try {
-      pDevice->Reset(&d3dPp);
+      resetResult = pDevice->Reset(&d3dPp);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
       // Ignore
     }
+  }
+  if (SUCCEEDED(resetResult)) {
+    ReapplyWindowOpacityAfterDeviceReset();
+  } else {
+    g_plugin.m_hdr.Reset();
   }
 
   if (m_lpDX->m_client_width != 0 && m_lpDX->m_client_height != 0) {
     CleanUpFonts();
     AllocateFonts(GetDevice());
   }
+}
+
+// A D3D9 Reset releases every resource created in the default pool: the preset's render targets
+// and textures, the fonts, the full-resolution text overlay and the HDR presenter's shared
+// surfaces. The device pointer and the buffer size do not change, so nothing else notices that
+// they are gone and the following frames stay black - which is what made Desktop Mode go black
+// after a device reset that no window resize followed. Re-create everything around the Reset,
+// exactly like the window resize handler does.
+bool CPluginShell::ResetDeviceAndResources(HRESULT* resetResult) {
+  if (resetResult)
+    *resetResult = E_FAIL;
+  if (!m_lpDX || !m_lpDX->m_lpDevice)
+    return false;
+
+  CleanUpDX9Stuff(0);
+
+  HRESULT hr = E_FAIL;
+  __try {
+    hr = m_lpDX->m_lpDevice->Reset(&d3dPp);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    hr = E_FAIL;
+  }
+  if (resetResult)
+    *resetResult = hr;
+  if (FAILED(hr))
+    return false;
+
+  return AllocateDX9Stuff() != 0;
 }

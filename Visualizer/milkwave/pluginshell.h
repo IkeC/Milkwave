@@ -71,7 +71,10 @@ class CPluginShell {
   // ------------------------------------------------------------
   int GetFrame();                // returns current frame # (starts at zero)
   float GetTime();               // returns current animation time (in seconds) (starts at zero) (updated once per frame)
+  float GetRealTime();           // real elapsed time, unaffected by the time factor and animation clock resets
   float GetFps();                // returns current estimate of framerate (frames per second)
+  bool SetTimeFactor(float factor);
+  bool SetAnimationTime(float time);
   HINSTANCE GetInstance();       // returns handle to the plugin DLL module; used for things like loading resources (dialogs, bitmaps, icons...) that are built into the plugin.
   wchar_t* GetPluginsDirPath();  // usually returns 'c:\\program files\\winamp\\plugins\\'
   wchar_t* GetConfigIniFile();   // usually returns 'c:\\program files\\winamp\\plugins\\something.ini' - filename is determined from identifiers in 'defines.h'
@@ -81,6 +84,12 @@ class CPluginShell {
   float GetEffectiveRenderQuality(int width, int height);
 
   void ResetBufferAndFonts();
+  // Resets the D3D9 device and re-creates everything that lives in the default pool (fonts,
+  // preset render targets and textures, the text overlay and the HDR presenter's shared
+  // surfaces) around it, like the window resize handler does. A bare Reset only releases those
+  // resources; the device pointer and the buffer size stay the same, so nothing would notice and
+  // the following frames would be black.
+  bool ResetDeviceAndResources(HRESULT* resetResult = nullptr);
   void UpdateBackBufferTracking(int width, int height);
 
   D3DPRESENT_PARAMETERS d3dPp;
@@ -112,8 +121,10 @@ class CPluginShell {
   LPD3DXFONT GetFont(eFontIndex idx);  // returns a D3DX font handle for drawing text; see shell_defines.h for the definition of the 'eFontIndex' enum.
   LPD3DXFONT GetItalicFont();
   int GetItalicFontHeight();
+  LPD3DXFONT GetInfoMonitorFont();  // scaled-down system font for the 'N' debug overlay
+  int GetInfoMonitorFontHeight();
   int GetFontHeight(eFontIndex idx);  // returns the height of the font, in pixels; see shell_defines.h for the definition of the 'eFontIndex' enum.
-  bool IsFullResTextOverlayActive() const { return m_bFullResTextOverlayActive; }
+  bool IsFullResTextOverlayActive() const { return m_bFullResTextOverlayActive || m_bHdrFullResTextOverlay; }
   void CopyBackBufferToFullResOverlay();
   void ResetFullResTextOverlay();
   CTextManager m_text;
@@ -171,13 +182,15 @@ class CPluginShell {
   virtual void MyRenderFn(int redraw) = 0;
   virtual void MyRenderUI(int* upper_left_corner_y, int* upper_right_corner_y, int* lower_left_corner_y, int* lower_right_corner_y, int xL, int xR) = 0;
   virtual LRESULT MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lParam) = 0;
+  virtual void OnAnimationTimeChanged() {}
   virtual void OnAltK() {};  // doesn't *have* to be implemented
   virtual void SetAMDFlag() = 0;
 
   int m_show_help;
 
   float m_frameFactor = 1.0f;
-  float m_timeFactor = 1.0f;
+  static constexpr float kDefaultTimeFactor = 1.0f;
+  float m_timeFactor = kDefaultTimeFactor;
   float m_fpsFactor = 1.0f;
 
   float m_VisIntensity = 1.0f;
@@ -215,6 +228,8 @@ class CPluginShell {
   // GENERAL PRIVATE STUFF
   int m_frame;                           // current frame #, starting at zero
   double m_time;                         // current animation time in seconds; starts at zero.
+  double m_wallTime = 0.0;               // monotonic real time in seconds (overlays, transitions)
+  double m_timeOffset = 0.0;
   float m_fps;                           // current estimate of frames per second
   HINSTANCE m_hInstance;                 // handle to application instance
   wchar_t m_szPluginsDirPath[MAX_PATH];  // usually 'c:\\program files\\winamp\\plugins\\'
@@ -227,6 +242,10 @@ class CPluginShell {
   LPD3DXFONT m_d3dx_font_full[NUM_BASIC_FONTS + NUM_EXTRA_FONTS] = {};
   LPD3DXFONT m_italic_font_full = NULL;
   int m_italic_font_height_full = 0;
+  LPD3DXFONT m_info_monitor_font = NULL;
+  LPD3DXFONT m_info_monitor_font_full = NULL;
+  int m_info_monitor_font_height = 0;
+  int m_info_monitor_font_height_full = 0;
   LPD3DXFONT m_d3dx_desktop_font;
   HFONT m_font[NUM_BASIC_FONTS + NUM_EXTRA_FONTS];
   HFONT m_font_desktop;
@@ -236,10 +255,12 @@ class CPluginShell {
   int m_nFullResOverlayWidth = 0;
   int m_nFullResOverlayHeight = 0;
   bool m_bFullResTextOverlayActive = false;
+  bool m_bHdrFullResTextOverlay = false;
   bool m_bFullResOverlayCreationFailed = false;
   void EnsureFullResTextOverlay();
   void ReleaseFullResTextOverlay();
   void PresentFullResTextOverlay();
+  void RenderFullResTextOverlays();
 
   // PRIVATE CONFIG PANEL SETTINGS
   D3DMULTISAMPLE_TYPE m_multisample_fullscreen;

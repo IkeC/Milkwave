@@ -1,0 +1,30 @@
+MICROSOFT DIRECTX COMPONENT - REDISTRIBUTION TERMS
+
+Milkwave includes the x86 object-code file d3dx9_43.dll from the Microsoft
+DirectX SDK June 2010 redistributable package.
+SHA-256: 0B28546BE22C71834501F7D7185EDE5D79742457331C7EE09EFC14490DD64F5F
+
+Copyright (c) Microsoft Corporation. All rights reserved.
+This Microsoft component is not licensed under Milkwave's BSD license.
+
+The component is distributed only as part of Milkwave for Windows, as
+unmodified object code. It may not be redistributed separately, altered in a
+way that removes or changes its notices, or used to imply Microsoft's
+endorsement. Use and redistribution are subject to the Microsoft DirectX SDK
+license terms and applicable DIRECTX REDIST.TXT conditions. Distributors must
+pass through terms that protect Microsoft's component at least as much as the
+Microsoft license terms.
+
+By accepting the component terms during installation or first launch, the end
+user agrees to use d3dx9_43.dll only as part of Milkwave on Windows, not
+redistribute it separately, alter its notices, or imply Microsoft endorsement.
+The Milkwave distributor accepts the obligations imposed on redistributors by
+Microsoft's license terms, including indemnifying, defending, and holding
+Microsoft harmless from claims related to distribution or use of Milkwave.
+
+The Microsoft DirectX SDK June 2010, including its applicable license terms,
+is available from Microsoft:
+https://www.microsoft.com/en-us/download/details.aspx?id=6812
+
+This notice summarizes the applicable conditions and does not replace the
+Microsoft license terms or DIRECTX REDIST.TXT.

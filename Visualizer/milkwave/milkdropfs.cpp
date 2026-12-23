@@ -525,36 +525,36 @@ void CPlugin::LoadPerFrameEvallibVars(CState* pState) {
   *pState->var_pf_progress = (GetTime() - m_fPresetStartTime) / (m_fNextPresetTime - m_fPresetStartTime);
 
   // 2. vars that do NOT affect pixel motion: (eval at time==now)
-  *pState->var_pf_decay = (double)pState->m_fDecay.eval(GetTime());
-  *pState->var_pf_wave_a = (double)pState->m_fWaveAlpha.eval(GetTime());
-  *pState->var_pf_wave_r = (double)pState->m_fWaveR.eval(GetTime());
-  *pState->var_pf_wave_g = (double)pState->m_fWaveG.eval(GetTime());
-  *pState->var_pf_wave_b = (double)pState->m_fWaveB.eval(GetTime());
-  *pState->var_pf_wave_x = (double)pState->m_fWaveX.eval(GetTime());
-  *pState->var_pf_wave_y = (double)pState->m_fWaveY.eval(GetTime());
-  *pState->var_pf_wave_mystery = (double)pState->m_fWaveParam.eval(GetTime());
+  *pState->var_pf_decay = (double)pState->m_fDecay.eval(GetRealTime());
+  *pState->var_pf_wave_a = (double)pState->m_fWaveAlpha.eval(GetRealTime());
+  *pState->var_pf_wave_r = (double)pState->m_fWaveR.eval(GetRealTime());
+  *pState->var_pf_wave_g = (double)pState->m_fWaveG.eval(GetRealTime());
+  *pState->var_pf_wave_b = (double)pState->m_fWaveB.eval(GetRealTime());
+  *pState->var_pf_wave_x = (double)pState->m_fWaveX.eval(GetRealTime());
+  *pState->var_pf_wave_y = (double)pState->m_fWaveY.eval(GetRealTime());
+  *pState->var_pf_wave_mystery = (double)pState->m_fWaveParam.eval(GetRealTime());
   *pState->var_pf_wave_mode = (double)pState->m_nWaveMode;  //?!?! -why won't it work if set to pState->m_nWaveMode???
-  *pState->var_pf_ob_size = (double)pState->m_fOuterBorderSize.eval(GetTime());
-  *pState->var_pf_ob_r = (double)pState->m_fOuterBorderR.eval(GetTime());
-  *pState->var_pf_ob_g = (double)pState->m_fOuterBorderG.eval(GetTime());
-  *pState->var_pf_ob_b = (double)pState->m_fOuterBorderB.eval(GetTime());
-  *pState->var_pf_ob_a = (double)pState->m_fOuterBorderA.eval(GetTime());
-  *pState->var_pf_ib_size = (double)pState->m_fInnerBorderSize.eval(GetTime());
-  *pState->var_pf_ib_r = (double)pState->m_fInnerBorderR.eval(GetTime());
-  *pState->var_pf_ib_g = (double)pState->m_fInnerBorderG.eval(GetTime());
-  *pState->var_pf_ib_b = (double)pState->m_fInnerBorderB.eval(GetTime());
-  *pState->var_pf_ib_a = (double)pState->m_fInnerBorderA.eval(GetTime());
-  *pState->var_pf_mv_x = (double)pState->m_fMvX.eval(GetTime());
-  *pState->var_pf_mv_y = (double)pState->m_fMvY.eval(GetTime());
-  *pState->var_pf_mv_dx = (double)pState->m_fMvDX.eval(GetTime());
-  *pState->var_pf_mv_dy = (double)pState->m_fMvDY.eval(GetTime());
-  *pState->var_pf_mv_l = (double)pState->m_fMvL.eval(GetTime());
-  *pState->var_pf_mv_r = (double)pState->m_fMvR.eval(GetTime());
-  *pState->var_pf_mv_g = (double)pState->m_fMvG.eval(GetTime());
-  *pState->var_pf_mv_b = (double)pState->m_fMvB.eval(GetTime());
-  *pState->var_pf_mv_a = (double)pState->m_fMvA.eval(GetTime());
-  *pState->var_pf_echo_zoom = (double)pState->m_fVideoEchoZoom.eval(GetTime());
-  *pState->var_pf_echo_alpha = (double)pState->m_fVideoEchoAlpha.eval(GetTime());
+  *pState->var_pf_ob_size = (double)pState->m_fOuterBorderSize.eval(GetRealTime());
+  *pState->var_pf_ob_r = (double)pState->m_fOuterBorderR.eval(GetRealTime());
+  *pState->var_pf_ob_g = (double)pState->m_fOuterBorderG.eval(GetRealTime());
+  *pState->var_pf_ob_b = (double)pState->m_fOuterBorderB.eval(GetRealTime());
+  *pState->var_pf_ob_a = (double)pState->m_fOuterBorderA.eval(GetRealTime());
+  *pState->var_pf_ib_size = (double)pState->m_fInnerBorderSize.eval(GetRealTime());
+  *pState->var_pf_ib_r = (double)pState->m_fInnerBorderR.eval(GetRealTime());
+  *pState->var_pf_ib_g = (double)pState->m_fInnerBorderG.eval(GetRealTime());
+  *pState->var_pf_ib_b = (double)pState->m_fInnerBorderB.eval(GetRealTime());
+  *pState->var_pf_ib_a = (double)pState->m_fInnerBorderA.eval(GetRealTime());
+  *pState->var_pf_mv_x = (double)pState->m_fMvX.eval(GetRealTime());
+  *pState->var_pf_mv_y = (double)pState->m_fMvY.eval(GetRealTime());
+  *pState->var_pf_mv_dx = (double)pState->m_fMvDX.eval(GetRealTime());
+  *pState->var_pf_mv_dy = (double)pState->m_fMvDY.eval(GetRealTime());
+  *pState->var_pf_mv_l = (double)pState->m_fMvL.eval(GetRealTime());
+  *pState->var_pf_mv_r = (double)pState->m_fMvR.eval(GetRealTime());
+  *pState->var_pf_mv_g = (double)pState->m_fMvG.eval(GetRealTime());
+  *pState->var_pf_mv_b = (double)pState->m_fMvB.eval(GetRealTime());
+  *pState->var_pf_mv_a = (double)pState->m_fMvA.eval(GetRealTime());
+  *pState->var_pf_echo_zoom = (double)pState->m_fVideoEchoZoom.eval(GetRealTime());
+  *pState->var_pf_echo_alpha = (double)pState->m_fVideoEchoAlpha.eval(GetRealTime());
   *pState->var_pf_echo_orient = (double)pState->m_nVideoEchoOrientation;
   // new in v1.04:
   *pState->var_pf_wave_usedots = (double)pState->m_bWaveDots;
@@ -562,7 +562,7 @@ void CPlugin::LoadPerFrameEvallibVars(CState* pState) {
   *pState->var_pf_wave_additive = (double)pState->m_bAdditiveWaves;
   *pState->var_pf_wave_brighten = (double)pState->m_bMaximizeWaveColor;
   *pState->var_pf_darken_center = (double)pState->m_bDarkenCenter;
-  *pState->var_pf_gamma = (double)pState->m_fGammaAdj.eval(GetTime());
+  *pState->var_pf_gamma = (double)pState->m_fGammaAdj.eval(GetRealTime());
   *pState->var_pf_wrap = (double)pState->m_bTexWrap;
   *pState->var_pf_invert = (double)pState->m_bInvert;
   *pState->var_pf_brighten = (double)pState->m_bBrighten;
@@ -582,13 +582,13 @@ void CPlugin::LoadPerFrameEvallibVars(CState* pState) {
   }
 
   // new in v2.0:
-  *pState->var_pf_blur1min = (double)pState->m_fBlur1Min.eval(GetTime());
-  *pState->var_pf_blur2min = (double)pState->m_fBlur2Min.eval(GetTime());
-  *pState->var_pf_blur3min = (double)pState->m_fBlur3Min.eval(GetTime());
-  *pState->var_pf_blur1max = (double)pState->m_fBlur1Max.eval(GetTime());
-  *pState->var_pf_blur2max = (double)pState->m_fBlur2Max.eval(GetTime());
-  *pState->var_pf_blur3max = (double)pState->m_fBlur3Max.eval(GetTime());
-  *pState->var_pf_blur1_edge_darken = (double)pState->m_fBlur1EdgeDarken.eval(GetTime());
+  *pState->var_pf_blur1min = (double)pState->m_fBlur1Min.eval(GetRealTime());
+  *pState->var_pf_blur2min = (double)pState->m_fBlur2Min.eval(GetRealTime());
+  *pState->var_pf_blur3min = (double)pState->m_fBlur3Min.eval(GetRealTime());
+  *pState->var_pf_blur1max = (double)pState->m_fBlur1Max.eval(GetRealTime());
+  *pState->var_pf_blur2max = (double)pState->m_fBlur2Max.eval(GetRealTime());
+  *pState->var_pf_blur3max = (double)pState->m_fBlur3Max.eval(GetRealTime());
+  *pState->var_pf_blur1_edge_darken = (double)pState->m_fBlur1EdgeDarken.eval(GetRealTime());
 
   // BMV/Milkwave
   *pState->var_pf_mousex = (double)m_mouseX;
@@ -840,13 +840,17 @@ void CPlugin::RenderFrame(int bRedraw) {
   // Get the Direct3D device
   LPDIRECT3DDEVICE9 lpDevice = GetDevice();
 
+  // The preset pass re-registers the cover sprites it defers to the overlay.
+  m_nDeferredCoverSpriteCount = 0;
+
   // Check if black mode is enabled
   if (m_blackmode) {
     if (lpDevice) {
-      // Clear the screen to black
+      // Clear the screen to black. The sprites (album cover), texts and the presentation
+      // happen further down exactly like in a preset frame; presenting or snapshotting the
+      // overlay here would publish this clear-only frame as well, which made the cover
+      // appear to stutter (one blank refresh between composed ones).
       lpDevice->Clear(0, NULL, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
-      CopyBackBufferToFullResOverlay();
-      lpDevice->Present(NULL, NULL, NULL, NULL);  // Present the black screen
     }
   } else if (m_szCurrentPresetFile[0] == 0) {
     // No preset has been applied yet: the first one of the session is still compiling in the
@@ -876,6 +880,7 @@ void CPlugin::RenderFrame(int bRedraw) {
     if (GetFrame() == 0) {
       m_fStartTime = GetTime();
       m_fPresetStartTime = GetTime();
+      m_fPresetDisplayStartTime = GetTime();
     }
 
     if (m_fNextPresetTime < 0) {
@@ -898,8 +903,8 @@ void CPlugin::RenderFrame(int bRedraw) {
         // randomly spawn Song Title, if time
         if (m_fTimeBetweenRandomSongTitles > 0 &&
             !m_supertexts[i].bRedrawSuperText &&
-            GetTime() >= m_supertexts[i].fStartTime + m_supertexts[i].fDuration + 1.0f / GetFps()) {
-          int n = GetNumToSpawn(GetTime(), fDeltaT, 1.0f / m_fTimeBetweenRandomSongTitles, 0.5f, m_nSongTitlesSpawned);
+            GetRealTime() >= m_supertexts[i].fStartTime + m_supertexts[i].fDuration + 1.0f / GetFps()) {
+          int n = GetNumToSpawn(GetRealTime(), fDeltaT, 1.0f / m_fTimeBetweenRandomSongTitles, 0.5f, m_nSongTitlesSpawned);
           if (n > 0) {
             LaunchSongTitleAnim(i);
             m_nSongTitlesSpawned += n;
@@ -909,8 +914,8 @@ void CPlugin::RenderFrame(int bRedraw) {
         // randomly spawn Custom Message, if time
         if (m_fTimeBetweenRandomCustomMsgs > 0 &&
             !m_supertexts[i].bRedrawSuperText &&
-            GetTime() >= m_supertexts[i].fStartTime + m_supertexts[i].fDuration + 1.0f / GetFps()) {
-          int n = GetNumToSpawn(GetTime(), fDeltaT, 1.0f / m_fTimeBetweenRandomCustomMsgs, 0.5f, m_nCustMsgsSpawned);
+            GetRealTime() >= m_supertexts[i].fStartTime + m_supertexts[i].fDuration + 1.0f / GetFps()) {
+          int n = GetNumToSpawn(GetRealTime(), fDeltaT, 1.0f / m_fTimeBetweenRandomCustomMsgs, 0.5f, m_nCustMsgsSpawned);
           if (n > 0) {
             LaunchCustomMessage(-1);
             m_nCustMsgsSpawned += n;
@@ -924,7 +929,9 @@ void CPlugin::RenderFrame(int bRedraw) {
           // .milk2: hold blend progress at the fixed target value forever
           m_pState->m_fBlendProgress = m_fMilk2BlendProgress;
         } else {
-          m_pState->m_fBlendProgress = (GetTime() - m_pState->m_fBlendStartTime) / m_pState->m_fBlendDuration;
+          // The cross-fade is a display transition: it runs on the real clock, so slowing
+          // (or freezing) the animation time factor cannot stall or stretch it.
+          m_pState->m_fBlendProgress = (GetRealTime() - m_pState->m_fBlendStartTime) / m_pState->m_fBlendDuration;
           if (m_pState->m_fBlendProgress > 1.0f) {
             m_pState->m_bBlending = false;
           }
@@ -953,10 +960,10 @@ void CPlugin::RenderFrame(int bRedraw) {
       }
 
       // smooth & scale the audio data, according to m_state, for display purposes
-      float scale = m_pState->m_fWaveScale.eval(GetTime()) / 128.0f;
+      float scale = m_pState->m_fWaveScale.eval(GetRealTime()) / 128.0f;
       mysound.fWave[0][0] *= scale;
       mysound.fWave[1][0] *= scale;
-      float mix2 = m_pState->m_fWaveSmoothing.eval(GetTime());
+      float mix2 = m_pState->m_fWaveSmoothing.eval(GetRealTime());
       float mix1 = scale * (1.0f - mix2);
       for (i = 1; i < 576; i++) {
         mysound.fWave[0][i] = mysound.fWave[0][i] * mix1 + mysound.fWave[0][i - 1] * mix2;
@@ -1151,13 +1158,13 @@ void CPlugin::RenderFrame(int bRedraw) {
     DrawSprites();
 
     for (int i = 0; i < NUM_SUPERTEXTS; i++) {
-      float fProgress = (GetTime() - m_supertexts[i].fStartTime) / m_supertexts[i].fDuration;
+      float fProgress = (GetRealTime() - m_supertexts[i].fStartTime) / m_supertexts[i].fDuration;
 
       // if song title animation just ended, burn it into the VS:
       if (m_supertexts[i].fStartTime >= 0 &&
           fProgress >= 1.0f &&
           !m_supertexts[i].bRedrawSuperText) {
-        float fTimeAfterFullDuration = GetTime() - m_supertexts[i].fStartTime - m_supertexts[i].fDuration;
+        float fTimeAfterFullDuration = GetRealTime() - m_supertexts[i].fStartTime - m_supertexts[i].fDuration;
         ShowSongTitleAnim(m_nTexSizeX, m_nTexSizeY, fProgress, i);
 
         wchar_t debugMsg[128];
@@ -1229,6 +1236,14 @@ void CPlugin::RenderFrame(int bRedraw) {
     if (m_InvertPresetOutput)
       InvertBackBuffer();
 
+    if (m_hdr.Active() && !m_hdr.ExpandPresetHighlights(lpDevice)) {
+      static bool loggedHdrHighlightFailure = false;
+      if (!loggedHdrHighlightFailure) {
+        OutputDebugStringW(L"HDR preset highlight expansion failed; continuing without highlight expansion.\n");
+        loggedHdrHighlightFailure = true;
+      }
+    }
+
   }
 
   // Update video capture texture if enabled
@@ -1259,6 +1274,11 @@ void CPlugin::RenderFrame(int bRedraw) {
   // screen copies are rendered separately into the overlay in DrawAndDisplay.
   DrawActiveSongTitles(GetBackBufferWidth(), GetBackBufferHeight());
   RenderLyricsOverlay(false, GetBackBufferWidth(), GetBackBufferHeight());
+  // The cover was deferred to the overlay for the same reason.
+  DrawDeferredCoverSprites(SPRITE_PASS_COVER_BACKBUFFER);
+
+  if (bSpoutOut && m_hdr.Active())
+    m_hdr.CaptureSdrExport(lpDevice);
 
   // flip buffers
   IDirect3DTexture9* pTemp = m_lpVS[0];
@@ -1309,7 +1329,9 @@ void CPlugin::RenderFrame(int bRedraw) {
 
     // Grab the backbuffer from the Direct3D device
     LPDIRECT3DSURFACE9 back_buffer = NULL;
-    HRESULT hr = GetDevice()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back_buffer);
+    HRESULT hr = m_hdr.GetSdrExport(&back_buffer)
+        ? S_OK
+        : GetDevice()->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back_buffer);
     // HRESULT hr = GetDevice()->GetRenderTarget(0, &back_buffer); // Faster ?
     if (SUCCEEDED(hr)) {
       // Create a sender at the size of the backbuffer
@@ -1902,7 +1924,7 @@ void CPlugin::ComputeGridAlphaValues() {
 
   // warp stuff
   float fWarpTime = GetTime() * m_pState->m_fWarpAnimSpeed;
-  float fWarpScaleInv = 1.0f / m_pState->m_fWarpScale.eval(GetTime());
+  float fWarpScaleInv = 1.0f / m_pState->m_fWarpScale.eval(GetRealTime());
   float f[4];
   f[0] = 11.68f + 4.0f * cosf(fWarpTime * 1.413f + 10);
   f[1] = 8.77f + 3.0f * cosf(fWarpTime * 1.113f + 7);
@@ -2988,7 +3010,7 @@ if (hr != D3D_OK)
     WFVERTEX* v = (it == 0) ? v1 : v2;
     ZeroMemory(v, sizeof(WFVERTEX) * nVerts);
 
-    float alpha = (float)(*m_pState->var_pf_wave_a);  // m_pState->m_fWaveAlpha.eval(GetTime());
+    float alpha = (float)(*m_pState->var_pf_wave_a);  // m_pState->m_fWaveAlpha.eval(GetRealTime());
 
     switch (wave) {
       case 0:
@@ -2998,7 +3020,7 @@ if (hr != D3D_OK)
         sample_offset = (NUM_WAVEFORM_SAMPLES - nVerts) / 2;  // mysound.GoGoAlignatron(nVerts * 12/10);	// only call this once nVerts is final!
 
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
         // color = D3DCOLOR_RGBA_01(cr, cg, cb, alpha);
@@ -3040,7 +3062,7 @@ if (hr != D3D_OK)
 
         alpha *= 1.25f;
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
         // color = D3DCOLOR_RGBA_01(cr, cg, cb, alpha);
@@ -3084,7 +3106,7 @@ if (hr != D3D_OK)
         }
 
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
         // color = D3DCOLOR_RGBA_01(cr, cg, cb, alpha);
@@ -3124,7 +3146,7 @@ if (hr != D3D_OK)
         alpha *= 1.3f;
         alpha *= powf(treble_rel, 2.0f);
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
         // color = D3DCOLOR_RGBA_01(cr, cg, cb, alpha);
@@ -3162,7 +3184,7 @@ if (hr != D3D_OK)
         */
 
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
         // color = D3DCOLOR_RGBA_01(cr, cg, cb, alpha);
@@ -3219,7 +3241,7 @@ if (hr != D3D_OK)
         }
 
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
         // color = D3DCOLOR_RGBA_01(cr, cg, cb, alpha);
@@ -3269,7 +3291,7 @@ if (hr != D3D_OK)
           sample_offset = (NUM_WAVEFORM_SAMPLES - nVerts) / 2;  // mysound.GoGoAlignatron(nVerts);	// only call this once nVerts is final!
 
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
         // color = D3DCOLOR_RGBA_01(cr, cg, cb, alpha);
@@ -3391,7 +3413,7 @@ if (hr != D3D_OK)
           sample_offset = (NUM_WAVEFORM_SAMPLES - nVerts) / 2;  // mysound.GoGoAlignatron(nVerts);	// only call this once nVerts is final!
 
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
         // color = D3DCOLOR_RGBA_01(cr, cg, cb, alpha);
@@ -3485,7 +3507,7 @@ if (hr != D3D_OK)
         sample_offset = (NUM_WAVEFORM_SAMPLES - nVerts) / 2;  // mysound.GoGoAlignatron(nVerts);	// only call this once nVerts is final!
 
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
         // color = D3DCOLOR_RGBA_01(cr, cg, cb, alpha);
@@ -3646,7 +3668,7 @@ if (hr != D3D_OK)
         sample_offset = (NUM_WAVEFORM_SAMPLES - nVerts) / 2;  // mysound.GoGoAlignatron(nVerts);	// only call this once nVerts is final!
 
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
         // color = D3DCOLOR_RGBA_01(cr, cg, cb, alpha);
@@ -3806,7 +3828,7 @@ if (hr != D3D_OK)
 
         alpha *= 1.25f;
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
         // color = D3DCOLOR_RGBA_01(cr, cg, cb, alpha);
@@ -3839,7 +3861,7 @@ if (hr != D3D_OK)
         sample_offset = (NUM_WAVEFORM_SAMPLES - nVerts) / 2;  // mysound.GoGoAlignatron(nVerts * 12/10);// only call this once nVerts is final!
 
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
         // color = D3DCOLOR_RGBA_01(cr, cg, cb, alpha);
@@ -3883,7 +3905,7 @@ if (hr != D3D_OK)
         sample_offset = (NUM_WAVEFORM_SAMPLES - nVerts) / 2;  // mysound.GoGoAlignatron(nVerts * 12/10);// only call this once nVerts is final!
 
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
         // color = D3DCOLOR_RGBA_01(cr, cg, cb, alpha);
@@ -3940,7 +3962,7 @@ if (hr != D3D_OK)
         // break;
         alpha *= 1.25f;
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
         // color = D3DCOLOR_RGBA_01(cr, cg, cb, alpha);
@@ -3967,7 +3989,7 @@ if (hr != D3D_OK)
         nVerts = 256;  // More vertices for smoother audio modulation
 
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
 
@@ -4033,7 +4055,7 @@ if (hr != D3D_OK)
         nVerts = 256;  // Use fewer vertices for better performance with particles
 
         if (m_pState->m_bModWaveAlphaByVolume)
-          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetTime()) - m_pState->m_fModWaveAlphaStart.eval(GetTime()));
+          alpha *= ((mysound.imm_rel[0] + mysound.imm_rel[1] + mysound.imm_rel[2]) * 0.333f - m_pState->m_fModWaveAlphaStart.eval(GetRealTime())) / (m_pState->m_fModWaveAlphaEnd.eval(GetRealTime()) - m_pState->m_fModWaveAlphaStart.eval(GetRealTime()));
         if (alpha < 0) alpha = 0;
         if (alpha > 1) alpha = 1;
 
@@ -4358,11 +4380,80 @@ bool CPlugin::SetMilkdropRenderTarget(LPDIRECTDRAWSURFACE7 lpSurf, int w, int h,
 }
 */
 
-void CPlugin::DrawUserSprites()  // from system memory, to back buffer.
+// Solid frame around the cover sprite. quad holds the sprite's final vertices (the cover is
+// drawn without rotation); targetWidth/Height translate the requested pixel width into the
+// sprite's -1..1 space. alpha is the sprite's own alpha, so the frame follows cover_opacity
+// and the cover's fade instead of staying fully opaque.
+static void DrawCoverBorder(LPDIRECT3DDEVICE9 lpDevice, const SPRITEVERTEX* quad, int widthPx,
+                            float alpha, int colorR, int colorG, int colorB,
+                            int targetWidth, int targetHeight) {
+  if (widthPx <= 0 || alpha <= 0.0f || targetWidth <= 0 || targetHeight <= 0)
+    return;
+
+  float minX = quad[0].x, maxX = quad[0].x, minY = quad[0].y, maxY = quad[0].y;
+  for (int i = 1; i < 4; i++) {
+    minX = min(minX, quad[i].x);
+    maxX = max(maxX, quad[i].x);
+    minY = min(minY, quad[i].y);
+    maxY = max(maxY, quad[i].y);
+  }
+
+  const float bx = 2.0f * widthPx / (float)targetWidth;
+  const float by = 2.0f * widthPx / (float)targetHeight;
+  const int alphaByte = (int)(alpha * 255.0f + 0.5f);
+  const DWORD diffuseColor = D3DCOLOR_RGBA(colorR, colorG, colorB, alphaByte);
+
+  // Four edges, drawn outside the cover; the left/right strips stop at the top/bottom ones
+  // so a semi-transparent frame does not blend twice in the corners.
+  const float rects[4][4] = {
+      {minX - bx, minY - by, maxX + bx, minY},  // top
+      {minX - bx, maxY, maxX + bx, maxY + by},  // bottom
+      {minX - bx, minY, minX, maxY},            // left
+      {maxX, minY, maxX + bx, maxY},            // right
+  };
+
+  lpDevice->SetTexture(0, NULL);
+  lpDevice->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+  lpDevice->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
+  lpDevice->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+  lpDevice->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
+  lpDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+  lpDevice->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+  lpDevice->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+
+  for (int i = 0; i < 4; i++) {
+    SPRITEVERTEX v[4];
+    ZeroMemory(v, sizeof(v));
+    v[0].x = rects[i][0]; v[0].y = rects[i][1];
+    v[1].x = rects[i][2]; v[1].y = rects[i][1];
+    v[2].x = rects[i][0]; v[2].y = rects[i][3];
+    v[3].x = rects[i][2]; v[3].y = rects[i][3];
+    for (int k = 0; k < 4; k++)
+      v[k].Diffuse = diffuseColor;
+    lpDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, (LPVOID)v, sizeof(SPRITEVERTEX));
+  }
+}
+
+void CPlugin::DrawUserSprites(eSpritePass nPass)  // from system memory, to back buffer.
 {
   LPDIRECT3DDEVICE9 lpDevice = GetDevice();
   if (!lpDevice)
     return;
+
+  // The cover passes replay just the sprites the preset pass deferred (see
+  // DrawDeferredCoverSprites); they must not advance the sprite code again.
+  const bool bCoverPass = (nPass != SPRITE_PASS_PRESET);
+
+  const float animationTime = GetRealTime();
+  if (!m_bSpriteMotionTimeInitialized) {
+    m_spriteMotionLastAnimationTime = animationTime;
+    m_bSpriteMotionTimeInitialized = true;
+  } else {
+    const float elapsed = animationTime - m_spriteMotionLastAnimationTime;
+    if (elapsed > 0.0f)
+      m_spriteMotionTime += elapsed;
+    m_spriteMotionLastAnimationTime = animationTime;
+  }
 
   lpDevice->SetTexture(0, NULL);
   lpDevice->SetVertexShader(NULL);
@@ -4400,19 +4491,41 @@ lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTFP_LINEAR );
   for (int iSlot = 0; iSlot < NUM_TEX; iSlot++) {
     if (m_texmgr.m_tex[iSlot].pSurface) {
       int k;
+      const bool bCoverSprite = IsCoverSpriteSlot(iSlot);
+
+      // A cover pass replays just the sprites the preset pass deferred.
+      if (bCoverPass) {
+        bool bDeferred = false;
+        for (int d = 0; d < m_nDeferredCoverSpriteCount; d++)
+          if (m_nDeferredCoverSprites[d] == iSlot)
+            bDeferred = true;
+        if (!bDeferred)
+          continue;
+      }
 
       // set values of input variables:
-      *(m_texmgr.m_tex[iSlot].var_time) = (double)(GetTime() - m_texmgr.m_tex[iSlot].fStartTime);
+      // The cover is a display overlay, so its time ignores the animation time factor.
+      const double spriteTime = bCoverSprite
+                                    ? (double)(GetRealTime() - m_texmgr.m_tex[iSlot].fStartTime)
+                                    : (double)(GetTime() - m_texmgr.m_tex[iSlot].fStartTime);
+      *(m_texmgr.m_tex[iSlot].var_time) = spriteTime;
       *(m_texmgr.m_tex[iSlot].var_frame) = (double)(GetFrame() - m_texmgr.m_tex[iSlot].nStartFrame);
       *(m_texmgr.m_tex[iSlot].var_fps) = (double)GetFps();
+      *(m_texmgr.m_tex[iSlot].var_motion_time) = m_spriteMotionTime;
       *(m_texmgr.m_tex[iSlot].var_progress) = (double)m_pState->m_fBlendProgress;
       m_texmgr.m_fAspect = (GetHeight() > 0) ? (float)GetWidth() / (float)GetHeight() : 1.7778f;
       // Desktop Mode stretches the window over the whole screen, so the taskbar covers the bottom
-      // edge; sprite code uses "taskbar" to keep e.g. the cover thumbnail above it (like the texts).
+      // edge; sprite code uses "taskbar" to keep covers above it or fit fullscreen covers above it.
       m_texmgr.m_fTaskbar = GetDesktopModeBottomInset();
       *(m_texmgr.m_tex[iSlot].var_title_dur) = (double)m_texmgr.m_fTitleDur;
       *(m_texmgr.m_tex[iSlot].var_aspect) = (double)m_texmgr.m_fAspect;
       *(m_texmgr.m_tex[iSlot].var_cover_style) = (double)m_texmgr.m_fCoverStyle;
+      *(m_texmgr.m_tex[iSlot].var_cover_always) = (double)m_texmgr.m_fCoverAlways;
+      *(m_texmgr.m_tex[iSlot].var_cover_opacity) = (double)m_texmgr.m_fCoverOpacity;
+      *(m_texmgr.m_tex[iSlot].var_cover_pan_phase_x1) = (double)m_texmgr.m_fCoverPanPhaseX1;
+      *(m_texmgr.m_tex[iSlot].var_cover_pan_phase_x2) = (double)m_texmgr.m_fCoverPanPhaseX2;
+      *(m_texmgr.m_tex[iSlot].var_cover_pan_phase_y1) = (double)m_texmgr.m_fCoverPanPhaseY1;
+      *(m_texmgr.m_tex[iSlot].var_cover_pan_phase_y2) = (double)m_texmgr.m_fCoverPanPhaseY2;
       *(m_texmgr.m_tex[iSlot].var_taskbar) = (double)m_texmgr.m_fTaskbar;
       // the drawing code below squashes the sprite to the image's own aspect ratio, so let the
       // sprite code know it too (a 16:9 video thumbnail is not square like album art)
@@ -4425,15 +4538,26 @@ lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTFP_LINEAR );
       *(m_texmgr.m_tex[iSlot].var_mid_att) = (double)mysound.avg_rel[1];
       *(m_texmgr.m_tex[iSlot].var_treb_att) = (double)mysound.avg_rel[2];
 
-      // evaluate expressions
+      // evaluate expressions (a replay pass must not advance the sprite state again)
+      if (!bCoverPass) {
 #ifndef _NO_EXPR_
-      if (m_texmgr.m_tex[iSlot].m_codehandle) {
-        NSEEL_code_execute(m_texmgr.m_tex[iSlot].m_codehandle);
-      }
+        if (m_texmgr.m_tex[iSlot].m_codehandle) {
+          NSEEL_code_execute(m_texmgr.m_tex[iSlot].m_codehandle);
+        }
 #endif
+      }
 
       bool bKillSprite = (*m_texmgr.m_tex[iSlot].var_done != 0.0);
       bool bBurnIn = (*m_texmgr.m_tex[iSlot].var_burn != 0.0);
+
+      // A reduced render quality renders the frame small and stretches it to the
+      // screen, which pixelates the cover with the rest of the preset. Defer it so
+      // DrawDeferredCoverSprites() can draw it at full resolution on the overlay.
+      if (!bCoverPass && bCoverSprite && !bBurnIn && IsFullResTextOverlayActive() &&
+          m_nDeferredCoverSpriteCount < NUM_TEX) {
+        m_nDeferredCoverSprites[m_nDeferredCoverSpriteCount++] = iSlot;
+        continue;
+      }
 
       // Remember the original backbuffer and zbuffer
       LPDIRECT3DSURFACE9 pBackBuffer = NULL;  //, pZBuffer=NULL;
@@ -4573,6 +4697,26 @@ lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTFP_LINEAR );
         }
       }
 
+      // The preset's shader passes leave their own sampler state behind (point filtering
+      // and wrap addressing for the preset texture). Point filtering makes the cover crawl
+      // while it moves, and wrap addressing makes bilinear filtering mix the outer texel
+      // row/column with the opposite edge, which reads as a flickering rim. Give the cover
+      // a fixed state instead and restore the preset's afterwards.
+      DWORD savedMagFilter = 0, savedMinFilter = 0, savedMipFilter = 0, savedAddressU = 0,
+            savedAddressV = 0;
+      if (bCoverSprite) {
+        lpDevice->GetSamplerState(0, D3DSAMP_MAGFILTER, &savedMagFilter);
+        lpDevice->GetSamplerState(0, D3DSAMP_MINFILTER, &savedMinFilter);
+        lpDevice->GetSamplerState(0, D3DSAMP_MIPFILTER, &savedMipFilter);
+        lpDevice->GetSamplerState(0, D3DSAMP_ADDRESSU, &savedAddressU);
+        lpDevice->GetSamplerState(0, D3DSAMP_ADDRESSV, &savedAddressV);
+        lpDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+        lpDevice->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+        lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
+        lpDevice->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+        lpDevice->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+      }
+
       // blendmodes                                      src alpha:        dest alpha:
       // 0   blend      r,g,b=modulate     a=opacity     SRCALPHA          INVSRCALPHA
       // 1   decal      r,g,b=modulate     a=modulate    D3DBLEND_ONE      D3DBLEND_ZERO
@@ -4692,11 +4836,36 @@ lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTFP_LINEAR );
         }
       }
 
+      if (bCoverSprite && m_CoverBorder > 0 && !bBurnIn && pBackBuffer) {
+        D3DSURFACE_DESC targetDesc = {};
+        if (SUCCEEDED(pBackBuffer->GetDesc(&targetDesc))) {
+          DrawCoverBorder(lpDevice, v3, m_CoverBorder, a, m_CoverBorderColorR, m_CoverBorderColorG,
+                          m_CoverBorderColorB, (int)targetDesc.Width, (int)targetDesc.Height);
+          // Restore the states the sprite loop expects for the next sprite.
+          lpDevice->SetTexture(0, m_texmgr.m_tex[iSlot].pSurface);
+          lpDevice->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
+          lpDevice->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
+          lpDevice->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_TEXTURE);
+          lpDevice->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+          lpDevice->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
+        }
+      }
+
+      if (bCoverSprite) {
+        lpDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, savedMagFilter);
+        lpDevice->SetSamplerState(0, D3DSAMP_MINFILTER, savedMinFilter);
+        lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, savedMipFilter);
+        lpDevice->SetSamplerState(0, D3DSAMP_ADDRESSU, savedAddressU);
+        lpDevice->SetSamplerState(0, D3DSAMP_ADDRESSV, savedAddressV);
+      }
+
       SafeRelease(pBackBuffer);
       // SafeRelease(pZBuffer);
 
       if (bKillSprite) {
-        KillSprite(iSlot);
+        // The backbuffer copy still needs the sprite for the overlay pass.
+        if (nPass != SPRITE_PASS_COVER_BACKBUFFER)
+          KillSprite(iSlot);
       }
 
       lpDevice->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
@@ -4715,6 +4884,88 @@ lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTFP_LINEAR );
   lpDevice->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
   lpDevice->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
   lpDevice->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+}
+
+// True for the texmgr slot holding the album cover (sprites\cover.png).
+bool CPlugin::IsCoverSpriteSlot(int iSlot) const {
+  if (iSlot < 0 || iSlot >= NUM_TEX)
+    return false;
+
+  const wchar_t* szName = m_texmgr.m_tex[iSlot].szFileName;
+  if (!szName[0])
+    return false;
+
+  const wchar_t* szBase = szName;
+  for (const wchar_t* p = szName; *p; p++)
+    if (*p == L'\\' || *p == L'/')
+      szBase = p + 1;
+
+  return _wcsicmp(szBase, L"cover.png") == 0;
+}
+
+// Replays the cover sprites the preset pass deferred (see DrawUserSprites), so the
+// crisp copy lands on the full-resolution overlay and the low-res copy on the
+// backbuffer that Spout and captures are taken from. The caller's device state is
+// left untouched, since both callers keep drawing afterwards.
+void CPlugin::DrawDeferredCoverSprites(eSpritePass nPass) {
+  if (m_nDeferredCoverSpriteCount <= 0)
+    return;
+
+  LPDIRECT3DDEVICE9 lpDevice = GetDevice();
+  if (!lpDevice)
+    return;
+
+  DWORD oldAlphaEnable = 0, oldSrcBlend = 0, oldDestBlend = 0, oldFVF = 0;
+  DWORD oldMagFilter = 0, oldMinFilter = 0, oldMipFilter = 0;
+  IDirect3DBaseTexture9* oldTexture0 = NULL;
+  IDirect3DVertexShader9* oldVertexShader = NULL;
+  IDirect3DPixelShader9* oldPixelShader = NULL;
+  D3DXMATRIX oldProj, oldView, oldWorld;
+  lpDevice->GetRenderState(D3DRS_ALPHABLENDENABLE, &oldAlphaEnable);
+  lpDevice->GetRenderState(D3DRS_SRCBLEND, &oldSrcBlend);
+  lpDevice->GetRenderState(D3DRS_DESTBLEND, &oldDestBlend);
+  lpDevice->GetFVF(&oldFVF);
+  lpDevice->GetSamplerState(0, D3DSAMP_MAGFILTER, &oldMagFilter);
+  lpDevice->GetSamplerState(0, D3DSAMP_MINFILTER, &oldMinFilter);
+  lpDevice->GetSamplerState(0, D3DSAMP_MIPFILTER, &oldMipFilter);
+  lpDevice->GetTexture(0, &oldTexture0);
+  lpDevice->GetVertexShader(&oldVertexShader);
+  lpDevice->GetPixelShader(&oldPixelShader);
+  lpDevice->GetTransform(D3DTS_PROJECTION, &oldProj);
+  lpDevice->GetTransform(D3DTS_VIEW, &oldView);
+  lpDevice->GetTransform(D3DTS_WORLD, &oldWorld);
+
+  // The surrounding passes may leave fixed-function point filtering, the preset's
+  // shaders and a pixel-based projection behind, which the cover must not inherit.
+  D3DXMATRIX ortho, identity;
+  D3DXMatrixOrthoLH(&ortho, 2.0f, -2.0f, 0.0f, 1.0f);  // sprite space: x/y in -1..1
+  D3DXMatrixIdentity(&identity);
+  lpDevice->SetTransform(D3DTS_PROJECTION, &ortho);
+  lpDevice->SetTransform(D3DTS_VIEW, &identity);
+  lpDevice->SetTransform(D3DTS_WORLD, &identity);
+  lpDevice->SetVertexShader(NULL);
+  lpDevice->SetPixelShader(NULL);
+  lpDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+  lpDevice->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+  lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
+
+  DrawUserSprites(nPass);
+
+  lpDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, oldAlphaEnable);
+  lpDevice->SetRenderState(D3DRS_SRCBLEND, oldSrcBlend);
+  lpDevice->SetRenderState(D3DRS_DESTBLEND, oldDestBlend);
+  lpDevice->SetFVF(oldFVF);
+  lpDevice->SetSamplerState(0, D3DSAMP_MAGFILTER, oldMagFilter);
+  lpDevice->SetSamplerState(0, D3DSAMP_MINFILTER, oldMinFilter);
+  lpDevice->SetSamplerState(0, D3DSAMP_MIPFILTER, oldMipFilter);
+  lpDevice->SetTexture(0, oldTexture0);
+  lpDevice->SetVertexShader(oldVertexShader);
+  lpDevice->SetPixelShader(oldPixelShader);
+  lpDevice->SetTransform(D3DTS_PROJECTION, &oldProj);
+  lpDevice->SetTransform(D3DTS_VIEW, &oldView);
+  lpDevice->SetTransform(D3DTS_WORLD, &oldWorld);
+  if (oldTexture0)
+    oldTexture0->Release();
 }
 
 void CPlugin::UvToMathSpace(float u, float v, float* rad, float* ang) {
@@ -5079,7 +5330,7 @@ void CPlugin::ShowToUser_NoShaders()  // int bRedraw, int nPassOverride)
         {1.0f, 1.0f, 1.0f},
         {1.0f, 1.0f, 1.0f}};  // for each vertex, then each comp.
 
-    float fShaderAmount = m_pState->m_fShader.eval(GetTime());
+    float fShaderAmount = m_pState->m_fShader.eval(GetRealTime());
 
     if (fShaderAmount > 0.001f) {
       for (int i = 0; i < 4; i++) {
@@ -5100,13 +5351,13 @@ void CPlugin::ShowToUser_NoShaders()  // int bRedraw, int nPassOverride)
       }
     }
 
-    float fVideoEchoZoom = (float)(*m_pState->var_pf_echo_zoom);           // m_pState->m_fVideoEchoZoom.eval(GetTime());
-    float fVideoEchoAlpha = (float)(*m_pState->var_pf_echo_alpha);         // m_pState->m_fVideoEchoAlpha.eval(GetTime());
+    float fVideoEchoZoom = (float)(*m_pState->var_pf_echo_zoom);           // m_pState->m_fVideoEchoZoom.eval(GetRealTime());
+    float fVideoEchoAlpha = (float)(*m_pState->var_pf_echo_alpha);         // m_pState->m_fVideoEchoAlpha.eval(GetRealTime());
     int nVideoEchoOrientation = (int)(*m_pState->var_pf_echo_orient) % 4;  // m_pState->m_nVideoEchoOrientation;
-    float fGammaAdj = (float)(*m_pState->var_pf_gamma);                    // m_pState->m_fGammaAdj.eval(GetTime());
+    float fGammaAdj = (float)(*m_pState->var_pf_gamma);                    // m_pState->m_fGammaAdj.eval(GetRealTime());
 
     if (m_pState->m_bBlending &&
-        m_pState->m_fVideoEchoAlpha.eval(GetTime()) > 0.01f &&
+        m_pState->m_fVideoEchoAlpha.eval(GetRealTime()) > 0.01f &&
         m_pState->m_fVideoEchoAlphaOld > 0.01f &&
         m_pState->m_nVideoEchoOrientation != m_pState->m_nVideoEchoOrientationOld) {
       if (m_pState->m_fBlendProgress < m_fSnapPoint) {
@@ -5372,7 +5623,7 @@ void CPlugin::ShowToUser_Shaders(int nPass, bool bAlphaBlend, bool bFlipAlpha, b
       {1.0f, 1.0f, 1.0f},
       {1.0f, 1.0f, 1.0f}};  // for each vertex, then each comp.
 
-  float fShaderAmount = 1;  // since we don't know if shader uses it or not!  m_pState->m_fShader.eval(GetTime());
+  float fShaderAmount = 1;  // since we don't know if shader uses it or not!  m_pState->m_fShader.eval(GetRealTime());
 
   if (fShaderAmount > 0.001f || m_pState->m_bBlending) {
     // pick 4 colors for the 4 corners
@@ -5649,7 +5900,7 @@ void CPlugin::ShowSongTitleAnim(int w, int h, float fProgress, int supertextInde
 
       float startTimeProgress = 1;
       if (m_supertexts[supertextIndex].fMoveTime > 0) {
-        startTimeProgress = (GetTime() - m_supertexts[supertextIndex].fStartTime) / m_supertexts[supertextIndex].fMoveTime;
+        startTimeProgress = (GetRealTime() - m_supertexts[supertextIndex].fStartTime) / m_supertexts[supertextIndex].fMoveTime;
       }
 
       float tFactor = startTimeProgress;
@@ -5742,7 +5993,7 @@ void CPlugin::ShowSongTitleAnim(int w, int h, float fProgress, int supertextInde
   }
 
   float t = 1.0f;
-  float currentTime = GetTime();
+  float currentTime = GetRealTime();
 
   float fadeInProgress = 1.0f;
   if (m_supertexts[supertextIndex].fFadeInTime > 0) {
@@ -5841,6 +6092,21 @@ void CPlugin::ShowSongTitleAnim(int w, int h, float fProgress, int supertextInde
     baseOffsetY = 0;
   }
 
+  const bool hdrTextActive = m_hdr.Active();
+  IDirect3DVertexShader9* oldHdrVertexShader = NULL;
+  IDirect3DPixelShader9* oldHdrPixelShader = NULL;
+  float oldHdrVertexConstants[16] = {};
+  float oldHdrPixelConstants[4] = {};
+  DWORD oldHdrSrgbTexture = 0;
+  if (hdrTextActive) {
+    lpDevice->GetVertexShader(&oldHdrVertexShader);
+    lpDevice->GetPixelShader(&oldHdrPixelShader);
+    lpDevice->GetVertexShaderConstantF(0, oldHdrVertexConstants, 4);
+    lpDevice->GetPixelShaderConstantF(0, oldHdrPixelConstants, 1);
+    lpDevice->GetSamplerState(0, D3DSAMP_SRGBTEXTURE, &oldHdrSrgbTexture);
+    m_hdr.BindTextShader(lpDevice, true, false);
+  }
+
   for (int it = start_it; it < 2; it++) {
     // colors
     {
@@ -5882,9 +6148,27 @@ void CPlugin::ShowSongTitleAnim(int w, int h, float fProgress, int supertextInde
       wchar_t errMsg[256];
       swprintf(errMsg, sizeof(errMsg) / sizeof(errMsg[0]), L"DrawIndexedPrimitiveUP failed\n");
       OutputDebugStringW(errMsg);
+      if (hdrTextActive) {
+        lpDevice->SetVertexShader(oldHdrVertexShader);
+        lpDevice->SetPixelShader(oldHdrPixelShader);
+        lpDevice->SetVertexShaderConstantF(0, oldHdrVertexConstants, 4);
+        lpDevice->SetPixelShaderConstantF(0, oldHdrPixelConstants, 1);
+        lpDevice->SetSamplerState(0, D3DSAMP_SRGBTEXTURE, oldHdrSrgbTexture);
+        SafeRelease(oldHdrVertexShader);
+        SafeRelease(oldHdrPixelShader);
+      }
       return;
     }
   }
 
+  if (hdrTextActive) {
+    lpDevice->SetVertexShader(oldHdrVertexShader);
+    lpDevice->SetPixelShader(oldHdrPixelShader);
+    lpDevice->SetVertexShaderConstantF(0, oldHdrVertexConstants, 4);
+    lpDevice->SetPixelShaderConstantF(0, oldHdrPixelConstants, 1);
+    lpDevice->SetSamplerState(0, D3DSAMP_SRGBTEXTURE, oldHdrSrgbTexture);
+    SafeRelease(oldHdrVertexShader);
+    SafeRelease(oldHdrPixelShader);
+  }
   lpDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
 }

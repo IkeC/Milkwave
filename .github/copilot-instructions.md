@@ -83,6 +83,15 @@ The file `.vscode/tasks.json` is maintained by hand and already contains the can
 ### C# Code
 - Follow standard C# conventions (PascalCase for public members)
 
+## Preset work: read `IkeC-presets-instructions.md` first
+
+When a request touches the `IkeC - ...` presets (`Release\resources\presets\Milkwave\Conv`),
+preset variations, audio/visual tuning or the preset tooling, read
+[`IkeC-presets-instructions.md`](IkeC-presets-instructions.md) before doing anything else and follow it. It holds the
+current state of every preset, the rules (5 variations per round, slow motion, no push-pull,
+several colours, no straight edges), the `Conv\intermediate` append-only convention and the engine
+gotchas. Update it at the end of such a session, keeping it current state plus dos and don'ts only.
+
 ## Important Notes
 
 - The project uses **DX9Ex**, not standard DX9 - this is critical for performance

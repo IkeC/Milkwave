@@ -84,6 +84,10 @@ int CPlugin::AllocateMyNonDx9Stuff() {
 
   // LoadRandomPreset(0.0f);   -avoid this here; causes some DX9 stuff to happen.
 
+  if (!m_discordPresence.SetEnabled(m_bDiscordPresence)) {
+    m_bDiscordPresence = false;
+  }
+
   return true;
 }
 
@@ -93,6 +97,8 @@ void CPlugin::CleanUpMyNonDx9Stuff() {
   // This gets called only once, when your plugin exits.
   // Be sure to clean up any objects here that were
   //   created/initialized in AllocateMyNonDx9Stuff.
+
+  m_discordPresence.Shutdown();
 
   // Clean up video capture
   if (m_pVideoCapture) {
@@ -1059,7 +1065,10 @@ int CPlugin::AllocateMyDX9Stuff() {
         ChangePresetDir(szNewPath, m_szPresetDir, false);
       }
 
-      LoadPreset(szStartupPreset, 0.0f);
+      if (!LoadPreset(szStartupPreset, 0.0f)) {
+        // A missing startup preset must not leave the Visualizer on a black scene.
+        LoadRandomPreset(0.0f);
+      }
 
       // try to set the current preset index
       for (size_t i = 0; i < m_presets.size(); i++) {
@@ -1085,11 +1094,33 @@ int CPlugin::AllocateMyDX9Stuff() {
       m_pState->m_fBlendProgress = m_fMilk2FrozenProgress;
       LoadShaders(&m_OldShaders, m_pOldState, false, false);
 
-      // Re-launch milk2 sprites: CleanUpMyDX9Stuff() calls m_texmgr.Finish()
-      // which destroys all sprite textures. Re-create them now.
-      if (m_nMilk2SpriteCount > 0)
-        LaunchMilk2Sprites();
     }
+  }
+
+  for (int slot = 0; slot < NUM_TEX; slot++) {
+    if (!m_bSpriteRestoreSlots[slot])
+      continue;
+
+    const int spriteNumber = m_nSpriteRestoreIds[slot];
+    const float startTime = m_fSpriteRestoreStartTimes[slot];
+    const int startFrame = m_nSpriteRestoreStartFrames[slot];
+    m_bSpriteRestoreSlots[slot] = false;
+    if (LaunchSprite(spriteNumber, slot) && m_texmgr.m_tex[slot].pSurface) {
+      m_texmgr.m_tex[slot].fStartTime = startTime;
+      m_texmgr.m_tex[slot].nStartFrame = startFrame;
+    }
+  }
+
+  if (m_bMilk2SpritesNeedRestore) {
+    LaunchMilk2Sprites(m_bMilk2SpriteRestoreSlots);
+    m_bMilk2SpritesNeedRestore = false;
+    ZeroMemory(m_bMilk2SpriteRestoreSlots, sizeof(m_bMilk2SpriteRestoreSlots));
+  }
+
+  if (m_bCoverSpriteNeedsRestore) {
+    m_bCoverSpriteNeedsRestore = false;
+    if (m_DisplayCover && m_DisplayCoverAlways)
+      LaunchSprite(0, -1);
   }
 
   return true;
@@ -1444,7 +1475,18 @@ void CPlugin::CleanUpMyDX9Stuff(int final_cleanup) {
   //  then if we were blending 2 presets, jump fully to the new preset.
   // Otherwise the old preset wouldn't get all reloaded, and it app would crash
   //  when trying to use its stuff.
-  StopPendingPresetCompile(m_nPresetCompileStatus == 1);
+  // The HDR presenter owns D3D9 default-pool resources (shared textures, queries, shaders) and a
+  // D3D11 view of the shared texture. A device Reset destroys all of them while the D3D9 device
+  // pointer and the buffer size stay the same, so Prepare() would keep using dead objects and the
+  // HDR surface stayed black until something else rebuilt it. Recreate it after every reset.
+  m_hdr.Reset();
+  m_nHdrRetryCount = 0;
+  m_fHdrNextAttemptTime = 0.0;
+
+  // A background shader compile only writes the shader cache, so the reset must not wait for it:
+  // blocking here froze the whole window when a preset was dropped or the window resized while a
+  // slow (or never finishing) compile was running.
+  CancelPendingPresetCompile();
   if (m_nLoadingPreset != 0) {
     // finish up the pre-load & start the official blend
     LoadShaders(&m_NewShaders, m_pNewState, false, false);
@@ -1546,6 +1588,36 @@ void CPlugin::CleanUpMyDX9Stuff(int final_cleanup) {
     m_gdi_title_font_doublesize = NULL;
   }
 
+  // Device resize destroys sprite textures; remember the active sprites that need reloading.
+  m_bCoverSpriteNeedsRestore = false;
+  for (int slot = 0; slot < NUM_TEX; slot++) {
+    m_bSpriteRestoreSlots[slot] = false;
+    if (final_cleanup || !m_texmgr.m_tex[slot].pSurface)
+      continue;
+
+    if (IsCoverSpriteSlot(slot)) {
+      if (m_DisplayCover && m_DisplayCoverAlways)
+        m_bCoverSpriteNeedsRestore = true;
+    } else if (m_texmgr.m_tex[slot].nUserData >= 0) {
+      m_bSpriteRestoreSlots[slot] = true;
+      m_nSpriteRestoreIds[slot] = m_texmgr.m_tex[slot].nUserData;
+      m_fSpriteRestoreStartTimes[slot] = m_texmgr.m_tex[slot].fStartTime;
+      m_nSpriteRestoreStartFrames[slot] = m_texmgr.m_tex[slot].nStartFrame;
+    }
+  }
+
+  m_bMilk2SpritesNeedRestore = false;
+  for (int i = 0; i < MAX_MILK2_SPRITES; i++) {
+    const int slot = m_nMilk2SpriteSlots[i];
+    m_bMilk2SpriteRestoreSlots[i] =
+        !final_cleanup && slot >= 0 && slot < NUM_TEX && m_texmgr.m_tex[slot].pSurface &&
+        m_texmgr.m_tex[slot].nUserData == -1;
+    m_bMilk2SpritesNeedRestore = m_bMilk2SpritesNeedRestore || m_bMilk2SpriteRestoreSlots[i];
+    m_nMilk2SpriteSlots[i] = -1;
+  }
+  if (final_cleanup)
+    ZeroMemory(m_bMilk2SpriteRestoreSlots, sizeof(m_bMilk2SpriteRestoreSlots));
+
   m_texmgr.Finish();
 
   if (m_verts != NULL) {
@@ -1573,6 +1645,10 @@ void CPlugin::CleanUpMyDX9Stuff(int final_cleanup) {
     m_indices_strip = NULL;
   }
 
+  if (!final_cleanup && m_bShowSongInfo) {
+    // ClearErrors removes the pinned rows; repopulate them from current media metadata after reset.
+    ::milkwave.doPollExplicit = true;
+  }
   ClearErrors();
 }
 

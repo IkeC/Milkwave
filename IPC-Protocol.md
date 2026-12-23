@@ -72,7 +72,7 @@ Two differences from the pipe matter when writing a network client:
 - `|` separates the fields of a grouped message, so text values (messages, paths, lyrics) must not contain a literal `|`; the Visualizer sanitizes the state strings it emits the same way. The one exception is `SIGNAL|SET_INPUTMIX_LUMAKEY=<threshold>|<softness>`, which uses `|` between its two values.
 - Numbers always use `.` as the decimal separator - a localized comma is not accepted.
 - Booleans are `1` and `0`.
-- Paths are absolute Windows paths. `PRESET=` switches the preset directory to the file's folder before loading, so presets still resolve their neighbours correctly.
+- Paths are absolute Windows paths. `PRESET=` switches the preset directory to the file's folder before loading, so presets still resolve their neighbours correctly. `OPEN_PRESET=` also re-reads that folder, so presets deleted from it outside the Visualizer no longer appear in its preset list.
 - Names are matched as prefixes, so extra text appended to a command that takes no value is not rejected. Send exactly what the tables below name.
 
 ## Commands
@@ -85,9 +85,10 @@ Two differences from the pipe matter when writing a network client:
 | --- | --- |
 | `SIGNAL\|FULLSCREEN` | Toggle fullscreen (Alt+Enter), leaving borderless fullscreen if that is active |
 | `SIGNAL\|BORDERLESS_FS` | Toggle borderless fullscreen covering the work area (Ctrl+Alt+Enter) |
-| `SIGNAL\|WATERMARK` | Toggle Watermark Mode: borderless, always on top, click-through and semi-transparent (Ctrl+Shift+F9) |
+| `SIGNAL\|WATERMARK` | Toggle Watermark Mode: borderless, always on top, click-through and semi-transparent (Ctrl+Shift+F9), leaving Desktop Mode first when that is active |
 | `SIGNAL\|DESKTOP_MODE` | Toggle Desktop Mode behind the desktop icons (Ctrl+F9) |
 | `SIGNAL\|OPEN_REMOTE` | Show the Milkwave Remote window, starting it if necessary |
+| `SIGNAL\|DISCORD_PRESENCE` | Toggle Discord Rich Presence (Ctrl+Alt+Q) |
 | `SIGNAL\|SETVIDEODEVICE=<index>` | Select the video input device by index |
 | `SIGNAL\|ENABLEVIDEOMIX=<0\|1>` | Enable or disable webcam mixing |
 | `SIGNAL\|ENABLESPOUTMIX=<0\|1>` | Enable or disable Spout input mixing |
@@ -102,17 +103,24 @@ MDropDX12 understands a larger signal table (extra display signals plus `NEXT_PR
 | Command | Effect |
 | --- | --- |
 | `PRESET=<path>` | Switch to the preset's folder and load the file with a one second blend |
+| `OPEN_PRESET=<path>` | Same as `PRESET=`, but re-reads the preset's folder first (background scan). Sent when a `.milk` file is opened in Explorer while a Visualizer is already running |
 | `CLEARPRESET` | Unload the current preset (blank output) |
 | `QUICKSAVE` | Save the running preset to `resources\presets\Quicksave` |
 | `QUICKSAVE2` | Save the running preset to `resources\presets\Quicksave2` |
 | `LINK=<0\|1>` | Preset link: while enabled, automatic preset changes are delegated to the Remote |
 | `MIXTYPE=<value>` | Blend transition type used by the next preset change; `-1` = Random, `0-20` = fixed type |
-| `COVER_STYLE=<0-3>` | Cover placement: `0` = corner small, `1` = corner medium, `2` = corner large, `3` = fullscreen zoom |
+| `COVER_STYLE=<0-6>` | Cover style IDs: `0` = Corner (small), `1` = Corner (medium), `2` = Corner (large), `3` = Fullscreen (Move), `4` = Fullscreen fit with a 5% border (taskbar-safe in Desktop Mode), `5` = DVD Video (medium), `6` = DVD Video (large); both DVD Video sizes bounce at half speed; Visualizer key C cycles styles in the UI order |
+| `COVER_OPACITY=<1-100>` | Cover sprite opacity in percent (`100` = fully opaque); applies to every cover style |
+| `COVER_BORDER=<0-16>` | Border width around the cover sprite, in pixels (`0` = off, default `2`); fades with the cover opacity |
+| `COVER_BORDER_COLOR=r,g,b` | Cover border color, `0-255` per channel (settings.ini: `CoverBorderColorR/G/B`) |
+| `SONG_DISPLAY_MODE=<0\|1\|2>` | Song info mode: `0` = Always, `1` = Song Change, `2` = Off |
+| `COVER_DISPLAY_MODE=<0\|1\|2>` | Cover display mode: `0` = Always, `1` = Song Change, `2` = Off |
+| `PRESET_DISPLAY_MODE=<0\|1\|2>` | Preset info mode: `0` = Always, `1` = Song Change, `2` = Off |
 | `SEND=<text>` or `SEND=0x<hex>` | Send keystrokes: with `0x` the value is posted as a virtual-key code, otherwise each character is posted as a key |
 
 `SEND=0x20` (Space) moves to the next (or a random) preset, `SEND=0x52` (R) switches between random and sequential order, `SEND=~` toggles the preset lock - exactly what pressing those keys does.
 
-`MIXTYPE` values match `[Settings] Mixtype`: `-1` = Random, `0` = Uniform Fade, `1` = Directional Wipe, `2` = Plasma, `3` = Radial, `4` = Clock, `5` = Spiral, `6` = Rhombus, `7` = Nuclear Clock, `8` = Square/Diamond, `9` = Checkerboard, `10` = Curtain, `11` = Bubbles, `12` = Kaleidoscope, `13` = Moebius Strip, `14` = Stars, `15` = Disco Floor, `16` = Fire, `17` = Drain Swirl, `18` = Julia Set, `19` = Vertical Wipe, `20` = Horizontal Wipe. Pressing T in the Visualizer cycles the same values.
+`MIXTYPE` values match `[Settings] Mixtype`: `-1` = Random, `0` = Uniform Fade, `1` = Directional Wipe, `2` = Plasma, `3` = Radial, `4` = Clock, `5` = Spiral, `6` = Rhombus, `7` = Nuclear Clock, `8` = Square/Diamond, `9` = Checkerboard, `10` = Curtain, `11` = Bubbles, `12` = Kaleidoscope, `13` = Moebius Strip, `14` = Stars, `15` = Disco Floor, `16` = Fire, `17` = Drain Swirl, `18` = Julia Set, `19` = Vertical Wipe, `20` = Horizontal Wipe. T cycles forward and Shift+T cycles backward.
 
 ### Messages and sprites
 
@@ -164,7 +172,10 @@ MDropDX12 understands a larger signal table (extra display signals plus `NEXT_PR
 | `COL_HUE=<float>`, `COL_SATURATION=<float>`, `COL_BRIGHTNESS=<float>` | Color shift applied to the output |
 | `HUE_AUTO=<0\|1>`, `HUE_AUTO_SECONDS=<seconds>` | Automatic hue cycling and its period |
 | `HUE_SHIFT_UP`, `HUE_SHIFT_DOWN` | Nudge the hue by 0.02 (Ctrl+H / Shift+Ctrl+H) |
-| `VAR_TIME=<float>`, `VAR_FRAME=<float>`, `VAR_FPS=<float>` | Time, frame and FPS factors handed to the preset |
+| `SET_TIME=<seconds>` | Set the unscaled animation clock to a finite value from 0 to less than 250000 seconds; it continues advancing, and `VAR_TIME` still scales it. `SET_TIME=0` resets it |
+| `VAR_TIME=<float>`, `VAR_FRAME=<float>`, `VAR_FPS=<float>` | Time, frame and FPS factors handed to the preset. Changing `VAR_TIME` preserves the current effective time and changes its subsequent rate, and the Visualizer shows the new factor as a notification. Display overlays (notifications, messages, song titles, preset info, lyrics, the album cover) and preset transitions keep running in real time. The time factor is saved to `settings.ini` (`[Settings] fTimeFactor`) and reported back as `TIME=` |
+| `TIME_SLOW_DOWN`, `TIME_SPEED_UP` | Decrease or increase `VAR_TIME` by 0.05, clamped to 0–4 (Ctrl+T / Ctrl+Shift+T). The Visualizer shows the new factor as a notification |
+| `TIME_SPEED_RESET` | Set `VAR_TIME` to 1 (Ctrl+Alt+T) |
 | `VAR_INTENSITY=<float>`, `VAR_SHIFT=<float>`, `VAR_VERSION=<float>` | The Milkwave preset variables |
 | `CYCLE_VERSION` | Cycle `vis_version` 1 → 2 → 3 (Ctrl+V) |
 | `VAR_QUALITY=<0.01-1>`, `VAR_AUTO=<0\|1>` | Render quality factor, or automatic quality |
@@ -177,8 +188,8 @@ MDropDX12 understands a larger signal table (extra display signals plus `NEXT_PR
 | `OPACITY=<0-1>` | Window opacity. Note the asymmetry: commands take 0-1 while the `OPACITY=` notification reports 0-100 |
 | `OPACITY_UP`, `OPACITY_DOWN` | One opacity step brighter or dimmer (Shift+Up / Shift+Down, or Shift+mouse wheel) |
 | `STRETCH_MONITORS` | Toggle stretching across all monitors (Alt+S) |
-| `DESKTOP_MODE_MONITORS=<all\|primary\|current>` | Area covered by Desktop Mode: all monitors (virtual desktop, default), the primary monitor, or the monitor the window is on. Saved as `[Milkwave] DesktopModeMonitors` and applied immediately when Desktop Mode is active (also Shift+F9 in the Visualizer) |
-| `DESKTOP_MODE_MONITORS_CYCLE` | Cycle that area: all monitors → primary → current monitor → all monitors (Shift+F9) |
+| `DESKTOP_MODE_MONITORS=<all\|primary\|\\.\DISPLAYn>` | Area covered by Desktop Mode: all monitors (virtual desktop, default), the primary monitor, or one specific monitor by its GDI device name (e.g. `\\.\DISPLAY2`). A monitor that is not connected falls back to the primary monitor. Saved as `[Milkwave] DesktopModeMonitors` and applied immediately when Desktop Mode is active (also Shift+F9 in the Visualizer) |
+| `DESKTOP_MODE_MONITORS_CYCLE` | Cycle that area: all monitors → primary → each connected monitor → all monitors (Shift+F9) |
 | `WINDOW_RESET` | Reset window size and position (Ctrl+F2) |
 | `WINDOW_FIXED_SIZE` | Toggle the fixed window size (Shift+Ctrl+F2) |
 | `SHOW_FPS_SETTING` | Show the current FPS limit as a notification (Ctrl+F3) |
@@ -187,17 +198,20 @@ MDropDX12 understands a larger signal table (extra display signals plus `NEXT_PR
 | `SPOUT_FIXEDSIZE=<0\|1>` | Set the fixed Spout resolution on or off |
 | `SPOUT_RESOLUTION=<width>x<height>` | Set the fixed Spout resolution |
 | `SPOUT_SENDER=<name>` | Rename the Spout sender (named pipe only) |
+| `HDR_ACTIVE=<0\|1>` | Request HDR output on or off; requires a windowed DX9 renderer, Windows HDR, and a compatible HDR display. The Visualizer shortcut Ctrl+Alt+H toggles the same setting. settings.ini may also say `bHdrEnabled=detect` to follow the display's HDR mode instead of a fixed choice |
+| `DISCORD_PRESENCE=<0\|1>` | Turn Discord Rich Presence on or off (bare `DISCORD_PRESENCE` toggles it; same as Ctrl+Alt+Q). Saved as `[Milkwave] DiscordPresence` |
+| `HDR_SETTINGS\|PAPERWHITE=<0-1000>\|PEAK=<0-10000>\|HIGHLIGHTS=<0-4>\|COMPRESSION=<0.25-4>\|TITLEBRIGHTNESS=<0.1-4>\|LYRICSBRIGHTNESS=<0.1-4>` | Apply and save HDR calibration values to the Visualizer's `[Settings]` section in `settings.ini`. Send all six values; peak must be at least reference white when both are nonzero. The Remote's HDR Config window sends this command |
 | `VIDEOINPUT=<0\|1>\|<device>` | Enable or disable webcam mixing; the device part is currently ignored, use `SIGNAL\|SETVIDEODEVICE=` |
 | `SPOUTINPUT=<0\|1>\|<sender>` | Select the Spout sender and enable or disable Spout input mixing |
 
 ### Toggles
 
-These accept `=1` or `=0` to set the state, or the bare name to flip it:
+These accept `=1` or `=0` to set the state; bare commands toggle unless noted:
 
 | Command | Toggles |
 | --- | --- |
 | `PRESET_CHANGE_WITH_SONG` | Change the preset when the track changes (Ctrl+A) |
-| `DISPLAY_COVER` | Show cover art when the song changes (Ctrl+C) |
+| `DISPLAY_COVER` | Cycle cover display modes (Ctrl+C); `=1` sets Always and `=0` sets Off |
 | `SONGINFO_POLLING` | Show song info (Ctrl+B) |
 | `PRESETINFO_ON_CHANGE` | Flash the preset info on preset change (Ctrl+F4) |
 | `INVERT_PRESET` | Invert the preset output |
@@ -251,13 +265,16 @@ The Visualizer pushes state to every connected named pipe client:
 | `OPACITY=<0-100>` | Window opacity, in percent |
 | `DEVICE=<name>` | The audio device the Visualizer fell back to after a device change or a failed capture start |
 | `VERSION=<1-3>` | The active `vis_version` after cycling it in the Visualizer with Ctrl+V |
+| `TIME=<factor>` | The time factor after it changed in the Visualizer (Ctrl+T / Ctrl+Shift+T / Ctrl+Alt+T or another client), so the Remote's Time box follows |
 | `STATUS=<text>` | Status text, including shader compile errors |
 | `LYRICSSTATUS=`, `LYRICSLINE=`, `LYRICSFILE=` | Lyrics status, current line and file |
 | `SIGNAL\|NEXT_PRESET`, `SIGNAL\|PREV_PRESET` | The Visualizer asks the Remote to move the preset selection (preset link) |
 | `SIGNAL\|COVER_CHANGED` | Cover art was refreshed |
 | `SIGNAL\|SPRITE_MODE`, `SIGNAL\|MESSAGE_MODE` | The numeric input mode changed |
 
-`SETTINGS|` keys: `ACTIVE`, `FIXEDSIZE`, `FIXEDWIDTH`, `FIXEDHEIGHT`, `QUALITY`, `AUTO`, `HUE`, `LOCKED`, `RANDOM`, `MIXTYPE`, `CHANGEWITHSONG`, `DISPLAYCOVER`, `COVERSTYLE`, `SONGINFOPOLLING`, `PRESETINFOONCHANGE`, `PRESETINFO`, `INVERTPRESET`, `INPUTTOP`, `LUMAACTIVE`, `LUMATHR`, `LUMASOFT`, `EQATTACK`, `EQDECAY`, `EQBOOST`, `LYRICSACTIVE`, `LYRICSAUTO`, `LYRICSSTATUS`, `LYRICSLINE`, `LYRICSFILE`, `LYRICSFONT`, `LYRICSFONTSIZE`, `LYRICSFONTBOLD`, `LYRICSFONTITALIC`, `LYRICSFONTAA`, `LYRICSCOLORR/G/B`, `LYRICSPOSX/Y`, `LYRICSSTARTX/Y`, `LYRICSZOOM`, `LYRICSFADE`, `LYRICSOFFSET`, `LYRICSWIDTH`, `LYRICSBURN`, `LYRICSBURNTYPE`, `LYRICSSHADOW`, `LYRICSOUTLINE`, `LYRICSOUTLINEAMOUNT`, `LYRICSOUTLINECOLORR/G/B`, `LYRICSAUTOSCALE`, `SHOWTABPRESET` … `SHOWTABSHADER`, `TEXTBORDER`, `TEXTBORDERCOLORR/G/B`.
+`SETTINGS|` keys: `HDR_ACTIVE` (HDR was requested), `HDR_RUNNING` (the HDR presenter is currently active), `HDR_PAPERWHITE`, `HDR_PEAK`, `HDR_HIGHLIGHTS`, `HDR_COMPRESSION`, `HDR_TITLE_BRIGHTNESS`, `HDR_LYRICS_BRIGHTNESS`, `DISCORD_PRESENCE`, `ACTIVE`, `FIXEDSIZE`, `FIXEDWIDTH`, `FIXEDHEIGHT`, `QUALITY`, `AUTO`, `HUE`, `LOCKED`, `RANDOM`, `MIXTYPE`, `CHANGEWITHSONG`, `TIMEFACTOR`, `DISPLAYCOVER`, `COVERSTYLE`, `COVEROPACITY`, `COVERBORDER`, `COVERBORDERCOLORR/G/B`, `SONGINFOPOLLING`, `PRESETINFOONCHANGE`, `PRESETINFO`, `INVERTPRESET`, `INPUTTOP`, `LUMAACTIVE`, `LUMATHR`, `LUMASOFT`, `EQATTACK`, `EQDECAY`, `EQBOOST`, `LYRICSACTIVE`, `LYRICSAUTO`, `LYRICSSTATUS`, `LYRICSLINE`, `LYRICSFILE`, `LYRICSFONT`, `LYRICSFONTSIZE`, `LYRICSFONTBOLD`, `LYRICSFONTITALIC`, `LYRICSFONTAA`, `LYRICSCOLORR/G/B`, `LYRICSPOSX/Y`, `LYRICSSTARTX/Y`, `LYRICSZOOM`, `LYRICSFADE`, `LYRICSOFFSET`, `LYRICSWIDTH`, `LYRICSBURN`, `LYRICSBURNTYPE`, `LYRICSSHADOW`, `LYRICSOUTLINE`, `LYRICSOUTLINEAMOUNT`, `LYRICSOUTLINECOLORR/G/B`, `LYRICSAUTOSCALE`, `SHOWTABPRESET` … `SHOWTABSHADER`, `TEXTBORDER`, `TEXTBORDERCOLORR/G/B`.
+
+HDR calibration is saved in the Visualizer's `[Settings]` section as `bHdrEnabled`, `fHdrPaperWhiteNits`, `fHdrPeakNits`, `fHdrHighlightStrength`, `fHdrCompression`, `fHdrTextBrightness` and `fHdrLyricsBrightness`. The Remote's HDR Config window requires the current state snapshot (available over the named pipe); TCP clients do not receive state notifications. A paper-white or peak value of `0` follows the Windows/display value. Ctrl+Alt+H toggles HDR in the Visualizer. If HDR is unsupported or initialization fails, the Visualizer reports that HDR stopped and keeps SDR output.
 
 Match notifications on the prefix and the delimiter, and ignore keys you do not know, so added keys cannot break your client. Messages that report a single change are dropped when they would arrive less than 100 ms after the previous one; the consolidated `PRESET=`/`WAVE|` and `SETTINGS|` snapshots and the lyrics updates are always sent. A burst of messages after a command, or one message type arriving without another, is therefore normal - do not use notifications to count events.
 

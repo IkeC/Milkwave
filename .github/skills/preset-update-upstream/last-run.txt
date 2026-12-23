@@ -1,0 +1,3 @@
+# preset-update-upstream: rewritten after every successful run (commit it with the presets)
+date=2026-12-22
+upstream=dfa14376

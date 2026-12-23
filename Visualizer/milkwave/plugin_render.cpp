@@ -10,6 +10,58 @@
 #include "shell_defines.h"
 #include "wasabi.h"
 
+void CPlugin::OnAnimationTimeChanged() {
+  m_fStartTime = 0.0f;
+  m_fPresetStartTime = 0.0f;
+  m_fPresetDisplayStartTime = 0.0f;
+  m_fNextPresetTime = -1.0f;
+  if (m_pState)
+    m_pState->m_fPresetStartTime = 0.0f;
+  if (m_pOldState)
+    m_pOldState->m_fPresetStartTime = 0.0f;
+  if (m_pNewState)
+    m_pNewState->m_fPresetStartTime = 0.0f;
+}
+
+void CPlugin::AdjustTimeFactor(float delta) {
+  constexpr float kStep = 0.05f;
+  const float current = clamp(m_timeFactor, 0.0f, 4.0f);
+  float next = clamp(current + delta, 0.0f, 4.0f);
+  // Snap to the step grid so repeated steps do not drift (0.05, 0.10, 0.15, ...).
+  next = clamp(roundf(next / kStep) * kStep, 0.0f, 4.0f);
+  SetTimeFactor(next);
+  if (next != current)
+    NotifyTimeFactorChanged();
+  ShowTimeFactorNotification();
+}
+
+void CPlugin::ResetTimeFactor() {
+  const bool changed = m_timeFactor != kDefaultTimeFactor;
+  SetTimeFactor(kDefaultTimeFactor);
+  if (changed)
+    NotifyTimeFactorChanged();
+  ShowTimeFactorNotification();
+}
+
+// Two decimals so the 0.05 steps are visible ("Time speed: 0.15x").
+void CPlugin::ShowTimeFactorNotification() {
+  wchar_t message[64];
+  swprintf_s(message, L"Time speed: %.2fx", m_timeFactor);
+  AddNotification(message);
+}
+
+// The Time factor is a user setting: keep it for the next start and let the Remote's Time box
+// follow changes made in the Visualizer (Ctrl+T and friends).
+void CPlugin::NotifyTimeFactorChanged() {
+  WritePrivateProfileFloatW(m_timeFactor, L"fTimeFactor", GetConfigIniFile(), L"Settings");
+
+  wchar_t message[32];
+  swprintf_s(message, L"TIME=%.2f", m_timeFactor);
+  for (wchar_t* p = message; *p; p++)
+    if (*p == L',') *p = L'.';  // the Remote parses this with the invariant culture
+  SendMessageToMilkwaveRemote(message);
+}
+
 void CPlugin::MyRenderFn(int redraw) {
   EnterCriticalSection(&g_cs);
 
@@ -62,6 +114,10 @@ void CPlugin::MyRenderFn(int redraw) {
       //    you don't run the risk of it changing the preset on you right away:
       m_fPresetStartTime = GetTime();
       m_fNextPresetTime = -1.0f;  // flags UpdateTime() to recompute this.
+    }
+
+    if (m_discordPresence.Enabled()) {
+      m_discordPresence.Update(m_pState ? std::wstring_view(m_pState->m_szDesc) : std::wstring_view());
     }
 
     // if (!m_bPresetListReady)
@@ -477,8 +533,8 @@ void CPlugin::AddError(wchar_t* szMsg, float fDuration, int category, bool bBold
   assert(category != ERR_ALL);
   ErrorMsg x;
   x.msg = szMsg;
-  x.birthTime = GetTime();
-  x.expireTime = GetTime() + fDuration;
+  x.birthTime = GetRealTime();
+  x.expireTime = GetRealTime() + fDuration;
   x.category = category;
   x.bBold = bBold;
   x.bSentToRemote = false;  // not sent to remote yet

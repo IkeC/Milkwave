@@ -11,6 +11,7 @@
 #include "wasabi.h"
 #include <shellapi.h>
 #include <dwmapi.h>
+#include <wctype.h>
 #pragma comment(lib, "dwmapi.lib")
 
 void CPlugin::ToggleAlwaysOnTop(HWND hwnd) {
@@ -111,7 +112,7 @@ void CPlugin::ApplyWindowOpacity(HWND hwnd, float opacity) {
     return;
   }
 
-  BYTE alpha = static_cast<BYTE>(opacity * 255);
+  BYTE alpha = WindowOpacityToAlphaByte(opacity);
   SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
 }
 
@@ -193,37 +194,15 @@ void LoadPresetFilesViaDragAndDrop(WPARAM wParam) {
 
   const wchar_t* extension = wcsrchr(convertedFileName, L'.');
   if (extension && (_wcsicmp(extension, L".milk") == 0 || _wcsicmp(extension, L".milk2") == 0)) {
-    wchar_t presetDir[MAX_PATH];
-    lstrcpyW(presetDir, convertedFileName);
-    wchar_t* lastSlash = wcsrchr(presetDir, L'\\');
-    wchar_t* lastForwardSlash = wcsrchr(presetDir, L'/');
-    if (!lastSlash || (lastForwardSlash && lastForwardSlash > lastSlash))
-      lastSlash = lastForwardSlash;
-    if (lastSlash) {
-      *lastSlash = L'\0';
-      g_plugin.ChangePresetDir(presetDir, g_plugin.m_szPresetDir, false);
+    g_plugin.m_nPresetListCurPos = -1;
+    g_plugin.m_nCurrentPreset = -1;
 
-      wchar_t* fileName = wcsrchr(convertedFileName, L'\\');
-      wchar_t* fileNameForwardSlash = wcsrchr(convertedFileName, L'/');
-      if (!fileName || (fileNameForwardSlash && fileNameForwardSlash > fileName))
-        fileName = fileNameForwardSlash;
-      if (fileName)
-        fileName++;
-      else
-        fileName = const_cast<wchar_t*>(convertedFileName);
+    // Re-read the dropped file's folder, even when it already is the current preset folder:
+    // presets that were deleted from it since the list was scanned must not stay in the list.
+    // The list is rebuilt in the background (opening every preset in a big folder takes seconds)
+    // and re-selects the dropped preset when it is done.
+    g_plugin.RefreshPresetFolderForFile(convertedFileName);
 
-      g_plugin.m_nPresetListCurPos = -1;
-      g_plugin.m_nCurrentPreset = -1;
-      for (int i = g_plugin.m_nDirs; i < g_plugin.m_nPresets; i++) {
-        if (g_plugin.m_presets[i].szFilename.c_str()[0] == '*')
-          continue;
-        if (_wcsicmp(fileName, g_plugin.m_presets[i].szFilename.c_str()) == 0) {
-          g_plugin.m_nPresetListCurPos = i;
-          g_plugin.m_nCurrentPreset = i;
-          break;
-        }
-      }
-    }
     g_plugin.LoadPreset(convertedFileName, 0.0f);
   } else {
     wchar_t buf[1024];
@@ -648,17 +627,11 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
           return 0;  // we processed (or absorbed) the key
         case VK_F4:
           if ((GetKeyState(VK_CONTROL) & 0x8000) != 0) {
-            m_bPresetInfoOnChange = !m_bPresetInfoOnChange;
-            WritePrivateProfileIntW(m_bPresetInfoOnChange, L"PresetInfoOnChange", GetConfigIniFile(), L"Milkwave");
-            AddNotification(m_bPresetInfoOnChange ? L"Preset info on change enabled" : L"Preset info on change disabled");
-            SendSettingsInfoToMilkwaveRemote();
+            const int currentMode = m_bShowPresetInfo ? 0 : m_bPresetInfoOnChange ? 1 : 2;
+            SetPresetDisplayMode(currentMode == 1 ? 2 : 1);
           } else {
-            m_bShowPresetInfo = !m_bShowPresetInfo;
-            // Persist right away (like Ctrl+F4) so that reloading the config from the
-            // Remote (e.g. the Fonts tab's Save button) keeps the F4 state the user chose
-            // instead of restoring the value from the previous session.
-            WritePrivateProfileIntW(m_bShowPresetInfo, L"bShowPresetInfo", GetConfigIniFile(), L"Settings");
-            SendSettingsInfoToMilkwaveRemote();
+            const int nextMode = m_bShowPresetInfo ? (m_bPresetInfoOnChange ? 1 : 2) : 0;
+            SetPresetDisplayMode(nextMode);
           }
           return 0;  // we processed (or absorbed) the key
         case VK_F5:
@@ -716,6 +689,11 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
               m_bHardCutsDisabled = false;
               AddNotification(L"Hard Cut Mode: Normal");
               case 'Q': {
+                if (bCtrlHeldDown && !bShiftHeldDown &&
+                    (GetKeyState(VK_MENU) & 0x8000) != 0) {
+                  ToggleDiscordPresence();
+                  return 0;
+                }
                 if (bCtrlHeldDown) {
                   const float multiplier = bShiftHeldDown ? 2.0f : 0.5f;
                   SetRenderQuality(m_fRenderQuality * multiplier);  // notifies "Quality NN%"
@@ -724,6 +702,11 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
                 break;
               }
               case 'H': {
+                if (bCtrlHeldDown && !bShiftHeldDown &&
+                    (GetKeyState(VK_MENU) & 0x8000) != 0) {
+                  SetHdrActive(!m_bHdrEnabled);
+                  return 0;
+                }
                 if (bCtrlHeldDown) {
                   if (bShiftHeldDown) {
                     m_ColShiftHue -= 0.02f;
@@ -1322,6 +1305,10 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
           if (m_UI_mode == UI_REGULAR) {
             if ((GetKeyState(VK_CONTROL) & mask) != 0) {
               m_ChangePresetWithSong = !m_ChangePresetWithSong;
+              if (m_ChangePresetWithSong && m_bPresetLockedByUser) {
+                m_bPresetLockedByUser = false;
+                AddNotification(L"Preset unlocked");
+              }
               WritePrivateProfileIntW(m_ChangePresetWithSong, L"ChangePresetWithSong", GetConfigIniFile(), L"Milkwave");
               SendSettingsInfoToMilkwaveRemote();
               // "Change with song" replaces the "After" interval, so re-arm the timer:
@@ -1341,18 +1328,16 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
             // Any media players force stops the track without fading (Ex: AIMP) - so I think I don't need this.
           }
           break;
-        case 'C':
+        case 'B':
           if (m_UI_mode == UI_REGULAR) {
-            if ((GetKeyState(VK_SHIFT) & mask) == 0 && (GetKeyState(VK_CONTROL) & mask) == 0) {
-              AddError(L"Stop", m_MediaKeyNotifyTime, ERR_NOTIFY, false);
-              keybd_event(VK_MEDIA_STOP, 0, 0, 0);
-              keybd_event(VK_MEDIA_STOP, 0, KEYEVENTF_KEYUP, 0);
+            if ((GetKeyState(VK_CONTROL) & mask) == 0) {
+              // B flashes the song info like Ctrl+Space. Ctrl+B (song info display mode) is
+              // handled by MilkwaveVisualizer.cpp.
+              if (milkwave)
+                milkwave->doPollExplicit = true;
+              FlashPresetInfo();
+              return 0;  // we processed (or absorbed) the key
             }
-            /*
-            SendNotifyMessage(HWND_BROADCAST, WM_APPCOMMAND, 0, MAKELPARAM(0, APPCOMMAND_MEDIA_STOP));
-            Sleep(200);
-            */
-            // Any media players force stops the track without fading (Ex: AIMP) - so I think I don't need this.
           }
           break;
         case 'V':
@@ -1550,8 +1535,10 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
               lstrcatW(s, m_presets[m_nCurrentPreset].szFilename.c_str());
 
               // now load (and blend to) the new preset
+              const int prevHistoryPos = m_presetHistoryPos;
               m_presetHistoryPos = (m_presetHistoryPos + 1) % PRESET_HIST_LEN;
-              LoadPreset(s, (wParam == VK_SPACE) ? m_fBlendTimeUser : 0);
+              if (!LoadPreset(s, (wParam == VK_SPACE) ? m_fBlendTimeUser : 0))
+                m_presetHistoryPos = prevHistoryPos;  // load was dropped; keep history consistent
             }
             return 0;  // we processed (or absorbed) the key
           }
@@ -1594,8 +1581,11 @@ LRESULT CPlugin::MyWindowProc(HWND hWnd, unsigned uMsg, WPARAM wParam, LPARAM lP
 
         case 'T':
           if (bCtrlHeldDown) {
-            // stop display of custom message or song title.
-            KillAllSupertexts();
+            if (GetKeyState(VK_MENU) & mask) {
+              ResetTimeFactor();
+            } else {
+              AdjustTimeFactor(bShiftHeldDown ? 0.05f : -0.05f);
+            }
             return 0;
           }
           break;
@@ -1650,7 +1640,7 @@ void CPlugin::KillAllSupertexts() {
   }
 }
 
-bool CPlugin::ChangePresetDir(wchar_t* newDir, wchar_t* oldDir, bool bBackground) {
+bool CPlugin::ChangePresetDir(wchar_t* newDir, wchar_t* oldDir, bool bBackground, bool bTryReselectCurrentPreset) {
   // change dir
   wchar_t szOldDir[512];
   wchar_t szNewDir[512];
@@ -1667,7 +1657,7 @@ bool CPlugin::ChangePresetDir(wchar_t* newDir, wchar_t* oldDir, bool bBackground
   if (GetFileAttributesW(g_plugin.m_szPresetDir) == -1)
     bSuccess = false;
   if (bSuccess) {
-    UpdatePresetList(bBackground, true, false);
+    UpdatePresetList(bBackground, true, bTryReselectCurrentPreset);
 
     // bSuccess = (m_nPresets > 0);
     // success
@@ -1684,6 +1674,29 @@ bool CPlugin::ChangePresetDir(wchar_t* newDir, wchar_t* oldDir, bool bBackground
   }
 
   return bSuccess;
+}
+
+// Re-reads the folder of szPresetFile in the background, even when it already is the current preset
+// folder: presets that were added or deleted outside the Visualizer must not linger in the list. The
+// rebuilt list selects that preset when the scan is done, so the caller can load it afterwards as
+// before (the scan must not be delayed, and a big folder takes seconds to scan).
+void CPlugin::RefreshPresetFolderForFile(const wchar_t* szPresetFile) {
+  if (!szPresetFile || !szPresetFile[0])
+    return;
+
+  lstrcpynW(m_szPresetSelectAfterScan, szPresetFile, MAX_PATH);
+
+  wchar_t szDir[MAX_PATH];
+  lstrcpynW(szDir, szPresetFile, MAX_PATH);
+  size_t len = wcslen(szDir);
+  while (len > 0 && szDir[len - 1] != L'\\' && szDir[len - 1] != L'/')
+    szDir[--len] = L'\0';
+  if (len == 0)
+    return;  // no folder part: nothing to re-read
+
+  if (!ChangePresetDir(szDir, m_szPresetDir, true, true)) {
+    m_szPresetSelectAfterScan[0] = 0;  // no scan will run, so nothing may stay selected
+  }
 }
 
 int CPlugin::ToggleSpout() {
@@ -1918,9 +1931,12 @@ int CPlugin::HandleRegularKey(WPARAM wParam) {
         // case 'B':	m_pState->m_fWarpAnimSpeed *= 1.1f;		break;
 
       case 't':
-      case 'T':
-        CycleTransitionType();
+      case 'T': {
+        USHORT mask = 1 << (sizeof(SHORT) * 8 - 1);
+        bool reverse = (GetKeyState(VK_SHIFT) & mask) != 0;
+        CycleTransitionType(reverse);
         return 0;  // we processed (or absorbed) the key
+      }
       case 'o':
         m_pState->m_fWarpAmount /= 1.1f;
         SendPresetWaveInfoToMilkwaveRemote();
@@ -2011,6 +2027,8 @@ int CPlugin::HandleRegularKey(WPARAM wParam) {
         if (m_pState->m_fVideoEchoAlpha.eval(-1) < 0) m_pState->m_fVideoEchoAlpha = 0;
         return 0;  // we processed (or absorbed) the key
       case 'P':
+        if ((GetKeyState(VK_CONTROL) & 0x8000) != 0)
+          return 0;  // Ctrl+P is handled by MilkwaveVisualizer.cpp.
         m_pState->m_fVideoEchoAlpha += 0.1f;
         if (m_pState->m_fVideoEchoAlpha.eval(-1) > 1.0f) m_pState->m_fVideoEchoAlpha = 1.0f;
         return 0;  // we processed (or absorbed) the key

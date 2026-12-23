@@ -8,3 +8,4 @@
 *.ico binary
 *.o binary
 *.lib binary
+Visualizer/Redist/DirectX/d3dx9_43.dll binary

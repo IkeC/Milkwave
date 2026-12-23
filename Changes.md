@@ -1,3 +1,18 @@
+## v4.3 (2026-12-23)
+
+  - 11 new audio-reactive Shader presets, each with three versions and mouse support, tagged with "43"
+  - "DVD Video" and Fullscreen cover display modes (Ctrl+Alt+C)
+  - Configurable cover opacity and border 
+  - Speed up or slow down preset rendering time (Ctrl+T)
+  - HDR output (Ctrl+Alt+H), configurable through Remote
+  - Discord Rich Presence (Ctrl+Alt+Q) showing currently running preset
+  - Precompiled shader cache
+  - Included DirecX legacy runtime
+  - Fixed "preset not found" error when changing presets very fast
+  - Opening a preset from Explorer or dropping one onto the window now re-reads that preset's folder
+  - Fixed messages and song titles not showing when the render quality is below 100%
+  - Fixed the album cover being pixelated when the render quality is below 100%
+
 ## v4.2 (2026-11-01)
 
 * Visualizer

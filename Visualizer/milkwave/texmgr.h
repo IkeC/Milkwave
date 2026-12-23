@@ -81,9 +81,16 @@ DDPIXELFORMAT          ddpf;
   // input variables for expression eval
   double *var_time, *var_frame, *var_fps, *var_progress;
   double *var_bass, *var_bass_att, *var_mid, *var_mid_att, *var_treb, *var_treb_att;
+  double* var_motion_time;  // real-time clock that stays continuous across animation clock resets
   double* var_title_dur;  // duration of the song title animation, so sprites can fade in sync with it
   double* var_aspect;     // screen height/width ratio of the render target (width/height), for square sprites
-  double* var_cover_style;  // 0 = cover in the lower-right corner, 1 = fullscreen zoom
+  double* var_cover_style;  // 0-2 = corner sizes, 3 = fullscreen move, 4 = fullscreen fit, 5-6 = DVD Video
+  double* var_cover_always;  // keep the current album cover visible until replaced
+  double* var_cover_opacity; // 0..1 multiplier for the cover sprite alpha
+  double* var_cover_pan_phase_x1;  // cover drift phases, stable across cover replacements
+  double* var_cover_pan_phase_x2;
+  double* var_cover_pan_phase_y1;
+  double* var_cover_pan_phase_y2;
   double* var_taskbar;      // fraction of the height covered by the taskbar (Desktop Mode), 0 otherwise
   double* var_img_aspect;   // image height/width (1 for square artwork, 0.5625 for a 16:9 video thumbnail)
   // output variables for expression eval
@@ -114,8 +121,17 @@ class texmgr {
   float m_fTitleDur = 1.7f;
   // render target aspect (width/height); exposed to sprite code as "aspect"
   float m_fAspect = 1.7778f;
-  // cover behaviour (0 = lower right corner, 1 = fullscreen zoom); exposed as "cover_style"
+  // Cover style index; exposed as "cover_style" to the cover sprite.
   float m_fCoverStyle = 0.0f;
+  float m_fCoverAlways = 0.0f;
+  // Cover sprite alpha multiplier (0..1), exposed as "cover_opacity".
+  float m_fCoverOpacity = 1.0f;
+  // Wander phases for the fullscreen move drift. They live here (not in the sprite init code)
+  // so a new cover replaces the old one without restarting the drift.
+  float m_fCoverPanPhaseX1 = 0.0f;
+  float m_fCoverPanPhaseX2 = 0.0f;
+  float m_fCoverPanPhaseY1 = 0.0f;
+  float m_fCoverPanPhaseY2 = 0.0f;
   float m_fTaskbar = 0.0f;
 
  protected:
