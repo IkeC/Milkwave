@@ -34,69 +34,73 @@ comp_29=  uv += float2(0,0) + 0;
 comp_30=  uv *= float2(1,1) * 1;
 comp_31=
 comp_32=  // AUDIO: 1 = calm (bass_smooth), 2 = fast (bass_att), 3+ = static
-comp_33=  #ifdef bass_smooth
-comp_34=    float aRng = (int)vis_version == 1 ? 0.34 : 0.38;
-comp_35=    float aFac = (int)vis_version > 2 ? 1*vis_intensity+vis_shift
-comp_36=      : (1.0 - aRng*0.5 + smoothstep(0,2,(int)vis_version == 1 ? bass_smooth : bass_att)*aRng) * vis_intensity + vis_shift;
-comp_37=  #else
-comp_38=    float aFac = (1.0 - 0.15) + smoothstep(0,2,bass_att)*0.30;
-comp_39=  #endif
-comp_40=  float aDev = aFac - 1.0;
-comp_41=
-comp_42=  float lt = .1*(1+aDev*0.50),
-comp_43=  // line thickness
-comp_44=  pt = .3*(1+aDev*0.50),
-comp_45=  // point thickness
-comp_46=  pi = 3.1416,
-comp_47=  pi2 = pi*2.,
-comp_48=  pi_2 = pi/2.,
-comp_49=  t = time*pi,
-comp_50=  s = 1., d = 0., i = d;
-comp_51=
-comp_52=  float2 R = texsize.xy,
-comp_53=  m = (mouse.xy-.5)*R/R.y*4.;
-comp_54=
-comp_55=  float3 o = float3(0, 0, -7),
-comp_56=  // cam
-comp_57=  u = normalize(float3((U-.5*R)/R.y, 1)),
-comp_58=  c = float3(0, 0, 0), k = c, p;
+comp_33=  float aDev;
+comp_34=  float tipFlash;
+comp_35=  #ifdef vis_version
+comp_36=    float aRng = (int)vis_version == 1 ? 0.34 : 0.38;
+comp_37=    float aFac = (int)vis_version > 2 ? 1*vis_intensity+vis_shift
+comp_38=      : (1.0 - aRng*0.5 + smoothstep(0,2,(int)vis_version == 1 ? bass_smooth : bass_att)*aRng) * vis_intensity + vis_shift;
+comp_39=    aDev = aFac - 1.0;
+comp_40=    tipFlash = saturate(aDev*2.0*vis_intensity+vis_shift);
+comp_41=  #else
+comp_42=    float aFac = (1.0 - 0.15) + smoothstep(0,2,bass_att)*0.30;
+comp_43=    aDev = aFac - 1.0;
+comp_44=    tipFlash = saturate(aDev*2.0);
+comp_45=  #endif
+comp_46=
+comp_47=  float lt = .1*(1+aDev*0.50),
+comp_48=  // line thickness
+comp_49=  pt = .3*(1+aDev*0.50),
+comp_50=  // point thickness
+comp_51=  pi = 3.1416,
+comp_52=  pi2 = pi*2.,
+comp_53=  pi_2 = pi/2.,
+comp_54=  t = time*pi,
+comp_55=  s = 1., d = 0., i = d;
+comp_56=
+comp_57=  float2 R = texsize.xy,
+comp_58=  m = (mouse.xy-.5)*R/R.y*4.;
 comp_59=
-comp_60=  if (mouse.z < 1.) m = -float2(t/20.-pi_2, 0);
-comp_61=  // move when not clicking
-comp_62=  float2x2 v = A(y), h = A(x);
-comp_63=  // pitch & yaw
-comp_64=  float tipGlow = 0.;
-comp_65=
-comp_66=  for (int march_i=0; march_i<50; march_i++)
-comp_67=  // raymarch
-comp_68=  {
-comp_69=    p = o+u*d;
-comp_70=    p.yz = mul(p.yz, transpose(v));
-comp_71=    p.xz = mul(p.xz, transpose(h));
-comp_72=    p.x -= 3.;
-comp_73=    // slide objects to the right a bit
-comp_74=    if (p.y < -1.5) p.y = 2./p.y;
-comp_75=    // reflect into neg y
-comp_76=    float ps = P(sin);
-comp_77=    k.x = min( max(p.x+lt, W(sin)), ps );
-comp_78=    // sine wave
-comp_79=    float pc = P(cos);
-comp_80=    k.y = min( max(p.x+lt, W(cos)), pc );
-comp_81=    // cosine wave
-comp_82=    float pd = min(ps, pc);
-comp_83=    tipGlow += exp(-max(pd, 0.)*40.)*.02;
-comp_84=    s = min(s, min(k.x, k.y));
-comp_85=    // blend
-comp_86=    // CONV: replaced break with breaking condition
-comp_87=    if (s < .001 || d > 100.) { march_i = 50; }
-comp_88=    else { d += s*.5; }
-comp_89=  }
-comp_90=
-comp_91=  // add and color scene
-comp_92=  c = max(cos(d*pi2) - s*sqrt(d) - k, 0.);
-comp_93=  c.gb += .1;
-comp_94=  C = float4(c*.4 + c.brg*.6 + c*c, 1);
-comp_95=  float tipFlash = saturate(aDev*2.*vis_intensity+vis_shift);
-comp_96=  C.rgb += tipGlow*tipFlash*float3(1., .5, .25);
-comp_97=  ret = C;
-comp_98=}
+comp_60=  float3 o = float3(0, 0, -7),
+comp_61=  // cam
+comp_62=  u = normalize(float3((U-.5*R)/R.y, 1)),
+comp_63=  c = float3(0, 0, 0), k = c, p;
+comp_64=
+comp_65=  if (mouse.z < 1.) m = -float2(t/20.-pi_2, 0);
+comp_66=  // move when not clicking
+comp_67=  float2x2 v = A(y), h = A(x);
+comp_68=  // pitch & yaw
+comp_69=  float tipGlow = 0.;
+comp_70=
+comp_71=  for (int march_i=0; march_i<50; march_i++)
+comp_72=  // raymarch
+comp_73=  {
+comp_74=    p = o+u*d;
+comp_75=    p.yz = mul(p.yz, transpose(v));
+comp_76=    p.xz = mul(p.xz, transpose(h));
+comp_77=    p.x -= 3.;
+comp_78=    // slide objects to the right a bit
+comp_79=    if (p.y < -1.5) p.y = 2./p.y;
+comp_80=    // reflect into neg y
+comp_81=    float ps = P(sin);
+comp_82=    k.x = min( max(p.x+lt, W(sin)), ps );
+comp_83=    // sine wave
+comp_84=    float pc = P(cos);
+comp_85=    k.y = min( max(p.x+lt, W(cos)), pc );
+comp_86=    // cosine wave
+comp_87=    float pd = min(ps, pc);
+comp_88=    tipGlow += exp(-max(pd, 0.)*40.)*.02;
+comp_89=    s = min(s, min(k.x, k.y));
+comp_90=    // blend
+comp_91=    // CONV: replaced break with breaking condition
+comp_92=    if (s < .001 || d > 100.) { march_i = 50; }
+comp_93=    else { d += s*.5; }
+comp_94=  }
+comp_95=
+comp_96=  // add and color scene
+comp_97=  c = max(cos(d*pi2) - s*sqrt(d) - k, 0.);
+comp_98=  c.gb += .1;
+comp_99=  C = float4(c*.4 + c.brg*.6 + c*c, 1);
+comp_100=  C.rgb += tipGlow*tipFlash*float3(1., .5, .25);
+comp_101=  ret = C;
+comp_102=}

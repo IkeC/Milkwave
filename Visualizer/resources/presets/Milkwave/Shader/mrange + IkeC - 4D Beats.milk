@@ -36,7 +36,7 @@ comp_31=  // Keep the motion steady while routing bass reactivity to bubble size
 comp_32=  float i=0,z=0,d=0,k=0,t=time*0.2;
 comp_33=  float bubbleRadius = 0.2;
 comp_34=  float3 bassTint = float3(1.0,1.0,1.0);
-comp_35=#ifdef bass_smooth
+comp_35=#ifdef vis_version
 comp_36=  float aSize = 0.08;
 comp_37=  float aTint = (int)vis_version == 1 ? 0.10 : 0.12;
 comp_38=  float bassLevel = smoothstep(0,2,(int)vis_version == 1 ? bass_smooth : bass_att);
@@ -49,66 +49,61 @@ comp_44=    bassTint = (float3(1.0,1.0,1.0) + (bassLevel-0.5)*float3(aTint,0.0,-
 comp_45=  }
 comp_46=#else
 comp_47=  float bassLevel = smoothstep(0,2,bass_att);
-comp_48=  if ((int)vis_version > 2) {
-comp_49=    bubbleRadius = 0.2*vis_intensity+vis_shift;
-comp_50=    bassTint = float3(1.0,1.0,1.0)*vis_intensity+vis_shift;
-comp_51=  } else {
-comp_52=    bubbleRadius = (0.2 + (bassLevel-0.5)*0.08)*vis_intensity+vis_shift;
-comp_53=    bassTint = (float3(1.0,1.0,1.0) + (bassLevel-0.5)*float3(0.10,0.0,-0.10))*vis_intensity+vis_shift;
-comp_54=  }
-comp_55=#endif
-comp_56=
-comp_57=  // Slow continuous 2D rotation
-comp_58=  float2x2 R=float2x2(cos(t*.1+11.*U.wxzw));
-comp_59=
-comp_60=  // Raymarching loop
-comp_61=  for(float3 r=float3(texsize.xy,1.0);++i<77.;z+=.8*d+1e-3)
-comp_62=
-comp_63=  // Create ray from camera through current pixel
-comp_64=  // Extend to 4D because why not?
-comp_65=  p=float4(z*normalize(float3(C-.5*r.xy,r.y)),.2),
-comp_66=
-comp_67=  // Move camera back in Z
-comp_68=  p.z-=3.,
-comp_69=
-comp_70=  p.xw=mul(p.xw, transpose(R)),
-comp_71=  // Rotate in XW plane
-comp_72=  p.yw=mul(p.yw, transpose(R)),
-comp_73=  // Rotate in YW plane
-comp_74=  p.zw=mul(p.zw, transpose(R)),
-comp_75=  // Rotate in ZW plane
-comp_76=
-comp_77=  // @mla inversion
-comp_78=  // Makes the boring grid more interesting
-comp_79=  p*=k=9./dot(p,p),
-comp_80=
-comp_81=  // Offset by time_conv to move grid
-comp_82=  // Store P for coloring later
-comp_83=  P=p-=.5*t,
-comp_84=
-comp_85=  // Fold space: move to unit cell of infinite lattice
-comp_86=  // abs here in to avoid doing it for each individual box edge
-comp_87=  p=abs(p-round(p)),
-comp_88=
-comp_89=  // Distance field
-comp_90=  d=abs(
-comp_91=  min(
-comp_92=  min(
-comp_93=  // Cross pattern centered in each unit cell
-comp_94=  min(min(lenv(p.xz),lenv(p.yz)), lenv(p.xy))
-comp_95=  // 4D sphere at the center of each unit cell
-comp_96=  , lenv(p)-bubbleRadius
-comp_97=  )
-comp_98=  // Box edges: thin walls along each axis
-comp_99=  , min(p.w,min(p.x,min(p.z,p.y)))+.05)
-comp_100=  )/k,
-comp_101=
-comp_102=  // Color calculation based on depth and inversion factor
-comp_103=  p=1.+sin(P.z+log2(k)+U.wxyw),
-comp_104=
-comp_105=  // Reduce near-surface path highlights to keep them from washing out to white.
-comp_106=  o+=U*exp(min(.7*k-3.,3.))+0.65*p.w*p/max(d,1e-3)*float4(bassTint,1.0);
-comp_107=
-comp_108=  O=tanh(o/1e4)/.9;
-comp_109=  ret = O;
-comp_110=}
+comp_48=  bubbleRadius = 0.2 + (bassLevel-0.5)*0.08;
+comp_49=  bassTint = float3(1.0,1.0,1.0) + (bassLevel-0.5)*float3(0.12,0.0,-0.12);
+comp_50=#endif
+comp_51=
+comp_52=  // Slow continuous 2D rotation
+comp_53=  float2x2 R=float2x2(cos(t*.1+11.*U.wxzw));
+comp_54=
+comp_55=  // Raymarching loop
+comp_56=  for(float3 r=float3(texsize.xy,1.0);++i<77.;z+=.8*d+1e-3)
+comp_57=
+comp_58=  // Create ray from camera through current pixel
+comp_59=  // Extend to 4D because why not?
+comp_60=  p=float4(z*normalize(float3(C-.5*r.xy,r.y)),.2),
+comp_61=
+comp_62=  // Move camera back in Z
+comp_63=  p.z-=3.,
+comp_64=
+comp_65=  p.xw=mul(p.xw, transpose(R)),
+comp_66=  // Rotate in XW plane
+comp_67=  p.yw=mul(p.yw, transpose(R)),
+comp_68=  // Rotate in YW plane
+comp_69=  p.zw=mul(p.zw, transpose(R)),
+comp_70=  // Rotate in ZW plane
+comp_71=
+comp_72=  // @mla inversion
+comp_73=  // Makes the boring grid more interesting
+comp_74=  p*=k=9./dot(p,p),
+comp_75=
+comp_76=  // Offset by time_conv to move grid
+comp_77=  // Store P for coloring later
+comp_78=  P=p-=.5*t,
+comp_79=
+comp_80=  // Fold space: move to unit cell of infinite lattice
+comp_81=  // abs here in to avoid doing it for each individual box edge
+comp_82=  p=abs(p-round(p)),
+comp_83=
+comp_84=  // Distance field
+comp_85=  d=abs(
+comp_86=  min(
+comp_87=  min(
+comp_88=  // Cross pattern centered in each unit cell
+comp_89=  min(min(lenv(p.xz),lenv(p.yz)), lenv(p.xy))
+comp_90=  // 4D sphere at the center of each unit cell
+comp_91=  , lenv(p)-bubbleRadius
+comp_92=  )
+comp_93=  // Box edges: thin walls along each axis
+comp_94=  , min(p.w,min(p.x,min(p.z,p.y)))+.05)
+comp_95=  )/k,
+comp_96=
+comp_97=  // Color calculation based on depth and inversion factor
+comp_98=  p=1.+sin(P.z+log2(k)+U.wxyw),
+comp_99=
+comp_100=  // Reduce near-surface path highlights to keep them from washing out to white.
+comp_101=  o+=U*exp(min(.7*k-3.,3.))+0.65*p.w*p/max(d,1e-3)*float4(bassTint,1.0);
+comp_102=
+comp_103=  O=tanh(o/1e4)/.9;
+comp_104=  ret = O;
+comp_105=}

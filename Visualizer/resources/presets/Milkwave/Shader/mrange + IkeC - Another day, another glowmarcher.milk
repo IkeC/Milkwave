@@ -51,7 +51,7 @@ comp_46=  float pitchCos = cos(mousePitch), pitchSin = sin(mousePitch);
 comp_47=  I.yz = float2(I.y*pitchCos-I.z*pitchSin, I.y*pitchSin+I.z*pitchCos);
 comp_48=  float4 O;
 comp_49=  float bassGlowFactor = 1.;
-comp_50=#ifdef bass_smooth
+comp_50=#ifdef vis_version
 comp_51=  float aRng = (int)vis_version == 1 ? 0.80 : 0.90;
 comp_52=  bassGlowFactor = (int)vis_version > 2
 comp_53=    ? 1*vis_intensity+vis_shift

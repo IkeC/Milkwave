@@ -26,7 +26,7 @@ comp_21=  uPix.y = R.y - uPix.y;                    // engine v runs down, Shade
 comp_22=  float2 mM = float2(R.x/R.y*(mouse.x-.5), -(mouse.y-.5));
 comp_23=
 comp_24=  // AUDIO: 1 = calm (bass_smooth), 2 = fast (bass_att), 3+ = static
-comp_25=  #ifdef bass_smooth
+comp_25=  #ifdef vis_version
 comp_26=    float aRng = (int)vis_version == 1 ? 0.34 : 0.38;
 comp_27=    float aFac = (int)vis_version > 2 ? 1*vis_intensity+vis_shift
 comp_28=      : (1.0 - aRng*0.5 + smoothstep(0,2,(int)vis_version == 1 ? bass_smooth : bass_att)*aRng) * vis_intensity + vis_shift;

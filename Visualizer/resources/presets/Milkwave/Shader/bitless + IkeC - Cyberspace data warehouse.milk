@@ -234,7 +234,7 @@ comp_229=  p = p * (1.0 + aMousePos.y * 0.75) + float2(aMousePos.x * 0.20, 0.0);
 comp_230=
 comp_231=  float aLight = 1.0;
 comp_232=  float aHue = 0.0;
-comp_233=#ifdef bass_smooth
+comp_233=#ifdef vis_version
 comp_234=  if ((int)vis_version > 2) {
 comp_235=    aLight = 1*vis_intensity+vis_shift;
 comp_236=    aHue = 0*vis_intensity+vis_shift;

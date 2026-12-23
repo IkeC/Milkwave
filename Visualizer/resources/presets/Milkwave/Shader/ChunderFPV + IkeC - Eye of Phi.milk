@@ -83,7 +83,7 @@ comp_78=  float aa = 3.0;
 comp_79=  // anti-aliasing
 comp_80=  float aWidth = 1.0;
 comp_81=  float aRay = 1.0;
-comp_82=#ifdef bass_smooth
+comp_82=#ifdef vis_version
 comp_83=  float aRng = (int)vis_version == 1 ? 0.55 : 0.58;
 comp_84=  float aBe = smoothstep(0,2,(int)vis_version == 1 ? bass_smooth : bass_att);
 comp_85=  bool aStatic = (int)vis_version > 2;
