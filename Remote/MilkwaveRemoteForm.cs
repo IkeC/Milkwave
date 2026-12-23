@@ -1382,6 +1382,7 @@ namespace MilkwaveRemote {
       LoadVisualizerSettings();
 
       SendToMilkwaveVisualizer("", MessageType.GetState);
+      SendPresetLinkStateToVisualizer();
 
       if (Settings.MidiEnabled) {
         MidiHelper = new MidiHelper();
@@ -1933,6 +1934,7 @@ namespace MilkwaveRemote {
 
         // Request current state (running preset, wave params, settings, etc.)
         SendToMilkwaveVisualizer("", MessageType.GetState);
+        SendPresetLinkStateToVisualizer();
       } else {
         string failedMsg = $"Failed to connect";
         DetachAndDisposeActiveClient();
@@ -1977,6 +1979,7 @@ namespace MilkwaveRemote {
             case TcpAuthState.AuthOk:
               SetStatusText($"Connected to {target.Name} ({target.Host})");
               SendToMilkwaveVisualizer("", MessageType.GetState);
+              SendPresetLinkStateToVisualizer();
               break;
             case TcpAuthState.AuthFailed:
               SetStatusText($"Auth failed — check PIN for {target.Name} in network-remote.json");
@@ -4658,11 +4661,12 @@ namespace MilkwaveRemote {
       var communityLinks = new (string Label, string Url)[] {
         ("GitHub homepage", "https://github.com/IkeC/Milkwave"),
         ("GitHub issues", "https://github.com/IkeC/Milkwave/issues"),
+        ("Reddit", "https://www.reddit.com/r/Milkwave"),
         ("Discord", "https://bit.ly/Ikes-Discord")
       };
 
       var builder = RtfBuilder.Create(toolStripMenuItemDarkMode.Checked)
-        .AppendText("There are many tooltips explaining all features when you move your mouse over all the form elements.")
+        .AppendText("There are many tooltips explaining all features when you move your mouse over all the form elements. Don't be shy to ask questions in the Discord or Reddit if you need help or want to suggest new features.")
         .AppendParagraphBreak();
 
       AppendLinkGroup(builder, documentationLinks);
@@ -5654,7 +5658,14 @@ namespace MilkwaveRemote {
     }
 
     private void chkPresetLink_CheckedChanged(object sender, EventArgs e) {
-      SendToMilkwaveVisualizer(chkPresetLink.Checked ? "1" : "0", MessageType.PresetLink);
+      if (updatingSettingsParams) return;  // sent to the Visualizer when connecting instead
+      SendPresetLinkStateToVisualizer();
+    }
+
+    private void SendPresetLinkStateToVisualizer() {
+      if (CanSendPipeMessage) {
+        SendToMilkwaveVisualizer(chkPresetLink.Checked ? "1" : "0", MessageType.PresetLink);
+      }
     }
 
     private void lblLoad_DoubleClick(object sender, EventArgs e) {
@@ -5747,6 +5758,7 @@ namespace MilkwaveRemote {
       }
       chkShaderFile.Checked = Settings.ShaderFileChecked;
       chkWrap.Checked = Settings.WrapChecked;
+      chkPresetLink.Checked = Settings.PresetLinkChecked;
 
       string savedTitle;
       if (!string.IsNullOrEmpty(Settings.WindowTitle)) {
@@ -5819,6 +5831,7 @@ namespace MilkwaveRemote {
       }
       Settings.ShaderFileChecked = chkShaderFile.Checked;
       Settings.WrapChecked = chkWrap.Checked;
+      Settings.PresetLinkChecked = chkPresetLink.Checked;
       Settings.ControllerActive = chkControllerActive.Checked;
       Settings.EnableSpriteButtonImage = toolStripMenuItemSpriteButtonImages.Checked;
 

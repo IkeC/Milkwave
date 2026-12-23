@@ -28,6 +28,15 @@
     Names of the preset sub folders to scan, "." for the preset root itself.
     Defaults to the preset root and every sub folder.
 
+.PARAMETER ChangedSince
+    Only scan the presets that the upstream git history lists as changed since this date or
+    commit (e.g. "2026-12-01"). Needs -UpstreamRoot. An incremental run then reads only the
+    changed presets instead of all ~12k files.
+
+.PARAMETER UpstreamRoot
+    The presets folder of the BeatDrop checkout (the one holding the four upstream
+    collections), used with -ChangedSince to ask git for the changed preset paths.
+
 .PARAMETER DryRun
     Only report what would be deleted.
 
@@ -39,6 +48,8 @@ param(
     [Parameter(Mandatory = $true)][string]$PresetRoot,
     [Parameter(Mandatory = $true)][string]$TextureRoot,
     [string[]]$Folder = @(),
+    [string]$ChangedSince = '',
+    [string]$UpstreamRoot = '',
     [switch]$DryRun
 )
 
@@ -90,6 +101,38 @@ $presets = foreach ($dir in $presetDirs) {
     } else {
         Get-ChildItem -LiteralPath $dir -Recurse -File -Filter *.milk
     }
+}
+
+# -ChangedSince: ask the upstream git checkout which presets changed and keep only those
+# that exist in the scanned release folders.
+if ($ChangedSince) {
+    if (-not $UpstreamRoot) { throw "-ChangedSince needs -UpstreamRoot (the BeatDrop presets folder)" }
+    $UpstreamRoot = (Resolve-Path -LiteralPath $UpstreamRoot).Path
+    $gitRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $UpstreamRoot))
+    $gitTop = & git -C $gitRoot rev-parse --show-toplevel 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $gitTop) {
+        throw "-ChangedSince needs UpstreamRoot to be inside the BeatDrop git checkout: $UpstreamRoot"
+    }
+    $collections = @(
+        @{ Prefix = 'resources/Milkdrop2/presets/'; Collection = 'BeatDrop'; Flat = $true }
+        @{ Prefix = 'resources/Milkdrop2/presets/Butterchurn Presets/'; Collection = 'Butterchurn'; Flat = $false }
+        @{ Prefix = "resources/Milkdrop2/presets/Incubo's Presets/"; Collection = 'Incubo_'; Flat = $false }
+        @{ Prefix = 'resources/Milkdrop2/presets/Milkdrop2077 Presets/'; Collection = 'Milkdrop2077'; Flat = $false }
+    )
+    $changedRelative = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($line in (& git -C $gitRoot log "--since=$ChangedSince" --name-only --pretty=format: -- resources/Milkdrop2/presets 2>$null)) {
+        $path = ([string]$line).Trim()
+        if (-not $path) { continue }
+        foreach ($entry in $collections) {
+            if (-not $path.StartsWith($entry.Prefix, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+            $rest = $path.Substring($entry.Prefix.Length)
+            if ($entry.Flat -and $rest.Contains('/')) { continue }  # only the top level becomes BeatDrop
+            [void]$changedRelative.Add($entry.Collection + '\' + ($rest -replace '/', '\'))
+            break
+        }
+    }
+    $presets = @($presets | Where-Object { $changedRelative.Contains($_.FullName.Substring($PresetRoot.Length).TrimStart('\')) })
+    'ChangedSince {0}: {1} changed presets to scan.' -f $ChangedSince, @($presets).Count
 }
 
 $removed = [System.Collections.Generic.List[object]]::new()

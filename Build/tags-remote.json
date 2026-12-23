@@ -519,6 +519,12 @@
         "shader"
       ]
     },
+    "bitless \u002B ikec - cyberspace data warehouse": {
+      "PresetPath": "Milkwave\\Shader\\bitless \u002B IkeC - Cyberspace data warehouse.milk",
+      "Tags": [
+        "43"
+      ]
+    },
     "bradjamesgrant \u002B ikec - fractal pyramid": {
       "PresetPath": "Milkwave\\Shader\\bradjamesgrant \u002B IkeC - fractal pyramid.milk",
       "Tags": [
@@ -533,6 +539,18 @@
         "simple"
       ]
     },
+    "byt3_m3chanic \u002B ikec - sliced gyroid fly though": {
+      "PresetPath": "Milkwave\\Shader\\byt3_m3chanic \u002B IkeC - Sliced Gyroid Fly Though.milk",
+      "Tags": [
+        "43"
+      ]
+    },
+    "byt3_m3chanic \u002B ikec - weird truchet - new keyboard": {
+      "PresetPath": "Milkwave\\Shader\\byt3_m3chanic \u002B IkeC - Weird Truchet - New Keyboard.milk",
+      "Tags": [
+        "43"
+      ]
+    },
     "cepheid emu chlabis krengus amogus": {
       "PresetPath": "Incubo_\\cepheid emu chlabis krengus amogus.milk",
       "Tags": [
@@ -545,6 +563,18 @@
       "Tags": [
         "expensive",
         "shader"
+      ]
+    },
+    "chunderfpv \u002B ikec - eye of phi": {
+      "PresetPath": "Milkwave\\Shader\\ChunderFPV \u002B IkeC - Eye of Phi.milk",
+      "Tags": [
+        "43"
+      ]
+    },
+    "chunderfpv \u002B ikec - sincos 3d": {
+      "PresetPath": "Milkwave\\Shader\\ChunderFPV \u002B IkeC - sincos 3d.milk",
+      "Tags": [
+        "43"
       ]
     },
     "chunderfpv \u002B ikec - undulating urchin": {
@@ -1365,6 +1395,12 @@
         "shader"
       ]
     },
+    "kamoshika \u002B ikec - glowing fibers": {
+      "PresetPath": "Milkwave\\Shader\\Kamoshika \u002B IkeC - Glowing Fibers.milk",
+      "Tags": [
+        "43"
+      ]
+    },
     "kasari39 \u002B ikec - phantom star for cineshader": {
       "PresetPath": "Milkwave\\Shader\\kasari39 \u002B IkeC - Phantom Star for CineShader.milk",
       "Tags": [
@@ -1703,11 +1739,29 @@
         "retro"
       ]
     },
+    "mrange \u002B ikec - 4d beats": {
+      "PresetPath": "Milkwave\\Shader\\mrange \u002B IkeC - 4D Beats.milk",
+      "Tags": [
+        "43"
+      ]
+    },
+    "mrange \u002B ikec - another day, another glowmarcher": {
+      "PresetPath": "Milkwave\\Shader\\mrange \u002B IkeC - Another day, another glowmarcher.milk",
+      "Tags": [
+        "32"
+      ]
+    },
     "mrange \u002B ikec - clearly a bug": {
       "PresetPath": "Milkwave\\Shader\\mrange \u002B IkeC - Clearly a bug.milk",
       "Tags": [
         "expensive",
         "shader"
+      ]
+    },
+    "mrange \u002B ikec - electric eel universe": {
+      "PresetPath": "Milkwave\\Shader\\mrange \u002B IkeC - Electric Eel Universe.milk",
+      "Tags": [
+        "43"
       ]
     },
     "mrange \u002B ikec - trailing the twinkling tunnelwisp": {
@@ -1854,6 +1908,12 @@
         "bright",
         "colorful",
         "vibrant"
+      ]
+    },
+    "plento \u002B ikec - a circle a day": {
+      "PresetPath": "Milkwave\\Shader\\Plento \u002B IkeC - A circle a day.milk",
+      "Tags": [
+        "43"
       ]
     },
     "plento - roller coaster (se7enslasher\u0027s milkdrop version)": {

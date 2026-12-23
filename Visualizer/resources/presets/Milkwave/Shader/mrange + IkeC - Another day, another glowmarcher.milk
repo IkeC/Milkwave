@@ -1,0 +1,81 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=4
+comp_1=// mrange - Another day, another glowmarcher / https://www.shadertoy.com/view/t3GfDd
+comp_2=// License: CC0 1.0 Universal (Public Domain Dedication)
+comp_3=// Transpiled to HLSL using Milkwave
+comp_4=
+comp_5=#define tx (sin(time)*0.5+1)
+comp_6=
+comp_7=// CONV2: guarded length helpers (legacy compiler reports lenv() as division by zero)
+comp_8=float lenv(float2 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_9=float lenv(float3 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_10=float lenv(float4 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_11=
+comp_12=#define N normalize
+comp_13=// 
+comp_14=#define V float3
+comp_15=
+comp_16=shader_body {
+comp_17=  float4 o = 0;
+comp_18=  float2 C = uv * texsize.xy;
+comp_19=  // CONV: Center on screen, then try some aspect correction
+comp_20=  uv = (uv*2) - 1;
+comp_21=  uv *= aspect.xy;
+comp_22=  // CONV: Adjust this to flip the output (±uv.x, ±uv.y)
+comp_23=  uv = float2(uv.x, -uv.y);
+comp_24=  // CONV: Adjust viewpoint (x,y individually or both)
+comp_25=  uv += float2(0,0) + 0;
+comp_26=  uv *= float2(1,1) * 1;
+comp_27=
+comp_28=  float2
+comp_29=  A=float2(.4,.3)
+comp_30=  , s
+comp_31=  ;
+comp_32=  V
+comp_33=  I=float3(texsize.x,texsize.y,1)
+comp_34=  , S=V(s=sin(A*time),time)
+comp_35=  , Z=N(V(A*cos(A*S.z),1))
+comp_36=  , p=N(cross(V(0,1,0)+V(A*A*s,0),Z))
+comp_37=  ;
+comp_38=  C-=.5*I.xy;
+comp_39=  I=N(C.y*cross(p,Z)+I.y*Z-C.x*p);
+comp_40=  // CONV: right-button drag turns the camera; release restores the original ray
+comp_41=  float mouseHeld = saturate(mouse.z);
+comp_42=  float mouseYaw = (mouse.x-.5)*1.3*mouseHeld;
+comp_43=  float mousePitch = (.5-mouse.y)*.75*mouseHeld;
+comp_44=  float yawCos = cos(mouseYaw), yawSin = sin(mouseYaw);
+comp_45=  I.xz = float2(I.x*yawCos+I.z*yawSin, -I.x*yawSin+I.z*yawCos);
+comp_46=  float pitchCos = cos(mousePitch), pitchSin = sin(mousePitch);
+comp_47=  I.yz = float2(I.y*pitchCos-I.z*pitchSin, I.y*pitchSin+I.z*pitchCos);
+comp_48=  float4 O;
+comp_49=  float bassGlowFactor = 1.;
+comp_50=#ifdef bass_smooth
+comp_51=  float aRng = (int)vis_version == 1 ? 0.80 : 0.90;
+comp_52=  bassGlowFactor = (int)vis_version > 2
+comp_53=    ? 1*vis_intensity+vis_shift
+comp_54=    : (1.0-aRng*0.5+smoothstep(0,2,(int)vis_version==1 ? bass_smooth : bass_att)*aRng)*vis_intensity+vis_shift;
+comp_55=#else
+comp_56=  bassGlowFactor = 0.85+0.3*smoothstep(0,2,bass_att);
+comp_57=#endif
+comp_58=  bassGlowFactor = max(bassGlowFactor,0.);
+comp_59=  float sideTunnelMask = smoothstep(0.25,0.75,abs(uv.x));
+comp_60=  for (
+comp_61=  float i=0.,d=0.,z=0.
+comp_62=  ; ++i<77.
+comp_63=  ; O+=o.w/d*o
+comp_64=  )
+comp_65=  p=z*I+S
+comp_66=  , p.xy-=s=sin(A*p.z)
+comp_67=  , Z=N(V(A*cos(A*p.z),-1))
+comp_68=  , p-=dot(p.xy,Z.xy)*.5*Z
+comp_69=  , p.xy = float2(p.x*cos(.16*s.x)-p.y*sin(.16*s.x),p.x*sin(.16*s.x)+p.y*cos(.16*s.x))
+comp_70=  , o=.9+sin(2.*abs(p.x)+float4(8,3,4,2))
+comp_71=  , o.gb *= 1.0+sideTunnelMask*(bassGlowFactor-1.0)
+comp_72=  , p-=round(p)
+comp_73=  , z+=d=1e-3+.7*abs(.53-sqrt(lenv(p*p)))
+comp_74=  ;
+comp_75=  o=tanh(O/2E4);
+comp_76=  ret = o;
+comp_77=}

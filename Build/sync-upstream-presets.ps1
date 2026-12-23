@@ -30,6 +30,12 @@
 .PARAMETER MaxTextureSizeKB
     New textures bigger than this are not pulled in; presets that would need them are skipped.
 
+.PARAMETER ChangedSince
+    Only check presets that the upstream git history lists as changed since this date or commit
+    ("2026-12-01" or a commit hash). The upstream folder has to be inside the BeatDrop checkout.
+    An incremental run then compares and copies just those files, which takes seconds instead
+    of reading every upstream and release preset.
+
 .PARAMETER ExcludePattern
     File name wildcards that are never copied and are removed from the release.
 
@@ -41,6 +47,13 @@
         -ReleasePresetRoot ..\Release\resources\presets `
         -UpstreamTextureRoot ..\..\BeatDrop-Music-Visualizer\resources\Milkdrop2\textures `
         -ReleaseTextureRoot ..\Release\resources\textures -DryRun
+
+.EXAMPLE
+    # incremental: only the presets upstream changed since 1 December
+    .\sync-upstream-presets.ps1 -UpstreamRoot ..\..\BeatDrop-Music-Visualizer\resources\Milkdrop2\presets `
+        -ReleasePresetRoot ..\Release\resources\presets `
+        -UpstreamTextureRoot ..\..\BeatDrop-Music-Visualizer\resources\Milkdrop2\textures `
+        -ReleaseTextureRoot ..\Release\resources\textures -ChangedSince 2026-12-01
 #>
 [CmdletBinding()]
 param(
@@ -49,6 +62,10 @@ param(
     [Parameter(Mandatory = $true)][string]$UpstreamTextureRoot,
     [Parameter(Mandatory = $true)][string]$ReleaseTextureRoot,
     [int]$MaxTextureSizeKB = 50,
+    # Only check presets that the upstream git history lists as changed since this date or
+    # commit ("2026-12-01" or a commit hash). An incremental run then compares and copies just
+    # those files instead of hashing all ~12k upstream and release presets.
+    [string]$ChangedSince = '',
     [string[]]$ExcludePattern = @(
         '*Gillman*', '*Violetta*', '*Watery*', '*Grizelda*', '*Octobella*', '*Nerissa*',
         '*Spooky*', '*Abbie*', '*Chelsea*', '*Lucious*', '*Orticia*',
@@ -116,6 +133,24 @@ foreach ($file in Get-ChildItem -LiteralPath $ReleaseTextureRoot -File) {
     $ext = $file.Extension.TrimStart('.').ToLowerInvariant()
     if ($extensionList -notcontains $ext) { continue }
     [void]$releaseTextureNames.Add($file.BaseName)
+}
+
+# -ChangedSince: ask the upstream git checkout which preset paths changed since the cutoff
+# and only compare/copy those. Everything else keeps the full scan.
+$changedFiles = $null
+if ($ChangedSince) {
+    $gitRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $UpstreamRoot))
+    $gitTop = & git -C $gitRoot rev-parse --show-toplevel 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $gitTop) {
+        throw "-ChangedSince needs UpstreamRoot to be inside the BeatDrop git checkout: $UpstreamRoot"
+    }
+    $changedFiles = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($line in (& git -C $gitRoot log "--since=$ChangedSince" --name-only --pretty=format: -- resources/Milkdrop2/presets 2>$null)) {
+        $path = ([string]$line).Trim()
+        if (-not $path) { continue }
+        [void]$changedFiles.Add((Join-Path $gitRoot ($path -replace '/', '\')))
+    }
+    'ChangedSince {0}: {1} upstream preset path(s) changed.' -f $ChangedSince, $changedFiles.Count
 }
 
 $sources = @(
@@ -197,6 +232,9 @@ foreach ($source in $sources) {
     } else {
         Get-ChildItem -LiteralPath $source.Path -File
     }
+    if ($changedFiles) {
+        $files = @($files | Where-Object { $changedFiles.Contains($_.FullName) })
+    }
 
     foreach ($file in $files) {
         if (Test-Excluded $file.Name) { continue }
@@ -257,8 +295,12 @@ foreach ($source in $sources) {
     }
 }
 
-# remove excluded presets that are already in the release
-$alreadyExcluded = Get-ChildItem -LiteralPath $ReleasePresetRoot -Recurse -File | Where-Object { Test-Excluded $_.Name }
+# remove excluded presets that are already in the release; only the four synced collections
+# are touched (Release also holds local collections, e.g. the MegaPack, that are not ours)
+$alreadyExcluded = foreach ($source in $sources) {
+    if (-not (Test-Path -LiteralPath $source.Destination)) { continue }
+    Get-ChildItem -LiteralPath $source.Destination -Recurse -File | Where-Object { Test-Excluded $_.Name }
+}
 foreach ($file in $alreadyExcluded) {
     $removedCount++
     if (-not $DryRun) { Remove-Item -LiteralPath $file.FullName -Force }

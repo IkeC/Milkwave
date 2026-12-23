@@ -99,6 +99,7 @@ play a long cycle at 1x only once at the end.
 | `IkeC - Singularity 1..5` | Slow liquid swirl, rotated and anisotropically scaled so shapes are not rectangular. 1 slowest drift, 2 wide colour bands, 3 slowest clock, 4 fastest/most colourful, 5 wide bands, quicker flow. |
 | `IkeC - HAL 1..5` | Machined lattice, zoom 1.8-5.5 %, slow x/y drift, wandering pulsing red core. 1 circular, 2 diagonal, 3 wide slow, 4 figure-of-eight, 5 slowest zoom. |
 | `IkeC - Collapse Cycle 1..5` | One-way spectral fall, no push-pull. 1 blue/violet, 2 teal/gold, 3 magenta/green, 4 warm/cool, 5 silver. |
+| `IkeC - Energy Bliss` (single file) | Recreation of Windows Media Player 10's Energy Bliss (Averett & Associates; reference: `ryancircelli/wmp-legacy-visualizers` -> `averett/mp10`). Deep blue sky gradient to a pale horizon glow, drifting translucent clouds, soft caustic water shimmer and the 36-column equalizer panel along the bottom. Audio drives the bars, the cloud brightness and the caustic (v1 calm, v2 snappy, v3 static). Hold the right mouse button and move the pointer: clouds parallax, sky/caustic pan. See the Energy Bliss section below. |
 
 `Event Horizon` is **one file** (`IkeC - Event Horizon.milk`). The user prunes variations themselves;
 do not add `1`/`2` unless they ask, and never change its colours.
@@ -162,6 +163,23 @@ do not add `1`/`2` unless they ask, and never change its colours.
 - Feedback gain stays < 1; if it rides a noise field, tone-map **and** floor it, or the same preset
   looks white-hot in one capture and black in the next.
 - The debug HUD (`N`) breaks the audio gate (v3 frames differ by ~0.1): `SEND=0x4E` off, measure, on again.
+- **The user's album cover overlay is drawn into captures**: `CoverStyle=3` (fullscreen) at
+  `CoverOpacity=12` puts a 12 % photo over the frame (looks like big soft blobs - it was mistaken for
+  clouds for a while). Send `COVER_DISPLAY_MODE=2` and `SONG_DISPLAY_MODE=2` while measuring and
+  restore `=0`/`=0` afterwards (`CoverDisplayMode=0`, `ShowSongInfo=1` in settings.ini).
+- `sampler_noisevol_hq` is 32^3 with `zoom_factor=4` (8 cubic lattice cells) AND its bytes wrap
+  (`rand()%216 + 108` -> 0..67 | 108..255): thresholding it gives giant blobs with hard contour
+  edges, not clouds. For clouds/caustics use own `hash21` value noise:
+  `hash21(p) = frac((p3.x+p3.y)*p3.z)` with `p3 = frac(float3(p.x,p.y,p.x)*0.1031); p3 += dot(p3,
+  p3.yzx+33.33);` (no sin). Keep the octave loop (`for (int o=0; o<4; o++)`): unrolled 4 octaves x
+  4 clouds compiled in 23 s, looped in 5 s (and 17.5 kB vs 24.5 kB).
+- **Desktop Mode (`WindowDesktopMode=1`) hides the real render window**: the process'
+  `MainWindowHandle` is a 1x1 `MilkwaveDesktopController`; the actual window is a
+  `Direct3DWindowClass` child of `Progman\SHELLDLL_DefView` (rect 0,0,1280,800). `mouse-gate.ps1`
+  sends WM_RBUTTON* to MainWindowHandle, so it reports `left != right: False` even when the mouse
+  code is right - send them to the Direct3D window instead (and verify mouse.x/mouse.y with a
+  `ret = mouse` probe). In a remote/sandbox session `SetCursorPos` can snap back within ~0.5 s: move
+  the pointer right before the CAPTURE write, not before a sleep.
 
 ## Infalling bubbles (Event Horizon black phase)
 
@@ -223,6 +241,47 @@ fading on its own. The white circle itself fades out fast in the next cycle
   then `szA = 1 - 0.35*saturate(1-aBand) + 0.75*saturate(aBand-1)` multiplies `size` (~0.92 .. 1.21).
   The three factors follow the preset's `#ifdef vis_version` block (see the rule below), so
   version 3 stays bit-identical (gate: one MD5).
+
+## Energy Bliss
+
+Single file `IkeC - Energy Bliss.milk`; reference screenshots in `preset-variants\Energy Bliss *.png`.
+No frame feedback (warp `ret = 0`, comp ignores `sampler_main`).
+
+- **Sky**: `t = uv.y`, glow centred `(0.5, 0.79)` with `exp(-(gx*gx*6 + gy*gy*18))`, `col = (0.071 +
+  0.470 t^2 + 0.470 g, 0.157 + 0.588 t + 0.275 g, 0.471 + 0.431 t + 0.157 g)` (the `art.ts` sky of the
+  reference, in the reference's byte/255 values). Keep the glow centre near 0.79 or the bottom is flat.
+- **Caustic**: custom value noise (`hash21` Hoskins + bilinear `vnoise`), two layers `nA/nB`
+  (frequencies 2.7/3.3 and 4.3/5.1, slow drift `tm*0.045`), `nn = 0.66 nA + 0.34 nB`, bright thin
+  filaments `c = saturate(1 - abs(nn - 0.5) * 7); cau = c^3`, weighted by `water = smoothstep(0.25,
+  0.98, uv.y)`, added `* float3(0.58, 0.66, 0.75) * 0.16 * aCau`; the same noise refracts sky and
+  clouds (`refr = (float2(nA, nB) - 0.5) * 0.040 * (0.25 + 0.75 water) * aCau`). At `* 3.4`, pow 6,
+  `0.11` it was invisible in captures.
+- **Clouds**: 4 puffs with `q = (sc - cen)/sz`, `r = lenv(q.x, q.y*1.3)`, `e = 1 - r^2`, fbm = 4
+  octaves of value noise (weights `0.46 * 0.58^o`) at `q*2.6`, `c = saturate((f - 0.40)*2.6)`,
+  alpha = `c^2 * e^2` (c^4 was almost invisible); `sz` 0.15..0.23 in aspect-corrected height units
+  (0.20 => ~15 % of the screen width). Each puff loops its own period (46/58/52/66 s): `ph =
+  frac(tm/P + off)`, rises `cy0 - rise*ph`, shrinks `1 - 0.20*ph`, sways on a sine, fades in/out
+  `smoothstep(0,0.15,ph) * (1 - smoothstep(0.72,1,ph))` (no pop at the wrap). Audio: alpha `* aCl^2`.
+- **Equalizer panel** (the WMP 10 strip, from the reference's `eqpanel.ts`/`eqart.ts`): bottom
+  `bandH = min(0.5, 0.20333*ratio)` of the frame is a 600x122 backdrop; `bx = uv.x*600`, `by =
+  (uv.y-(1-bandH))/bandH*122`. 36 columns `bf = floor((bx-17)/15)+1` (skip 19, 20), `px = 17 +
+  15*(bf-1)`, `p = 0.028..0.972` from outer edge (low freq) to the centre gap (high freq). Pads
+  10x10, rows `y = 75 - 12.2*r` (r=0 bottom green to r=5 top red: `eqLit`), rounded `rr = 2`, shade
+  `1.25-0.6t` + glint on the top 30 %. Draw row r when `lv > eqNeed(r)` (`0.0157, 0.153, 0.310,
+  0.467, 0.584, 0.702`) and colour it lit when `lv > eqOn(r)` (`0.157, 0.314, 0.392, 0.431, 0.470,
+  0.510`), else dim `(0.157, 0.220, 0.282)`. White peak pad (`0.910, 0.941, 1.0`) at `topY - 13`
+  (13 = the reference's `cap - 8` offset). Reflections (10x8, flipped, LIT0, fades 0.45/0.30/0.18) at
+  y = 90/100/110 when `lv > 0.0157 / 0.310 / 0.388`. Level `lv = 0.38 * (wB*eqB + wM*eqM + wT*eqT)`
+  with gaussian column weights (bass outer, mid 0.55, treb centre), `* (1.25-0.5p)`, deterministic
+  per-column sine detail and a +-6 % slow time wobble.
+- **Audio** (`#ifdef vis_version` block): v1/v2 `eqB/eqM/eqT = 0.62 + 0.40..0.42 * smoothstep(0, 2,
+  band)` (NEVER the raw band: with `bass_smooth = 0` in silence the bars vanished -> base look must
+  not depend on audio); `aCl` (clouds, `mid`) and `aCau` (caustic, `treb`) the same shape; v3+ all 1.0
+  so the panel shows a fixed calm pattern. Gates (run): v1 R/G/B spread 0.31/0.07/0.92, v2
+  0.32/0.13/0.92, v3 one MD5; mid band 0.19/0.34/0.79.
+- **Mouse**: `look = (mouse.xy*2-1)*saturate(mouse.z)`; clouds `cen -= look*float2(0.12..0.20,
+  0.09..0.14)` (parallax), sky `uv - look*(0.045,0.030)`, caustic `sc0 - look*(0.06,0.04)`. All zero
+  when `mouse.z = 0` -> released frame bit-identical (verified).
 
 ## Milkwave-only preset variables (hard rule)
 

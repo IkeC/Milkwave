@@ -1,0 +1,64 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=4
+comp_1=// Plento - A circle a day / https://www.shadertoy.com/view/DdySzW
+comp_2=// License: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (CC BY-NC-SA 4.0)
+comp_3=// Transpiled to HLSL using Milkwave
+comp_4=
+comp_5=#define tx (sin(time)*0.5+1)
+comp_6=
+comp_7=// CONV2: guarded length helpers (legacy compiler reports lenv() as division by zero)
+comp_8=float lenv(float2 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_9=float lenv(float3 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_10=float lenv(float4 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_11=
+comp_12=#define ss(a, b, t) smoothstep(a, b, t)
+comp_13=#define rot(a) float2x2(cos(a), -sin(a), sin(a), cos(a))
+comp_14=
+comp_15=shader_body {
+comp_16=  float4 f = 0;
+comp_17=  float2 u  = uv;
+comp_18=
+comp_19=  float2 R = texsize.xy;
+comp_20=  float2 uPix = u*R;
+comp_21=  uPix.y = R.y - uPix.y;                    // engine v runs down, Shadertoy fragCoord.y runs up
+comp_22=  float2 mM = float2(R.x/R.y*(mouse.x-.5), -(mouse.y-.5));
+comp_23=
+comp_24=  // AUDIO: 1 = calm (bass_smooth), 2 = fast (bass_att), 3+ = static
+comp_25=  #ifdef bass_smooth
+comp_26=    float aRng = (int)vis_version == 1 ? 0.34 : 0.38;
+comp_27=    float aFac = (int)vis_version > 2 ? 1*vis_intensity+vis_shift
+comp_28=      : (1.0 - aRng*0.5 + smoothstep(0,2,(int)vis_version == 1 ? bass_smooth : bass_att)*aRng) * vis_intensity + vis_shift;
+comp_29=  #else
+comp_30=    float aFac = (1.0 - 0.15) + smoothstep(0,2,bass_att)*0.30;
+comp_31=  #endif
+comp_32=  float aDev = aFac - 1.0;
+comp_33=
+comp_34=  float3 col = float3(0, 0, 0);
+comp_35=
+comp_36=  float n = 30.;
+comp_37=  for(float i = n; i >= 0.; i--){
+comp_38=    float r = (.7+.48*sin(i*0.5))*.3*(1.+aDev*.12);   // AUDIO: the rings breathe with the level
+comp_39=    float2 p = (uPix - 0.5*R)/R.y;
+comp_40=
+comp_41=    p *= (i*.005 + .08);
+comp_42=    p = mul(p, transpose(rot(-i*.05)));
+comp_43=    p.y += time*.02;
+comp_44=
+comp_45=    if(mouse.z > 0.) p -= mM*.1;
+comp_46=
+comp_47=    float2 id = floor(p*19.), ruv = frac(p*19.)-.5;
+comp_48=
+comp_49=    float3 nc = .55+.3*cos(float3(2.,3.,0.4)*(id.x+id.y+i*0.2 + time*.5)*3.);
+comp_50=    float s = pow(abs(dot(ruv, .8*float2(cos(time), sin(time))))*4.9, 6.0);
+comp_51=    nc *= (s+.55)*(1.+aDev*.30);                     // AUDIO: the shine brightens on beats
+comp_52=    nc *= ((n-i) / n);
+comp_53=
+comp_54=    col = lerp(col, nc, ss(r, r - .015, lenv(ruv)));
+comp_55=    col *= ss(0.003, 0.008, abs(lenv(ruv) - r+.005));
+comp_56=  }
+comp_57=
+comp_58=  f = float4(1.-exp(-col),1.0);
+comp_59=  ret = f;
+comp_60=}

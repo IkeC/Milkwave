@@ -1,0 +1,210 @@
+MILKDROP_PRESET_VERSION=201
+PSVERSION=4
+PSVERSION_WARP=4
+PSVERSION_COMP=4
+comp_1=// mrange - Electric Eel Universe / https://www.shadertoy.com/view/cdV3DW
+comp_2=// License: Creative Commons CC0 1.0 (source header)
+comp_3=// Transpiled to HLSL using Milkwave
+comp_4=
+comp_5=#define tx (sin(time)*0.5+1)
+comp_6=
+comp_7=// CONV: adding helper functions
+comp_8=float mod_conv(float x, float y) { return x - y * floor(x / y); }
+comp_9=float2 mod_conv(float2 x, float2 y) { return x - y * floor(x / y); }
+comp_10=float3 mod_conv(float3 x, float3 y) { return x - y * floor(x / y); }
+comp_11=float4 mod_conv(float4 x, float4 y) { return x - y * floor(x / y); }
+comp_12=
+comp_13=// CONV2: guarded length helpers (legacy compiler reports lenv() as division by zero)
+comp_14=float lenv(float2 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_15=float lenv(float3 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_16=float lenv(float4 v) { return sqrt(max(dot(v, v), 0.000001)); }
+comp_17=
+comp_18=#define PI              3.141592654
+comp_19=#define TAU             (2.0*PI)
+comp_20=#define TIME            time
+comp_21=#define RESOLUTION      texsize.xy
+comp_22=#define ROT(a)          float2x2(cos(a), sin(a), -sin(a), cos(a))
+comp_23=
+comp_24=static const float4 hsv2rgb_K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+comp_25=float3 hsv2rgb(float3 c) {
+comp_26=  float3 p = abs(frac(c.xxx + hsv2rgb_K.xyz) * 6.0 - hsv2rgb_K.www);
+comp_27=  return c.z * lerp(hsv2rgb_K.xxx, clamp(p - hsv2rgb_K.xxx, 0.0, 1.0), c.y);
+comp_28=}
+comp_29=
+comp_30=#define HSV2RGB(c)  (c.z * lerp(hsv2rgb_K.xxx, clamp(abs(frac(c.xxx + hsv2rgb_K.xyz) * 6.0 - hsv2rgb_K.www) - hsv2rgb_K.xxx, 0.0, 1.0), c.y))
+comp_31=
+comp_32=float hash(float co) {
+comp_33=  return frac(sin(co*12.9898) * 13758.5453);
+comp_34=}
+comp_35=
+comp_36=float mod1(inout float p, float size) {
+comp_37=  float halfsize = size*0.5;
+comp_38=  float c = floor((p + halfsize)/size);
+comp_39=  p = mod_conv(p + halfsize, size) - halfsize;
+comp_40=  return c;
+comp_41=}
+comp_42=
+comp_43=float2 rayCylinder(float3 ro, float3 rd, float3 cb, float3 ca, float cr) {
+comp_44=  float3  oc = ro - cb;
+comp_45=  float card = dot(ca,rd);
+comp_46=  float caoc = dot(ca,oc);
+comp_47=  float a = 1.0 - card*card;
+comp_48=  float b = dot( oc, rd) - caoc*card;
+comp_49=  float c = dot( oc, oc) - caoc*caoc - cr*cr;
+comp_50=  float h = b*b - a*c;
+comp_51=  // CONV: single exit - the legacy compiler rejects asymmetric returns
+comp_52=  float2 res = float2(-1.0, -1.0);
+comp_53=  if (h >= 0.0)
+comp_54=  {
+comp_55=    h = sqrt(h);
+comp_56=    res = float2(-b-h,-b+h)/a;
+comp_57=  }
+comp_58=  return res;
+comp_59=}
+comp_60=
+comp_61=float dfcos(float x) {
+comp_62=  return sqrt(x*x+1.0)*0.8-1.8;
+comp_63=}
+comp_64=
+comp_65=float dfcos(float2 p, float freq) {
+comp_66=  float x = p.x;
+comp_67=  float y = p.y;
+comp_68=  x *= freq;
+comp_69=
+comp_70=  float x1 = abs(mod_conv(x+PI,TAU)-PI);
+comp_71=  float x2 = abs(mod_conv(x   ,TAU)-PI);
+comp_72=
+comp_73=  float a = 0.18*freq;
+comp_74=
+comp_75=  x1 /= max( y*a+1.0-a,1.0);
+comp_76=  x2 /= max(-y*a+1.0-a,1.0);
+comp_77=  return (lerp(-dfcos(x2)-1.0,dfcos(x1)+1.0,clamp(y*0.5+0.5,0.0,1.0)))/max(freq*0.8,1.0)+max(abs(y)-1.0,0.0)*sign(y);
+comp_78=}
+comp_79=
+comp_80=float3 skyColor(float3 ro, float3 rd) {
+comp_81=  float3 l = normalize(float3(0.0, 0., -1.0));
+comp_82=  float3 baseCol = HSV2RGB(float3(0.6, 0.95, .0025));
+comp_83=
+comp_84=  // the glow is a 1/theta^2 falloff, so scaling its amplitude by s^2 scales its angular
+comp_85=  // radius by s: loud audio reaches 1.0, which is exactly the untouched sun
+comp_86=  #ifdef bass_smooth
+comp_87=    float sunSz = (int)vis_version > 2 ? 1*vis_intensity+vis_shift
+comp_88=      : saturate((0.50 + 0.50*smoothstep(0,2,(int)vis_version == 1 ? bass_smooth : bass_att)) * vis_intensity + vis_shift);
+comp_89=  #else
+comp_90=    float sunSz = saturate(0.50 + 0.50*smoothstep(0,2,bass_att));
+comp_91=  #endif
+comp_92=  return baseCol * (sunSz * sunSz) / (1.00001 + dot(rd, l));
+comp_93=}
+comp_94=
+comp_95=float3 color(float3 ww, float3 uu, float3 vv, float3 ro, float2 p) {
+comp_96=  float rdd = 2.0;
+comp_97=  float mm = 4.0;
+comp_98=  float rep = 27.0;
+comp_99=
+comp_100=  float3 rd = normalize(-p.x*uu + p.y*vv + rdd*ww);
+comp_101=
+comp_102=  // MOUSE: holding the button turns the camera (pointer X = yaw, pointer Y = pitch)
+comp_103=  float2 mRot = (mouse.xy - 0.5) * saturate(mouse.z) * float2(0.9, 0.5);
+comp_104=  float mCy = cos(mRot.x), mSy = sin(mRot.x);
+comp_105=  rd.xz = float2(rd.x * mCy - rd.z * mSy, rd.x * mSy + rd.z * mCy);
+comp_106=  float mCp = cos(mRot.y), mSp = sin(mRot.y);
+comp_107=  rd.yz = float2(rd.y * mCp - rd.z * mSp, rd.y * mSp + rd.z * mCp);
+comp_108=
+comp_109=  float3 skyCol = skyColor(ro, rd);
+comp_110=
+comp_111=  rd.yx = mul(rd.yx, transpose(ROT(0.1*TIME)));
+comp_112=
+comp_113=  float3 col = skyCol;
+comp_114=
+comp_115=  float a = atan2(rd.y, rd.x);
+comp_116=  for(float i = 0.0; i < mm; ++i) {
+comp_117=    float ma = a;
+comp_118=    float sz = rep+i*6.0;
+comp_119=    float slices = TAU/sz;
+comp_120=    float na = mod1(ma, slices);
+comp_121=
+comp_122=    float h1 = hash(na+13.0*i+123.4);
+comp_123=    float h2 = frac(h1*3677.0);
+comp_124=    float h3 = frac(h1*8677.0);
+comp_125=
+comp_126=    float tr = lerp(0.5, 3.0, h1);
+comp_127=    float2 tc = rayCylinder(ro, rd, ro, float3(0.0, 0.0, 1.0), tr);
+comp_128=    float3 tcp = ro + tc.y*rd;
+comp_129=    float2 tcp2 = float2(tcp.z, atan2(tcp.y, tcp.x));
+comp_130=
+comp_131=    float zz = lerp(0.025, 0.05, sqrt(h1))*rep/sz;
+comp_132=    float tnpy = mod1(tcp2.y, slices);
+comp_133=    float fo = smoothstep(0.5*slices, 0.25*slices, abs(tcp2.y));
+comp_134=    tcp2.x += -h2*TIME;
+comp_135=    tcp2.y *= tr*PI/3.0;
+comp_136=
+comp_137=    tcp2/=zz;
+comp_138=    float d = dfcos(tcp2, 2.0*zz);
+comp_139=    d = abs(d);
+comp_140=    d *= zz;
+comp_141=
+comp_142=    float3 bcol = (1.0+cos(float3(0.0, 1.0, 2.0)+TAU*h3+0.5*h2*h2*tcp.z))*0.00005;
+comp_143=    bcol /= max(d*d, 0.000+5E-7*tc.y*tc.y);
+comp_144=    bcol *= exp(-0.04*tc.y*tc.y);
+comp_145=    bcol *= smoothstep(-0.5, 1.0, sin(lerp(0.125, 1.0, h2)*tcp.z));
+comp_146=    bcol *= fo;
+comp_147=    col += bcol;
+comp_148=  }
+comp_149=
+comp_150=  return col;
+comp_151=}
+comp_152=
+comp_153=float3 sRGB(float3 t) {
+comp_154=  return lerp(1.055*pow(t, float3(1./2.4, 1./2.4, 1./2.4)) - 0.055, 12.92*t, step(t, float3(0.0031308, 0.0031308, 0.0031308)));
+comp_155=}
+comp_156=
+comp_157=float3 aces_approx(float3 v) {
+comp_158=  v = max(v, 0.0);
+comp_159=  v *= 0.6f;
+comp_160=  float a = 2.51f;
+comp_161=  float b = 0.03f;
+comp_162=  float c = 2.43f;
+comp_163=  float d = 0.59f;
+comp_164=  float e = 0.14f;
+comp_165=  return clamp((v*(a*v+b))/(v*(c*v+d)+e), 0.0f, 1.0f);
+comp_166=}
+comp_167=
+comp_168=float3 effect(float2 p, float2 pp) {
+comp_169=  float tm = 1.5*TIME+12.3;
+comp_170=  float3 ro   = float3(0.0, 0.0, tm);
+comp_171=  float3 dro  = normalize(float3(1.0, 0.0, 3.0));
+comp_172=  dro.xz = mul(dro.xz, transpose(ROT(0.2*sin(0.05*tm))));
+comp_173=  dro.yz = mul(dro.yz, transpose(ROT(0.2*sin(0.05*tm*sqrt(0.5)))));
+comp_174=  float3 up = float3(0.0,1.0,0.0);
+comp_175=  float3 ww = normalize(dro);
+comp_176=  float3 uu = normalize(cross(up, ww));
+comp_177=  float3 vv = (cross(ww, uu));
+comp_178=  float3 col = color(ww, uu, vv, ro, p);
+comp_179=  col -= 0.125*float3(0.0, 1.0, 2.0).yzx*lenv(pp);
+comp_180=  col = aces_approx(col);
+comp_181=  col = sRGB(col);
+comp_182=  return col;
+comp_183=}
+comp_184=
+comp_185=shader_body {
+comp_186=  float4 fragColor = 0;
+comp_187=  float2 fragCoord = uv * texsize.xy;
+comp_188=  fragCoord.y = texsize.y - fragCoord.y;   // engine v runs down, Shadertoy fragCoord.y runs up
+comp_189=  // CONV: Center on screen, then try some aspect correction
+comp_190=  uv = (uv*2) - 1;
+comp_191=  uv *= aspect.xy;
+comp_192=  // CONV: Adjust this to flip the output (±uv.x, ±uv.y)
+comp_193=  uv = float2(uv.x, -uv.y);
+comp_194=  // CONV: Adjust viewpoint (x,y individually or both)
+comp_195=  uv += float2(0,0) + 0;
+comp_196=  uv *= float2(1,1) * 1;
+comp_197=
+comp_198=  float2 q = fragCoord/RESOLUTION.xy;
+comp_199=  float2 p = -1. + 2. * q;
+comp_200=  float2 pp = p;
+comp_201=  p.x *= RESOLUTION.x/RESOLUTION.y;
+comp_202=
+comp_203=  float3 col = effect(p, pp);
+comp_204=  fragColor = float4(col, 1.0);
+comp_205=  ret = fragColor;
+comp_206=}
